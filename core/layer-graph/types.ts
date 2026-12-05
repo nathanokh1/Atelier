@@ -90,6 +90,28 @@ export interface DocumentMeta {
   createdAt: number;
   modifiedAt: number;
   background?: CanvasBackground;
+  /**
+   * Set when this sprite is a slot in a connected game (NOK-310). Plain data
+   * so the layer graph stays independent of core/game.
+   */
+  game?: GameSpriteMetaData | null;
+}
+
+/** Mirror of core/game GameSpriteMeta, kept structural to avoid an import cycle. */
+export interface GameSpriteMetaData {
+  projectId: string;
+  slot: string;
+  spec: {
+    type: "fixed" | "frames" | "nineSlice" | "states" | "parts" | "code";
+    width: number;
+    height: number;
+    widths?: number[];
+    slice?: { x: number; y: number; width: number; height: number };
+    states?: string[];
+    parts?: { name: string; shared?: string }[];
+    recolor?: string;
+    motion?: "roll" | "spin" | "none";
+  };
 }
 
 /** Photo documents stay single-frame. Sprites can have many. */

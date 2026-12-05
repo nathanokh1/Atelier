@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Download,
   FilePlus,
   FileUp,
   FolderOpen,
+  Gamepad2,
   History as HistoryIcon,
   Image as ImageIcon,
   Redo2,
@@ -20,6 +21,7 @@ import { cn } from "@/components/ui/cn";
 import { NewDocumentDialog } from "./NewDocumentDialog";
 import { ExportDialog } from "./ExportDialog";
 import { HistoryPanel } from "./HistoryPanel";
+import { isWatching, useGame } from "@/state/game-store";
 
 export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const importFiles = useEditor((s) => s.importFiles);
@@ -38,6 +40,15 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [newDocOpen, setNewDocOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const openGame = useGame((s) => s.openPanel);
+  const gameProject = useGame((s) => s.project);
+  const gameWatching = useGame((s) => isWatching(s.heartbeatAt));
+  const gameMessage = useGame((s) => s.exportMessage);
+  useEffect(() => {
+    const open = () => setExportOpen(true);
+    window.addEventListener("atelier:open-export", open);
+    return () => window.removeEventListener("atelier:open-export", open);
+  }, []);
 
   return (
     <header className="flex h-14 items-center gap-2 border-b border-panel-border bg-panel px-3">
@@ -117,6 +128,19 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         onClick={() => setExportOpen(true)}
       />
 
+      <div className="relative">
+        <IconButton
+          icon={<Gamepad2 size={18} />}
+          label={gameProject ? `Game: ${gameProject.name}` : "Connect a game"}
+          description={gameProject?.handshake ? "Game sprites, their types and statuses, and Export to the game (⌘E)." : "Link a game folder so Atelier can draw its sprites and send them back."}
+          tooltipSide="bottom"
+          onClick={() => openGame()}
+        />
+        {gameProject?.handshake && (
+          <span className={cn("pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full", gameWatching ? "bg-[#ffd36b]" : "bg-[#6fd39a]")} />
+        )}
+      </div>
+
       <div className="mx-1 h-7 w-px bg-panel-border" />
 
       <IconButton
@@ -150,6 +174,11 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
       </div>
 
       <div className="ml-auto flex items-center gap-3">
+        {gameMessage && !busy && (
+          <button onClick={() => useGame.setState({ exportMessage: null })} className="animate-fade-in rounded-full border border-panel-border bg-panel-raised px-3 py-1 text-xs text-ink-dim" title="Dismiss">
+            {gameMessage}
+          </button>
+        )}
         {busy && (
           <span className="animate-fade-in rounded-full border border-panel-border bg-panel-raised px-3 py-1 text-xs text-ink-dim">
             {busy}

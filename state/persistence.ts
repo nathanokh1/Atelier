@@ -109,3 +109,44 @@ export async function deleteDocBlob(id: string): Promise<void> {
     // ignore
   }
 }
+
+// ---- game projects (NOK-165 / NOK-197) -------------------------------------
+// Stored beside the session. Directory handles from the File System Access API
+// are structured-cloneable, so the linked game folder survives a reload (the
+// browser asks for permission again on first use).
+
+const GAME_PREFIX = "game:";
+const GAME_ART_PREFIX = "gameart:";
+
+export async function saveGameValue(key: string, value: unknown): Promise<void> {
+  try {
+    await idbSet(GAME_PREFIX + key, value);
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadGameValue<T>(key: string): Promise<T | undefined> {
+  try {
+    return await idbGet<T>(GAME_PREFIX + key);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A game slot's art, kept even when its tab is closed. */
+export async function saveGameArt(projectId: string, slot: string, blob: Blob): Promise<void> {
+  try {
+    await idbSet(`${GAME_ART_PREFIX}${projectId}:${slot}`, blob);
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadGameArt(projectId: string, slot: string): Promise<Blob | undefined> {
+  try {
+    return await idbGet<Blob>(`${GAME_ART_PREFIX}${projectId}:${slot}`);
+  } catch {
+    return undefined;
+  }
+}
