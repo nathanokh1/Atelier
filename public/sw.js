@@ -1,8 +1,8 @@
-// CreativePhotoEditor service worker — lightweight runtime caching so the app
+// Atelier service worker — lightweight runtime caching so the app
 // shell keeps working offline after the first visit. No precache manifest; we
 // cache same-origin GETs as they're requested (stale-while-revalidate) and fall
 // back to a cached navigation for offline page loads.
-const CACHE = "cpe-v1";
+const CACHE = "atelier-v1";
 const OFFLINE_URLS = ["/", "/editor"];
 
 self.addEventListener("install", (event) => {

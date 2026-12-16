@@ -13,8 +13,8 @@ export const metadata: Metadata = {
   applicationName: "Atelier",
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Atelier" },
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192" }],
+    apple: "/icons/apple-touch-icon.png",
   },
 };
 

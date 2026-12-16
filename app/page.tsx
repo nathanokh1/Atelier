@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallAppButton } from "@/components/InstallAppButton";
 import {
   ArrowRight,
   Download,
@@ -58,6 +59,7 @@ export default function Home() {
           >
             <Github size={16} /> GitHub
           </a>
+          <InstallAppButton />
           <Link
             href="/editor"
             className="rounded-lg bg-accent px-4 py-2 font-medium text-white transition-colors hover:bg-accent-hover"

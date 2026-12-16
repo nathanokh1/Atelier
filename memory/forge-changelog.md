@@ -8,6 +8,20 @@ Related: [[capability-map]] | [[backlog]]
 
 ---
 
+### 2026-12-16 16:40
+- TYPE: DECISION
+  target: Installable desktop app (PWA)
+  by: builder
+  project: Atelier
+  reason: Approver asked for a desktop icon anyone can install. Added PNG icons (192, 512, maskable 512, apple-touch 180) rendered from icon.svg, an Install app button on the landing page (Chrome/Edge install prompt, Safari hint), and renamed the SW cache to atelier-v1. No Tauri; same web app.
+
+### 2026-12-16 16:00
+- TYPE: SETUP
+  target: Anvil (Windows) bring-up
+  by: builder
+  project: Atelier
+  reason: First Claude Code session on Anvil. forge-start run from ~/.forge (not on PATH); agentmemory :8765, Hub :8766. npm ci, typecheck and 8 tests pass. npm audit: 2 critical (next 14.2.x direct, needs 16.x major; cross-spawn via tooling). Linear MCP not yet authorized here.
+
 ### 2026-11-20 15:10
 - TYPE: DECISION
   target: NOK-185, NOK-187
