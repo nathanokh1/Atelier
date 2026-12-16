@@ -5,13 +5,15 @@
   "description": "Atelier — a free, browser-first studio for layered photos and, later, game sprites.",
   "scripts": {
     "dev": "next dev",
+    "agent": "tsx server/agent/index.ts",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/slice1.test.ts"
+    "test": "tsx --test tests/slice1.test.ts tests/handshake.test.ts tests/agent-store.test.ts tests/sprite-sheet.test.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "clsx": "^2.1.1",
     "jszip": "^3.10.1",
     "lucide-react": "^0.462.0",
@@ -20,6 +22,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.5.4",
+    "zod": "^4.6.7",
     "zustand": "^5.0.1"
   },
   "devDependencies": {

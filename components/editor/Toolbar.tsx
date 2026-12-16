@@ -188,9 +188,30 @@ const SPRITE_TOOLS: {
   },
 ];
 
+function pixelRail() {
+  const all = [...TOOLS, ...SPRITE_TOOLS];
+  const order = ["move", "select", "lasso", "ellipse-select", "pencil", "eraser", "line", "rect", "ellipse", "bucket", "eyedropper", "hand"];
+  return order.map((id) => all.find((t) => t.id === id)).filter((t): t is (typeof all)[number] => !!t);
+}
+
+const PIXEL_SHORTCUTS: Record<string, string> = {
+  move: "V",
+  select: "M",
+  lasso: "Q",
+  pencil: "B",
+  eraser: "E",
+  line: "L",
+  rect: "U",
+  ellipse: "O",
+  bucket: "G",
+  eyedropper: "I",
+  hand: "H",
+};
+
 export function Toolbar() {
   const activeTool = useEditor((s) => s.activeTool);
   const documentKind = useEditor((s) => s.documentKind);
+  const workspace = useEditor((s) => s.workspace);
   const setTool = useEditor((s) => s.setTool);
   const flipSprite = useEditor((s) => s.flipSprite);
   const rotateSprite = useEditor((s) => s.rotateSprite);
@@ -206,13 +227,13 @@ export function Toolbar() {
   return (
     <div className="flex h-full w-14 flex-col items-center gap-1 overflow-y-auto border-r border-panel-border bg-panel py-2">
       <AutoLayersDialog open={sliceOpen} onClose={() => setSliceOpen(false)} />
-      {(documentKind === "sprite" ? [...TOOLS, ...SPRITE_TOOLS] : TOOLS).map((t) => (
+      {(workspace === "pixel" ? pixelRail() : TOOLS).map((t) => (
         <IconButton
           key={t.id}
           icon={t.icon}
           label={t.label}
           description={t.description}
-          shortcut={t.shortcut}
+          shortcut={workspace === "pixel" ? PIXEL_SHORTCUTS[t.id] ?? "" : t.shortcut}
           active={activeTool === t.id}
           onClick={() => setTool(t.id)}
         />

@@ -8,6 +8,90 @@ Related: [[capability-map]] | [[backlog]]
 
 ---
 
+### 2026-12-03 15:20
+- TYPE: DECISION
+  target: sprite stage
+  by: builder
+  project: Atelier
+  reason: Library cards and the generator had no way to move a sprite. Each card now has a stage menu. Drawing a Ready or Exported sprite marks it Changed.
+
+### 2026-12-03 15:10
+- TYPE: DECISION
+  target: sprite palette
+  by: builder
+  project: Atelier
+  reason: Keeping one sprite was replacing the shared project palette, so every library preview turned gray. Each sprite now keeps its own colors, and existing ones are restored from The Archive.
+
+### 2026-12-03 14:55
+- TYPE: DECISION
+  target: The Archive
+  by: builder
+  project: Atelier
+  reason: Every generated sprite is kept in The Archive with its prompt. A film strip picks the default. Cards with art open the generator, and one note can be stamped onto every sprite.
+
+### 2026-12-03 11:15
+- TYPE: DECISION
+  target: one sprite review
+  by: builder
+  project: Atelier
+  reason: Library previews sit on the right of the card. Generate one sprite drops the sheet form, shows a spinner and a running token cost, and Skip or Regenerate can try another version. A note is stamped onto the description.
+
+### 2026-12-03 11:05
+- TYPE: DECISION
+  target: sprite generate model
+  by: builder
+  project: Atelier
+  reason: Library previews use each sprite's own ratio. Generate was calling retired claude-sonnet-4-5, so Ball came back rejected. Draws now use claude-sonnet-5-5. No retry was sent.
+
+### 2026-12-03 10:55
+- TYPE: DECISION
+  target: one sprite at a time
+  by: builder
+  project: Atelier
+  reason: Library cards show a blank canvas until pixels exist. Generate this one reopens that sprite's prompt. New Sprite can download the sheet, copy the note, and upload the sheet plus a prompt file. No bulk draw.
+
+### 2026-12-03 10:45
+- TYPE: DECISION
+  target: project connection labels
+  by: builder
+  project: Atelier
+  reason: Not connected and Not linked explain the game handshake and folder, and open a link dialog on the project. They stay separate from AI and the agent server.
+
+### 2026-12-03 10:20
+- TYPE: DECISION
+  target: sprite sheet import
+  by: builder
+  project: Atelier
+  reason: New Project reads the sprite workbook. Walked the Bap sheet into an 81-slot project, opened Ball at 6×6, and stopped before Generate because this browser has no AI key.
+
+### 2026-12-03 09:20
+- TYPE: DECISION
+  target: NOK-292 agent server
+  by: builder
+  project: Atelier
+  reason: Local MCP server on 127.0.0.1:4319 for Grok Build, Claude Code, Claude desktop, and ChatGPT desktop. Moved to In Review. Desktop shell stays Backlog; Windows and Mac cards already exist.
+
+### 2026-12-02 20:19
+- TYPE: DECISION
+  target: NOK-229, NOK-291, NOK-228
+  by: builder
+  project: Atelier
+  reason: Nathan connected an AI provider from Settings. Those three cards moved to In Review. NOK-227 stays Backlog because the Library draft popover is not built. Nothing marked Done.
+
+### 2026-12-02 19:10
+- TYPE: DECISION
+  target: NOK-222 game project wizard
+  by: builder
+  project: Atelier
+  reason: Home can plan a game from a handshake file, a note, or a starter set. Schemas for handshake and manifest are in spec/. AI generation and the Swift package stay later cards.
+
+### 2026-12-02 11:40
+- TYPE: DECISION
+  target: NOK-183, NOK-184, NOK-188, NOK-189, NOK-190, NOK-192, NOK-195, NOK-222, NOK-224, NOK-227
+  by: builder
+  project: Atelier
+  reason: Pixel workspace switch and keymaps, home plus sprite setup, palette and inks, frame strip, local game projects, 1×–8× nearest export, game pack, help search, and a bring-your-own-key draft route. Desktop signing stays open because this machine cannot notarize or sign installers.
+
 ### 2026-11-20 15:10
 - TYPE: DECISION
   target: NOK-185, NOK-187

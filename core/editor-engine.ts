@@ -1,4 +1,5 @@
 import {
+  AddFrameCommand,
   AddLayerCommand,
   CommandBus,
   DeleteLayerCommand,
@@ -8,6 +9,8 @@ import {
   ReorderLayerCommand,
   ReplaceLayerSourceCommand,
   ReplaceSpritePixelsCommand,
+  SetActiveFrameCommand,
+  SetPaletteCommand,
   SetPixelSettingsCommand,
   SetCanvasSizeCommand,
   SetLayerMaskCommand,
@@ -21,9 +24,12 @@ import {
   BlendMode,
   CanvasSize,
   LayerGraph,
+  Palette,
   RasterSource,
 } from "./layer-graph";
 import { Renderer } from "./render";
+import { presetByName } from "./tools/palettes";
+import type { PixelStyle } from "./tools/pixel-draw-tool";
 import {
   ExportFormat,
   ClipboardPayload,
@@ -551,6 +557,31 @@ export class EditorEngine {
     };
   }
 
+  setPalette(palette: Palette | null, label = "Palette"): void {
+    this.bus.dispatch(new SetPaletteCommand(palette, label));
+  }
+
+  setPixelView(next: import("./layer-graph").PixelSettings): void {
+    this.bus.dispatch(new SetPixelSettingsCommand(next));
+  }
+
+  addFrame(): void {
+    if (this.graph.getKind() !== "sprite") return;
+    this.bus.dispatch(new AddFrameCommand());
+  }
+
+  showFrame(frameId: string): void {
+    this.bus.dispatch(new SetActiveFrameCommand(frameId));
+  }
+
+  setPixelStyle(patch: Partial<PixelStyle>): void {
+    this.tools?.setPixelStyle(patch);
+  }
+
+  getPixelStyle(): PixelStyle | null {
+    return this.tools?.getPixelStyle() ?? null;
+  }
+
   toggleSpriteGrid(which: "pixel" | "cell"): void {
     const current = this.graph.getPixelSettings();
     if (!current || this.graph.getKind() !== "sprite") return;
@@ -608,6 +639,7 @@ export class EditorEngine {
         bitmap: blank,
       }, { x: 0, y: 0 });
       this.bus.dispatch(new AddLayerCommand(layer));
+      if (!this.graph.getPalette()) this.graph.setPalette(presetByName("DB16"));
     }
     this.history.clear();
     this.renderer?.fitToView();
@@ -1221,6 +1253,87 @@ export class EditorEngine {
     this.renderer?.setSelectionMask(null);
   }
 
+  /** Write palette indexes. -1 is transparent. One undo step. */
+  applyIndexGrid(palette: string[], rows: number[][]): void {
+    const layer = this.graph.getActiveLayer();
+    if (!layer || !rows.length) return;
+    const height = rows.length;
+    const width = rows[0]?.length ?? 0;
+    if (!width) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const image = ctx.createImageData(width, height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const n = rows[y]?.[x] ?? -1;
+        const i = (y * width + x) * 4;
+        if (n < 0) continue;
+        const h = (palette[n] ?? "#000000").replace("#", "");
+        const rgb = Number.parseInt(h.slice(0, 6) || "000000", 16);
+        image.data[i] = (rgb >> 16) & 255;
+        image.data[i + 1] = (rgb >> 8) & 255;
+        image.data[i + 2] = rgb & 255;
+        image.data[i + 3] = h.length >= 8 ? Number.parseInt(h.slice(6, 8), 16) : 255;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    this.bus.dispatch(new ReplaceLayerSourceCommand(layer.id, { width, height, bitmap: canvas }, "Coded sprite"));
+  }
+
+  /** Write the current sprite's pixels from an indexed grid. One undo step. */
+  applyIndexedSprite(palette: string[], rows: string[]): void {
+    const layer = this.graph.getActiveLayer();
+    if (!layer || !rows.length) return;
+    const height = rows.length;
+    const width = rows[0]?.length ?? 0;
+    if (!width) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const image = ctx.createImageData(width, height);
+    for (let y = 0; y < height; y++) {
+      const row = rows[y] ?? "";
+      for (let x = 0; x < width; x++) {
+        const n = Number.parseInt(row[x] ?? "0", 16);
+        const hex = palette[Number.isFinite(n) ? n : 0] ?? "#00000000";
+        const h = hex.replace("#", "");
+        const full = h.length >= 6 ? h : "000000";
+        const rgb = Number.parseInt(full.slice(0, 6), 16);
+        const i = (y * width + x) * 4;
+        image.data[i] = (rgb >> 16) & 255;
+        image.data[i + 1] = (rgb >> 8) & 255;
+        image.data[i + 2] = rgb & 255;
+        image.data[i + 3] = h.length >= 8 ? Number.parseInt(h.slice(6, 8), 16) : 255;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    this.bus.dispatch(new ReplaceLayerSourceCommand(layer.id, { width, height, bitmap: canvas }, "Draft sprite"));
+  }
+
+  async exportGamePack(): Promise<void> {
+    const name = (this.graph.getMeta().name || "sprite").replace(/[^a-z0-9_\-]+/gi, "_");
+    const size = this.graph.getCanvasSize();
+    const png = await this.exportBlob("png", { scale: 1, background: "transparent" });
+    const manifest = {
+      name,
+      width: size.width,
+      height: size.height,
+      frames: this.graph.getFrames().length,
+      files: [`${name}.png`],
+    };
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    zip.file("atelier-manifest.json", JSON.stringify(manifest, null, 2));
+    zip.file(`${name}.png`, png);
+    const out = await zip.generateAsync({ type: "blob" });
+    downloadBlob(out, `${name}-pack.zip`);
+  }
+
   async exportAs(format: ExportFormat, options: ExportOptions = {}): Promise<void> {
     const blob = await this.exportBlob(format, options);
     const name = this.graph.getMeta().name || "export";
@@ -1234,6 +1347,7 @@ export class EditorEngine {
       quality: options.quality ?? 0.92,
       scale: options.scale ?? 1,
       background: options.background,
+      nearest: this.graph.getKind() === "sprite",
     });
   }
 
@@ -1269,7 +1383,7 @@ export class EditorEngine {
       // Crop to the layer's own content before scaling/background so each file
       // is sized to the object, not the whole document.
       if (options.trimToContent) canvas = trimCanvas(canvas);
-      if (scale !== 1) canvas = scaleCanvas(canvas, scale);
+      if (scale !== 1) canvas = scaleCanvas(canvas, scale, this.graph.getKind() === "sprite");
       if (bg !== "transparent") canvas = fillBackground(canvas, bg);
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, mime, quality),

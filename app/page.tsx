@@ -91,6 +91,9 @@ export default function Home() {
               Start editing
               <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
             </Link>
+            <Link href="/home" className="rounded-xl border border-panel-border px-6 py-3 text-base font-semibold">
+              Make a sprite
+            </Link>
             <span className="text-sm text-ink-faint">No account. No upload. No watermark.</span>
           </div>
         </section>

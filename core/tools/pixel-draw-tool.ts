@@ -2,6 +2,7 @@ import { ReplaceLayerSourceCommand } from "../commands/raster-commands";
 import { RasterSource } from "../layer-graph";
 import {
   PixelImage,
+  PixelInk,
   RGBA,
   drawEllipse,
   drawLine,
@@ -15,6 +16,22 @@ import {
 import { PointerSample, Tool, ToolContext, ToolId } from "./tool";
 
 export type PixelToolMode = "pencil" | "eraser" | "bucket" | "line" | "rect" | "ellipse" | "eyedropper";
+
+export interface PixelStyle {
+  size: number;
+  ink: PixelInk;
+  symmetry: "none" | "h" | "v" | "both";
+  pixelPerfect: boolean;
+  opacity: number;
+}
+
+export const DEFAULT_PIXEL_STYLE: PixelStyle = {
+  size: 1,
+  ink: "simple",
+  symmetry: "none",
+  pixelPerfect: false,
+  opacity: 1,
+};
 
 /** Read pixels from a canvas, an image, or a test bitmap. */
 export function readPixelImage(source: RasterSource): PixelImage {
@@ -60,7 +77,11 @@ export class PixelDrawTool implements Tool {
   private layerId: string | null = null;
   private drawing = false;
 
-  constructor(private readonly getColor: () => string, private readonly setColor: (hex: string) => void) {}
+  constructor(
+    private readonly getColor: () => string,
+    private readonly setColor: (hex: string) => void,
+    private readonly getStyle: () => PixelStyle = () => DEFAULT_PIXEL_STYLE,
+  ) {}
 
   setMode(mode: PixelToolMode): void {
     this.mode = mode;
@@ -153,15 +174,27 @@ export class PixelDrawTool implements Tool {
   }
 
   private apply(base: PixelImage): PixelImage {
+    const style = this.getStyle();
     const color = parseHex(this.getColor());
-    const a = this.points[0];
-    const b = this.points[this.points.length - 1] ?? a;
-    if (!a) return base;
-    if (this.mode === "eraser") return strokePixels(base, this.points, color, true);
-    if (this.mode === "line") return drawLine(base, a.x, a.y, b.x, b.y, color, false);
-    if (this.mode === "rect") return drawRect(base, a.x, a.y, b.x - a.x, b.y - a.y, color, false);
-    if (this.mode === "ellipse") return drawEllipse(base, a.x, a.y, b.x - a.x, b.y - a.y, color, false);
-    return strokePixels(base, this.points, color, false);
+    color.a = Math.round(Math.min(1, Math.max(0, style.opacity)) * 255);
+    const points = style.pixelPerfect ? dropCorners(this.points) : this.points;
+    const a = points[0];
+    const b = points[points.length - 1] ?? a;
+    if (!a || !b) return base;
+    const shape = (img: PixelImage, p: { x: number; y: number }, q: { x: number; y: number }) => {
+      if (this.mode === "line") return drawLine(img, p.x, p.y, q.x, q.y, color, false);
+      if (this.mode === "rect") return drawRect(img, p.x, p.y, q.x - p.x, q.y - p.y, color, false);
+      return drawEllipse(img, p.x, p.y, q.x - p.x, q.y - p.y, color, false);
+    };
+    if (this.mode === "line" || this.mode === "rect" || this.mode === "ellipse") {
+      let out = base;
+      for (const [p, q] of mirrorSegments(a, b, base.width, base.height, style.symmetry)) {
+        out = shape(out, p, q);
+      }
+      return out;
+    }
+    const stamped = mirrorPoints(points, base.width, base.height, style.symmetry);
+    return strokePixels(base, stamped, color, this.mode === "eraser", style.size, style.ink);
   }
 
   private preview(ctx: ToolContext): void {
@@ -172,4 +205,49 @@ export class PixelDrawTool implements Tool {
     layer.source = writePixelSource(next);
     ctx.renderer.refreshLayerFromBitmap(layer.id);
   }
+}
+
+function dropCorners(points: { x: number; y: number }[]): { x: number; y: number }[] {
+  if (points.length < 3) return points;
+  const out = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const c = points[i + 1];
+    const corner = a.x !== c.x && a.y !== c.y && (a.x === b.x || a.y === b.y) && (b.x === c.x || b.y === c.y);
+    if (!corner) out.push(b);
+  }
+  out.push(points[points.length - 1]);
+  return out;
+}
+
+function mirrorPoints(
+  points: { x: number; y: number }[],
+  width: number,
+  height: number,
+  symmetry: PixelStyle["symmetry"],
+): { x: number; y: number }[] {
+  const out = [...points];
+  const mx = (p: { x: number; y: number }) => ({ x: width - 1 - p.x, y: p.y });
+  const my = (p: { x: number; y: number }) => ({ x: p.x, y: height - 1 - p.y });
+  if (symmetry === "h" || symmetry === "both") out.push(...points.map(mx));
+  if (symmetry === "v" || symmetry === "both") out.push(...points.map(my));
+  if (symmetry === "both") out.push(...points.map((p) => mx(my(p))));
+  return out;
+}
+
+function mirrorSegments(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  width: number,
+  height: number,
+  symmetry: PixelStyle["symmetry"],
+): [{ x: number; y: number }, { x: number; y: number }][] {
+  const mx = (p: { x: number; y: number }) => ({ x: width - 1 - p.x, y: p.y });
+  const my = (p: { x: number; y: number }) => ({ x: p.x, y: height - 1 - p.y });
+  const segs: [{ x: number; y: number }, { x: number; y: number }][] = [[a, b]];
+  if (symmetry === "h" || symmetry === "both") segs.push([mx(a), mx(b)]);
+  if (symmetry === "v" || symmetry === "both") segs.push([my(a), my(b)]);
+  if (symmetry === "both") segs.push([mx(my(a)), mx(my(b))]);
+  return segs;
 }

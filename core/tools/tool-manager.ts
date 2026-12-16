@@ -12,7 +12,8 @@ import { MagicWandTool, DEFAULT_WAND_STYLE, WandStyle } from "./magic-wand-tool"
 import { PointerSample, Tool, ToolContext, ToolId } from "./tool";
 import { TransformTool } from "./transform-tool";
 import { DEFAULT_STROKE_STYLE, StrokeStyle } from "../file-io/raster-edit";
-import { PixelDrawTool, PixelToolMode } from "./pixel-draw-tool";
+import { DEFAULT_PIXEL_STYLE, PixelDrawTool, PixelStyle, PixelToolMode } from "./pixel-draw-tool";
+import { nearestPaletteColor } from "../file-io/pixel-ops";
 
 const PIXEL_MODES: Partial<Record<ToolId, PixelToolMode>> = {
   pencil: "pencil",
@@ -35,6 +36,7 @@ export class ToolManager {
   private snapEnabled = true;
   private penTool: PenTool;
   private pixelTool: PixelDrawTool;
+  private pixelStyle: PixelStyle = { ...DEFAULT_PIXEL_STYLE };
 
   constructor(private ctx: ToolContext) {
     this.transformTool = new TransformTool();
@@ -56,10 +58,18 @@ export class ToolManager {
     this.register(new HealTool(style));
     this.register(new HandTool());
     this.pixelTool = new PixelDrawTool(
-      () => this.paintStyle.color,
+      () => {
+        const settings = this.ctx.graph.getPixelSettings();
+        const palette = this.ctx.graph.getPalette();
+        if (settings?.paletteOnly && palette && this.pixelStyle.ink !== "shade") {
+          return nearestPaletteColor(this.paintStyle.color, palette.colors);
+        }
+        return this.paintStyle.color;
+      },
       (hex) => {
         this.paintStyle = { ...this.paintStyle, color: hex };
       },
+      () => this.pixelStyle,
     );
     this.activeId = "move";
   }
@@ -115,6 +125,14 @@ export class ToolManager {
 
   setSnapEnabled(on: boolean): void {
     this.snapEnabled = on;
+  }
+
+  setPixelStyle(patch: Partial<PixelStyle>): void {
+    this.pixelStyle = { ...this.pixelStyle, ...patch };
+  }
+
+  getPixelStyle(): PixelStyle {
+    return { ...this.pixelStyle };
   }
 
   setPaintStyle(patch: Partial<StrokeStyle>): void {

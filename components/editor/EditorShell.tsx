@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ToolId, toolForKey } from "@/core";
 import { useEditor } from "@/state/editor-store";
+import { useSettings } from "@/state/settings-store";
 import { CanvasViewport } from "./CanvasViewport";
 import { LayersPanel } from "./LayersPanel";
 import { OnboardingHints } from "./OnboardingHints";
@@ -15,9 +17,38 @@ import { TransformOptionsBar } from "./TransformOptionsBar";
 import { WandOptionsBar } from "./WandOptionsBar";
 import { PenOptionsBar } from "./PenOptionsBar";
 import { OriOpsHandoff } from "./OriOpsHandoff";
+import { PixelOptionsBar } from "./PixelOptionsBar";
 
 export function EditorShell() {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const ready = useEditor((s) => s.ready);
+  useEffect(() => {
+    if (!ready) return;
+    const raw = sessionStorage.getItem("atelier-intent");
+    if (!raw) return;
+    sessionStorage.removeItem("atelier-intent");
+    try {
+      const intent = JSON.parse(raw) as { type?: string; name?: string; width?: number; height?: number; palette?: string[]; grid?: number[][] };
+      if (intent.type === "sprite") {
+        void useEditor.getState().newDocument({
+          name: intent.name || "sprite",
+          width: intent.width || 16,
+          height: intent.height || 16,
+          background: "transparent",
+          kind: "sprite",
+        }).then(() => {
+          const engine = useEditor.getState().engine;
+          if (!engine || !intent.palette?.length) return;
+          engine.setPalette({ id: "game", name: "Game", colors: intent.palette, ramps: [] });
+          if (intent.grid?.length) engine.applyIndexGrid(intent.palette, intent.grid);
+        });
+      } else if (intent.type === "photo" || intent.type === "design") {
+        useEditor.getState().setWorkspace("photo");
+      }
+    } catch {
+      // A bad intent should not block the editor.
+    }
+  }, [ready]);
   const setTool = useEditor((s) => s.setTool);
   const undo = useEditor((s) => s.undo);
   const redo = useEditor((s) => s.redo);
@@ -115,37 +146,20 @@ export function EditorShell() {
         return;
       }
 
-      switch (e.key.toLowerCase()) {
-        case "v":
-          setTool("move");
-          break;
-        case "t":
-          setTool("transform");
-          break;
-        case "m":
-          setTool("select");
-          break;
-        case "l":
-          setTool("lasso");
-          break;
-        case "w":
-          setTool("wand");
-          break;
-        case "c":
-          setTool("crop");
-          break;
-        case "b":
-          setTool("brush");
-          break;
-        case "p":
-          setTool("pencil");
-          break;
-        case "e":
-          setTool("eraser");
-          break;
-        case "n":
-          setTool("pen");
-          break;
+      const key = e.key.toLowerCase();
+      const workspace = useEditor.getState().workspace;
+      if (workspace === "pixel" && (key === "z" || key === "=" || key === "+")) {
+        zoomIn();
+        return;
+      }
+      const overrides = useSettings.getState().keyOverrides;
+      const bound = overrides[`${workspace}:${key}`] ?? toolForKey(workspace, key);
+      if (bound) {
+        setTool(bound as ToolId);
+        return;
+      }
+
+      switch (key) {
         case "enter":
           if (useEditor.getState().activeTool === "pen") {
             useEditor.getState().closePenPath();
@@ -210,6 +224,7 @@ export function EditorShell() {
           <CanvasViewport />
           <TransformOptionsBar />
           <PaintOptionsBar />
+          <PixelOptionsBar />
           <TextOptionsBar />
           <WandOptionsBar />
           <PenOptionsBar />
