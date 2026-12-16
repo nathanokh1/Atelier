@@ -14,3 +14,5 @@ export { HealTool } from "./heal-tool";
 export { MagicWandTool, DEFAULT_WAND_STYLE } from "./magic-wand-tool";
 export type { WandStyle } from "./magic-wand-tool";
 export * from "./transform-math";
+export * from "./keymaps";
+export * from "./palettes";

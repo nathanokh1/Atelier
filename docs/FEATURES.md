@@ -8,6 +8,16 @@ menu we pick from each cycle. Milestones live in Linear and
 
 ---
 
+## Sprite workspace — 2026-12-02
+
+Photo stays the photo editor. A sprite document adds:
+
+- Photo / Pixel switch in the top bar. Pixel keys: B pencil, E eraser, L line, U rectangle, O ellipse, G bucket, I eyedropper.
+- Home at `/home`: Photo, Design, or Sprite, plus a game-project list saved in this browser.
+- Palette (DB16, DB32, PICO-8), palette-only drawing, inks (simple, alpha, lock, shade), symmetry, and a frame strip.
+- Sprite PNG export at 1×, 2×, 4×, and 8× with nearest-neighbor scaling, plus a game pack (PNG + `atelier-manifest.json`).
+- Optional draft: your Anthropic key, a cost line, and an indexed grid written onto the sprite. The key is not saved.
+
 ## Recently shipped — 2026-07-19
 
 Latest build cycle (editor polish + Phase-3 platform + free AI track). All items

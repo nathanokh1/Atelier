@@ -31,6 +31,9 @@ import { ContextMenu, ContextMenuItem } from "@/components/ui/ContextMenu";
 import { cn } from "@/components/ui/cn";
 import { AdjustmentsPanel } from "./AdjustmentsPanel";
 import { AiToolsPanel } from "./AiToolsPanel";
+import { PalettePanel } from "./PalettePanel";
+import { FrameStrip } from "./FrameStrip";
+import { SpriteDraft } from "./SpriteDraft";
 
 const BLEND_MODES: BlendMode[] = [
   "normal",
@@ -337,6 +340,9 @@ export function LayersPanel() {
 
       {active && active.type !== "group" && <AdjustmentsPanel />}
       {active && active.type !== "group" && <AiToolsPanel />}
+      <PalettePanel />
+      <FrameStrip />
+      <SpriteDraft />
 
       <div className="flex-1 overflow-y-auto p-2">
         {layers.length === 0 && (

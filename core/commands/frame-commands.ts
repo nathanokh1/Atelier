@@ -1,4 +1,4 @@
-import { Cel, Frame, LayerGraph, PixelSettings } from "../layer-graph";
+import { Cel, Frame, LayerGraph, Palette, PixelSettings } from "../layer-graph";
 import { Command } from "./command";
 
 /** Show a different frame. The renderer redraws because layer sources swap. */
@@ -60,6 +60,28 @@ export class SetPixelSettingsCommand implements Command {
 
   undo(graph: LayerGraph): void {
     graph.setPixelSettings(this.before);
+  }
+}
+
+export class SetPaletteCommand implements Command {
+  readonly label: string;
+  private before: Palette | null = null;
+  private captured = false;
+
+  constructor(private readonly after: Palette | null, label = "Palette") {
+    this.label = label;
+  }
+
+  execute(graph: LayerGraph): void {
+    if (!this.captured) {
+      this.before = graph.getPalette();
+      this.captured = true;
+    }
+    graph.setPalette(this.after);
+  }
+
+  undo(graph: LayerGraph): void {
+    graph.setPalette(this.before);
   }
 }
 

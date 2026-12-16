@@ -12,8 +12,8 @@ next-env.d.ts
 # Production
 /dist
 
-# Env / secrets
-.env
+# Local agent server (token and inbox stay on this machine)
+.atelier-agent/
 .env*.local
 *.pem
 *.key

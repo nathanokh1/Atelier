@@ -113,6 +113,11 @@ interface EditorState {
   docs: { id: string; name: string }[];
   activeDocId: string | null;
   documentKind: "photo" | "sprite";
+  workspace: "photo" | "pixel";
+  setWorkspace: (id: "photo" | "pixel") => void;
+  setPalette: (palette: import("@/core").Palette, label?: string) => void;
+  addFrame: () => void;
+  showFrame: (frameId: string) => void;
   spriteReadout: {
     x: number | null;
     y: number | null;
@@ -178,6 +183,7 @@ interface EditorState {
   pasteFromSystem: () => Promise<void>;
   importFiles: (files: FileList | File[]) => Promise<void>;
   importFromUrl: (url: string) => Promise<void>;
+  exportGamePack: () => Promise<void>;
   exportAs: (
     format: "png" | "jpeg" | "webp",
     options?: { quality?: number; scale?: number; background?: string },
@@ -435,6 +441,7 @@ export const useEditor = create<EditorState>((set, get) => {
     set({ engine: entry.engine, activeDocId: id });
     rebuildDocsView();
     get().refresh();
+    get().setWorkspace(entry.engine.graph.getKind() === "sprite" ? "pixel" : "photo");
   };
 
   return {
@@ -453,6 +460,7 @@ export const useEditor = create<EditorState>((set, get) => {
   zoom: 1,
   docName: "Untitled",
   documentKind: "photo",
+  workspace: "photo",
   spriteReadout: null,
   busy: null,
   engine: null,
@@ -530,6 +538,10 @@ export const useEditor = create<EditorState>((set, get) => {
       background: opts.background ?? "transparent",
       kind: opts.kind ?? "photo",
     });
+    if (opts?.kind === "sprite") {
+      engine.setTool("pencil");
+      set({ workspace: "pixel", activeTool: "pencil" });
+    }
     const id = createDoc(engine);
     rebuildDocsView();
     activateDoc(id);
@@ -649,6 +661,33 @@ export const useEditor = create<EditorState>((set, get) => {
     });
   },
 
+  setWorkspace: (id) => {
+    const pixelOnly = new Set(["line", "rect", "ellipse", "bucket", "eyedropper", "ellipse-select"]);
+    const tool = get().activeTool;
+    let next = tool;
+    if (id === "pixel" && (tool === "brush" || tool === "pen" || tool === "clone" || tool === "heal" || tool === "crop" || tool === "transform")) {
+      next = "pencil";
+    }
+    if (id === "photo" && pixelOnly.has(tool)) next = "move";
+    get().engine?.setTool(next);
+    set({ workspace: id, activeTool: next });
+  },
+
+  setPalette: (palette, label) => {
+    get().engine?.setPalette(palette, label);
+    get().refresh();
+  },
+
+  addFrame: () => {
+    get().engine?.addFrame();
+    get().refresh();
+  },
+
+  showFrame: (frameId) => {
+    get().engine?.showFrame(frameId);
+    get().refresh();
+  },
+
   setTool: (id) => {
     const engine = get().engine;
     if (!engine) return;
@@ -700,6 +739,17 @@ export const useEditor = create<EditorState>((set, get) => {
     try {
       const fit = useSettings.getState().fitCanvasToFirstImport;
       await engine.importFromUrl(url, { fitCanvasToImage: fit });
+    } finally {
+      set({ busy: null });
+    }
+  },
+
+  exportGamePack: async () => {
+    const engine = get().engine;
+    if (!engine) return;
+    set({ busy: "Packing…" });
+    try {
+      await engine.exportGamePack();
     } finally {
       set({ busy: null });
     }

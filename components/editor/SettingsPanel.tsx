@@ -58,6 +58,8 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
     showGuides,
     showRulers,
     snapToGuides,
+    keyOverrides,
+    setKeyOverride,
     setShowTooltips,
     setTooltipDelay,
     setPixelSnap,
@@ -124,6 +126,21 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
               setLockAspect(v);
             }}
           />
+
+          <label className="block text-xs text-ink-dim">
+            Pixel pencil key
+            <input
+              aria-label="Pixel pencil key"
+              value={keyOverrides["pixel:b"] ? "" : "b"}
+              onKeyDown={(e) => {
+                e.preventDefault();
+                setKeyOverride(`pixel:${e.key.toLowerCase()}`, "pencil");
+              }}
+              readOnly
+              className="mt-1 w-full rounded border border-panel-border bg-panel-sunken px-2 py-1 text-sm"
+            />
+            <span className="text-[10px] text-ink-faint">Focus and press a key to move the pencil shortcut. Default is B.</span>
+          </label>
 
           <Toggle
             label="Snap to pixels"

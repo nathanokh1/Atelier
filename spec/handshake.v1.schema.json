@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atelier.dev/spec/handshake.v1.schema.json",
+  "title": "atelier-handshake",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "name", "palette"],
+  "properties": {
+    "version": { "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "engine": { "type": "string", "description": "Adapter label. Atelier does not branch on this value." },
+    "adapter": { "type": "string" },
+    "palette": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": { "type": "string", "pattern": "^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" }
+    },
+    "baseSize": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 1, "maximum": 512 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 512 }
+      }
+    },
+    "baseWidth": { "type": "integer", "minimum": 1, "maximum": 512 },
+    "baseHeight": { "type": "integer", "minimum": 1, "maximum": 512 },
+    "sprites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "width": { "type": "integer", "minimum": 1, "maximum": 512 },
+          "height": { "type": "integer", "minimum": 1, "maximum": 512 },
+          "category": { "enum": ["Character", "Tile", "Item", "UI", "Effect"] },
+          "pixels": { "type": "array" },
+          "grid": { "type": "array" },
+          "rows": { "type": "array" }
+        }
+      }
+    }
+  }
+}
