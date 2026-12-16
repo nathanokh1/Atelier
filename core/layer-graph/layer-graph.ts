@@ -104,7 +104,7 @@ export class LayerGraph {
   }
 
   getMeta(): DocumentMeta {
-    return { ...this.meta };
+    return { ...this.meta, game: this.meta.game ? JSON.parse(JSON.stringify(this.meta.game)) : this.meta.game };
   }
 
   getKind(): DocumentKind {
@@ -256,6 +256,11 @@ export class LayerGraph {
 
   setName(name: string): void {
     this.meta.name = name;
+    this.emit({ type: "layer-updated", layerId: "" });
+  }
+
+  setGameMeta(game: DocumentMeta["game"]): void {
+    this.meta.game = game ? JSON.parse(JSON.stringify(game)) : null;
     this.emit({ type: "layer-updated", layerId: "" });
   }
 

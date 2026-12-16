@@ -6,10 +6,15 @@ import { useSettings } from "./settings-store";
 import {
   deleteDocBlob,
   loadDocBlob,
+  loadGameArt,
   loadSession,
   saveDocBlob,
+  saveGameArt,
   saveSession,
 } from "./persistence";
+import { LayerGraph, loadProject } from "@/core";
+import type { DocumentMeta, Palette } from "@/core";
+import { HandshakeSprite, SlotSpec, starterLayers } from "@/core/game";
 
 /** A single open document (tab). Engines are heavy/non-serializable, so they
  * live outside the reactive store; the store only mirrors id + name for the UI. */
@@ -26,6 +31,46 @@ let sharedRenderer: Renderer | null = null;
 let sharedCanvas: HTMLCanvasElement | null = null;
 let activeUnsub: (() => void) | null = null;
 const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** Called after a game sprite autosaves, so Export on save can run (NOK-197). */
+let gameSaveListener: ((projectId: string, slot: string) => void) | null = null;
+export function setGameSaveListener(fn: ((projectId: string, slot: string) => void) | null): void {
+  gameSaveListener = fn;
+}
+
+function gameOf(engine: EditorEngine): NonNullable<DocumentMeta["game"]> | null {
+  return engine.graph.getMeta().game ?? null;
+}
+
+async function storeGameArt(engine: EditorEngine, blob?: Blob): Promise<void> {
+  const game = gameOf(engine);
+  if (!game) return;
+  await saveGameArt(game.projectId, game.slot, blob ?? (await engine.serialize()));
+}
+
+/** Open docs that are slots in a connected game. */
+export function openGameDocs(): { docId: string; projectId: string; slot: string; engine: EditorEngine }[] {
+  const out: { docId: string; projectId: string; slot: string; engine: EditorEngine }[] = [];
+  for (const entry of docEntries.values()) {
+    const game = gameOf(entry.engine);
+    if (game) out.push({ docId: entry.id, projectId: game.projectId, slot: game.slot, engine: entry.engine });
+  }
+  return out;
+}
+
+/**
+ * The current art for a slot: the open tab if there is one, otherwise the art
+ * saved when its tab was last open. Null when the slot has never been drawn.
+ */
+export async function gameArtSnapshot(projectId: string, slot: string): Promise<{ graph: LayerGraph; blob: Blob } | null> {
+  const open = openGameDocs().find((d) => d.projectId === projectId && d.slot === slot);
+  if (open) return { graph: open.engine.graph, blob: await open.engine.serialize() };
+  const blob = await loadGameArt(projectId, slot);
+  if (!blob) return null;
+  const graph = new LayerGraph();
+  await loadProject(blob, graph);
+  return { graph, blob };
+}
 
 function newId(): string {
   return typeof crypto !== "undefined" && crypto.randomUUID
@@ -85,6 +130,18 @@ interface EditorState {
   }) => Promise<void>;
   switchTab: (id: string) => void;
   closeTab: (id: string) => Promise<void>;
+  /**
+   * Open a game slot's sprite: its open tab, else its saved art, else a new
+   * document started from the game's coded pixels. Returns the tab id.
+   */
+  openGameSlot: (opts: {
+    projectId: string;
+    slot: string;
+    spec: SlotSpec;
+    palette: Palette | null;
+    coded?: HandshakeSprite;
+    allCoded?: HandshakeSprite[];
+  }) => Promise<string>;
 
   layers: LayerView[]; // top-most first (UI order)
   activeLayerId: string | null;
@@ -317,6 +374,11 @@ export const useEditor = create<EditorState>((set, get) => {
             const blob = await entry.engine.serialize();
             await saveDocBlob(id, blob);
             await persistSession();
+            const game = gameOf(entry.engine);
+            if (game) {
+              await storeGameArt(entry.engine, blob);
+              gameSaveListener?.(game.projectId, game.slot);
+            }
           } catch {
             // best-effort autosave; ignore storage failures
           }
@@ -469,6 +531,43 @@ export const useEditor = create<EditorState>((set, get) => {
     void persistSession();
   },
 
+  openGameSlot: async ({ projectId, slot, spec, palette, coded, allCoded }) => {
+    const open = openGameDocs().find((d) => d.projectId === projectId && d.slot === slot);
+    if (open) {
+      activateDoc(open.docId);
+      return open.docId;
+    }
+    const engine = new EditorEngine({ width: spec.width, height: spec.height }, slot);
+    const saved = await loadGameArt(projectId, slot);
+    let loaded = false;
+    if (saved) {
+      try {
+        await engine.deserialize(saved);
+        loaded = true;
+      } catch {
+        // unreadable saved art: start again from the coded pixels
+      }
+    }
+    if (!loaded) {
+      const starter = starterLayers(spec, coded, allCoded);
+      engine.loadGameSprite({
+        name: slot,
+        width: spec.width,
+        height: spec.height,
+        durations: starter.durations,
+        layers: starter.layers,
+        palette,
+        game: { projectId, slot, spec },
+      });
+    }
+    const id = createDoc(engine);
+    rebuildDocsView();
+    activateDoc(id);
+    scheduleAutosave(id);
+    void persistSession();
+    return id;
+  },
+
   switchTab: (id) => {
     if (id === get().activeDocId) return;
     if (docEntries.has(id)) activateDoc(id);
@@ -490,6 +589,8 @@ export const useEditor = create<EditorState>((set, get) => {
       clearTimeout(timer);
       autosaveTimers.delete(id);
     }
+    // A game slot's art outlives its tab: keep the latest copy before the doc blob goes.
+    await storeGameArt(entry.engine).catch(() => undefined);
     docEntries.delete(id);
     // Note: don't call engine.destroy() — the renderer is shared across tabs.
     // Dropping the engine reference is enough; the renderer is re-pointed to the

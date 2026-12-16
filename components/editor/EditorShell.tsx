@@ -15,6 +15,9 @@ import { TransformOptionsBar } from "./TransformOptionsBar";
 import { WandOptionsBar } from "./WandOptionsBar";
 import { PenOptionsBar } from "./PenOptionsBar";
 import { OriOpsHandoff } from "./OriOpsHandoff";
+import { GamePanel } from "@/components/game/GamePanel";
+import { GameSpritePanel } from "@/components/game/GameSpritePanel";
+import { useGame } from "@/state/game-store";
 
 export function EditorShell() {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -34,6 +37,21 @@ export function EditorShell() {
   const invertSelection = useEditor((s) => s.invertSelection);
   const deleteSelectionContents = useEditor((s) => s.deleteSelectionContents);
 
+  // Game projects (NOK-165): restore the connected game, then watch for a
+  // DEBUG build's heartbeat so the UI can say "Simulator watching".
+  const loadGame = useGame((s) => s.load);
+  const hasFolder = useGame((s) => !!s.folder);
+  useEffect(() => {
+    void loadGame();
+  }, [loadGame]);
+  useEffect(() => {
+    if (!hasFolder) return;
+    const poll = () => void useGame.getState().pollHeartbeat();
+    poll();
+    const t = setInterval(poll, 2000);
+    return () => clearInterval(t);
+  }, [hasFolder]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -50,6 +68,19 @@ export function EditorShell() {
       if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
         redo();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "e") {
+        // ⌘E: send Ready sprites to the connected game, else the image export.
+        e.preventDefault();
+        const game = useGame.getState();
+        if (game.project?.handshake) {
+          void game.exportToGame().then((ok) => {
+            if (!ok) game.openPanel("export");
+          });
+        } else {
+          window.dispatchEvent(new Event("atelier:open-export"));
+        }
         return;
       }
       if (mod && e.key.toLowerCase() === "s") {
@@ -215,8 +246,10 @@ export function EditorShell() {
           <PenOptionsBar />
           <OnboardingHints />
         </main>
+        <GameSpritePanel />
         <LayersPanel />
       </div>
+      <GamePanel />
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );

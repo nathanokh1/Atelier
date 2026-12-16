@@ -68,6 +68,10 @@ import {
   stepSpriteZoom,
 } from "./file-io";
 import { readPixelImage, writePixelSource } from "./tools/pixel-draw-tool";
+import { AddFrameCommand, SetActiveFrameCommand, SetGameMetaCommand } from "./commands";
+import { compositeFrame } from "./game/pixels";
+import type { Cel, DocumentMeta, Frame, Layer, Palette } from "./layer-graph";
+import type { PixelImage } from "./file-io/pixel-ops";
 import { PointerSample, ToolContext, ToolId, ToolManager, WandStyle } from "./tools";
 
 export interface PenApplyOptions {
@@ -1309,6 +1313,84 @@ export class EditorEngine {
     await loadProject(file, this.graph);
     this.history.clear();
     this.renderer?.fitToView();
+  }
+
+  // ---- game sprites (NOK-310) ---------------------------------------------
+
+  /**
+   * Replace this document with a game sprite built from pixels (the game's
+   * coded art, or blank). One layer per entry, one frame per duration. Starts
+   * with an empty history, like opening a file.
+   */
+  loadGameSprite(opts: {
+    name: string;
+    width: number;
+    height: number;
+    durations: number[];
+    layers: { name: string; locked?: boolean; frames: PixelImage[] }[];
+    palette: Palette | null;
+    game: NonNullable<DocumentMeta["game"]>;
+  }): void {
+    const stamp = Date.now().toString(36);
+    const durations = opts.durations.length ? opts.durations : [100];
+    const frames: Frame[] = durations.map((durationMs, i) => ({ id: `frame_${stamp}_${i}`, durationMs }));
+    const layers: Layer[] = [];
+    const cels: Cel[] = [];
+    for (const spec of opts.layers) {
+      const first = spec.frames[0] ?? { width: opts.width, height: opts.height, data: new Uint8ClampedArray(opts.width * opts.height * 4) };
+      const layer = this.graph.createRasterLayer(spec.name, writePixelSource(first), { x: 0, y: 0 });
+      layer.locked = !!spec.locked;
+      layers.push(layer);
+      frames.forEach((frame, i) => {
+        const img = spec.frames[i];
+        cels.push({
+          layerId: layer.id,
+          frameId: frame.id,
+          source: img ? writePixelSource(img) : null,
+          offsetX: 0,
+          offsetY: 0,
+          opacity: 1,
+        });
+      });
+    }
+    const now = Date.now();
+    this.graph.replaceWith(
+      layers,
+      { width: opts.width, height: opts.height },
+      { name: opts.name, createdAt: now, modifiedAt: now, background: "transparent", game: opts.game },
+      {
+        kind: "sprite",
+        frames,
+        cels,
+        activeFrameId: frames[0].id,
+        palette: opts.palette,
+        pixel: {
+          colorMode: "rgb",
+          paletteOnly: false,
+          pixelGrid: true,
+          grid: { width: 8, height: 8, offsetX: 0, offsetY: 0, visible: false },
+        },
+      },
+    );
+    this.history.clear();
+    this.renderer?.fitToView();
+  }
+
+  setGameMeta(game: DocumentMeta["game"], label?: string): void {
+    this.bus.dispatch(new SetGameMetaCommand(game, label));
+  }
+
+  addFrame(): void {
+    this.bus.dispatch(new AddFrameCommand());
+  }
+
+  showFrame(frameId: string): void {
+    if (frameId !== this.graph.getActiveFrameId()) this.bus.dispatch(new SetActiveFrameCommand(frameId));
+  }
+
+  /** RGBA of the visible layers on one frame (or only `layerIds`). */
+  readFramePixels(frameId: string, layerIds?: string[]): PixelImage {
+    return compositeFrame(this.graph, frameId, readPixelImage, layerIds);
   }
 
   destroy(): void {

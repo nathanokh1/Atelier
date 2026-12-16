@@ -141,6 +141,8 @@ interface AtelierManifest {
   cels: AtelierCelManifest[];
   palette?: Palette | null;
   pixel?: PixelSettings | null;
+  /** Game slot data (NOK-310). Optional so older v3 files still load. */
+  game?: DocumentMeta["game"];
 }
 
 async function bitmapToBlob(
@@ -252,6 +254,7 @@ export async function saveProject(graph: LayerGraph, codec: RasterCodec = browse
     cels: celManifests,
     palette: graph.getPalette(),
     pixel: graph.getPixelSettings(),
+    ...(meta.game ? { game: meta.game } : {}),
   };
   zip.file("manifest.json", JSON.stringify(manifest, null, 2));
   const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
@@ -487,6 +490,7 @@ async function loadAtelier(
     createdAt: manifest.createdAt,
     modifiedAt: manifest.modifiedAt,
     background: manifest.background,
+    ...(manifest.game ? { game: manifest.game } : {}),
   }, {
     kind: manifest.kind,
     frames: manifest.frames,

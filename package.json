@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/slice1.test.ts"
+    "test": "tsx --test tests/slice1.test.ts tests/game.test.ts"
   },
   "dependencies": {
     "clsx": "^2.1.1",
