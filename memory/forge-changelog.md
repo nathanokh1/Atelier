@@ -8,6 +8,13 @@ Related: [[capability-map]] | [[backlog]]
 
 ---
 
+### 2026-12-16 18:10
+- TYPE: DECISION
+  target: NOK-183 Home; merge game-round-trip (NOK-310, NOK-197, NOK-165)
+  by: builder
+  project: Atelier
+  reason: Approver found no way back from the editor and no sign of the game work. game-round-trip (Dec 5, never merged) is merged: 19 tests pass. Home at /home (What are you making? Photo/Design/Sprite, Open file, Recent from the browser session, Game Projects) is the installed app start page; editor logo goes back to it; landing CTAs point to it. No fake Recent thumbnails or sample projects. AI Draft (NOK-199) not started.
+
 ### 2026-12-16 16:40
 - TYPE: DECISION
   target: Installable desktop app (PWA)

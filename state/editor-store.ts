@@ -107,6 +107,8 @@ export interface LayerView {
 
 interface EditorState {
   ready: boolean;
+  /** Bumped each time a canvas finishes attaching and the active document is shown. */
+  attachCount: number;
   /** Open documents (tabs), in tab order. */
   docs: { id: string; name: string }[];
   activeDocId: string | null;
@@ -437,6 +439,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
   return {
   ready: false,
+  attachCount: 0,
   docs: [],
   activeDocId: null,
   layers: [],
@@ -498,18 +501,21 @@ export const useEditor = create<EditorState>((set, get) => {
             : [...docEntries.keys()][0];
         set({ ready: true });
         activateDoc(activeId);
+        set({ attachCount: get().attachCount + 1 });
         return;
       }
       const engine = new EditorEngine({ width: 1280, height: 720 }, "Untitled");
       const id = createDoc(engine);
       set({ ready: true });
       activateDoc(id);
+      set({ attachCount: get().attachCount + 1 });
       void persistSession();
       return;
     }
 
     set({ ready: true });
     if (get().activeDocId) activateDoc(get().activeDocId!);
+    set({ attachCount: get().attachCount + 1 });
   },
 
   newTab: async (opts) => {

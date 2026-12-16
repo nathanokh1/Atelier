@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Download,
   FilePlus,
@@ -44,18 +45,33 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const gameProject = useGame((s) => s.project);
   const gameWatching = useGame((s) => isWatching(s.heartbeatAt));
   const gameMessage = useGame((s) => s.exportMessage);
+  const [newDocKind, setNewDocKind] = useState<"photo" | "sprite">("photo");
   useEffect(() => {
     const open = () => setExportOpen(true);
+    const openNew = (e: Event) => {
+      const kind = (e as CustomEvent<"photo" | "sprite">).detail;
+      setNewDocKind(kind === "sprite" ? "sprite" : "photo");
+      setNewDocOpen(true);
+    };
     window.addEventListener("atelier:open-export", open);
-    return () => window.removeEventListener("atelier:open-export", open);
+    window.addEventListener("atelier:new-document", openNew);
+    return () => {
+      window.removeEventListener("atelier:open-export", open);
+      window.removeEventListener("atelier:new-document", openNew);
+    };
   }, []);
 
   return (
     <header className="flex h-14 items-center gap-2 border-b border-panel-border bg-panel px-3">
       <div className="flex items-center gap-2 pr-2">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-fuchsia-500 text-white shadow-glow">
+        <Link
+          href="/home"
+          title="Home"
+          aria-label="Home"
+          className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-fuchsia-500 text-white shadow-glow transition-opacity hover:opacity-80"
+        >
           <ImageIcon size={18} />
-        </div>
+        </Link>
         <div className="leading-tight">
           <p className="text-sm font-semibold text-ink">Atelier</p>
           <p className="-mt-0.5 text-[11px] text-ink-faint">{docName}</p>
@@ -92,7 +108,10 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         description="Start a fresh document with a custom size and background."
         shortcut="Ctrl+N"
         tooltipSide="bottom"
-        onClick={() => setNewDocOpen(true)}
+        onClick={() => {
+          setNewDocKind("photo");
+          setNewDocOpen(true);
+        }}
       />
       <IconButton
         icon={<FileUp size={18} />}
@@ -199,7 +218,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         />
       </div>
 
-      <NewDocumentDialog open={newDocOpen} onClose={() => setNewDocOpen(false)} />
+      <NewDocumentDialog open={newDocOpen} initialKind={newDocKind} onClose={() => setNewDocOpen(false)} />
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
     </header>
   );

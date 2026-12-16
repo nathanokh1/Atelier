@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Atelier",
     description:
       "A free, browser-first studio. Layers, move, resize, blend modes and export — no install, your images never leave your device.",
-    start_url: "/editor",
+    start_url: "/home",
     scope: "/",
     display: "standalone",
     background_color: "#101216",

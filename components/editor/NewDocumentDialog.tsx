@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { useEditor } from "@/state/editor-store";
 import { cn } from "@/components/ui/cn";
@@ -17,15 +17,24 @@ const PRESETS: { label: string; width: number; height: number }[] = [
 interface NewDocumentDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Kind to start on each time the dialog opens (Home's Photo or Sprite card). */
+  initialKind?: "photo" | "sprite";
 }
 
-export function NewDocumentDialog({ open, onClose }: NewDocumentDialogProps) {
+export function NewDocumentDialog({ open, onClose, initialKind = "photo" }: NewDocumentDialogProps) {
   const newDocument = useEditor((s) => s.newDocument);
   const [name, setName] = useState("Untitled");
   const [width, setWidth] = useState(1280);
   const [height, setHeight] = useState(720);
   const [background, setBackground] = useState<"transparent" | string>("transparent");
-  const [kind, setKind] = useState<"photo" | "sprite">("photo");
+  const [kind, setKind] = useState<"photo" | "sprite">(initialKind);
+
+  useEffect(() => {
+    if (!open) return;
+    setKind(initialKind);
+    setWidth(initialKind === "sprite" ? 16 : 1280);
+    setHeight(initialKind === "sprite" ? 16 : 720);
+  }, [open, initialKind]);
 
   if (!open) return null;
 

@@ -61,7 +61,7 @@ export default function Home() {
           </a>
           <InstallAppButton />
           <Link
-            href="/editor"
+            href="/home"
             className="rounded-lg bg-accent px-4 py-2 font-medium text-white transition-colors hover:bg-accent-hover"
           >
             Open editor
@@ -87,7 +87,7 @@ export default function Home() {
           </p>
           <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row">
             <Link
-              href="/editor"
+              href="/home"
               className="group flex items-center gap-2 rounded-xl bg-accent px-6 py-3 text-base font-semibold text-white shadow-glow transition-all hover:-translate-y-0.5 hover:bg-accent-hover"
             >
               Start editing

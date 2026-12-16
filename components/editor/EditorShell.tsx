@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/state/editor-store";
 import { CanvasViewport } from "./CanvasViewport";
 import { LayersPanel } from "./LayersPanel";
@@ -18,6 +18,7 @@ import { OriOpsHandoff } from "./OriOpsHandoff";
 import { GamePanel } from "@/components/game/GamePanel";
 import { GameSpritePanel } from "@/components/game/GameSpritePanel";
 import { useGame } from "@/state/game-store";
+import { takeHomeIntent } from "@/state/home-intent";
 
 export function EditorShell() {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -51,6 +52,33 @@ export function EditorShell() {
     const t = setInterval(poll, 2000);
     return () => clearInterval(t);
   }, [hasFolder]);
+
+  // Home (NOK-183): once this mount's canvas has attached and restored the
+  // session, do what Home asked for. The count at mount is from an earlier
+  // visit, so wait for it to move.
+  const attachCount = useEditor((s) => s.attachCount);
+  const attachAtMount = useRef(useEditor.getState().attachCount);
+  useEffect(() => {
+    if (attachCount <= attachAtMount.current) return;
+    const intent = takeHomeIntent();
+    if (!intent) return;
+    const editor = useEditor.getState();
+    switch (intent.kind) {
+      case "new":
+        window.dispatchEvent(new CustomEvent("atelier:new-document", { detail: intent.mode }));
+        break;
+      case "open":
+        if (/\.(atelier|cpe)$/i.test(intent.file.name)) void editor.openProject(intent.file);
+        else void editor.importFiles([intent.file]);
+        break;
+      case "tab":
+        editor.switchTab(intent.id);
+        break;
+      case "game":
+        useGame.getState().openPanel();
+        break;
+    }
+  }, [attachCount]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

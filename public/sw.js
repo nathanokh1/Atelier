@@ -2,8 +2,8 @@
 // shell keeps working offline after the first visit. No precache manifest; we
 // cache same-origin GETs as they're requested (stale-while-revalidate) and fall
 // back to a cached navigation for offline page loads.
-const CACHE = "atelier-v1";
-const OFFLINE_URLS = ["/", "/editor"];
+const CACHE = "atelier-v2";
+const OFFLINE_URLS = ["/", "/home", "/editor"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
