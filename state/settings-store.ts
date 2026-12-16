@@ -23,6 +23,8 @@ interface SettingsState {
   showRulers: boolean;
   /** Snap layers to canvas edges/center while dragging with the Move tool. */
   snapToGuides: boolean;
+  /** "photo:b" -> tool id. Empty means the built-in keymap. */
+  keyOverrides: Record<string, string>;
   setShowTooltips: (v: boolean) => void;
   setTooltipDelay: (v: number) => void;
   setPixelSnap: (v: boolean) => void;
@@ -31,6 +33,7 @@ interface SettingsState {
   setShowGuides: (v: boolean) => void;
   setShowRulers: (v: boolean) => void;
   setSnapToGuides: (v: boolean) => void;
+  setKeyOverride: (slot: string, tool: string | null) => void;
 }
 
 export const useSettings = create<SettingsState>()(
@@ -44,6 +47,7 @@ export const useSettings = create<SettingsState>()(
       showGuides: false,
       showRulers: true,
       snapToGuides: true,
+      keyOverrides: {},
       setShowTooltips: (v) => set({ showTooltips: v }),
       setTooltipDelay: (v) => set({ tooltipDelay: v }),
       setPixelSnap: (v) => set({ pixelSnap: v }),
@@ -52,6 +56,13 @@ export const useSettings = create<SettingsState>()(
       setShowGuides: (v) => set({ showGuides: v }),
       setShowRulers: (v) => set({ showRulers: v }),
       setSnapToGuides: (v) => set({ snapToGuides: v }),
+      setKeyOverride: (slot, tool) =>
+        set((s) => {
+          const keyOverrides = { ...s.keyOverrides };
+          if (!tool) delete keyOverrides[slot];
+          else keyOverrides[slot] = tool;
+          return { keyOverrides };
+        }),
     }),
     { name: "cpe-settings" },
   ),

@@ -14,11 +14,15 @@ interface ExportDialogProps {
   onClose: () => void;
 }
 
-const SCALES = [0.5, 1, 2, 3];
+const PHOTO_SCALES = [0.5, 1, 2, 3];
+const SPRITE_SCALES = [1, 2, 4, 8];
 
 export function ExportDialog({ open, onClose }: ExportDialogProps) {
   const exportAs = useEditor((s) => s.exportAs);
   const exportLayers = useEditor((s) => s.exportLayers);
+  const exportGamePack = useEditor((s) => s.exportGamePack);
+  const documentKind = useEditor((s) => s.documentKind);
+  const scales = documentKind === "sprite" ? SPRITE_SCALES : PHOTO_SCALES;
 
   const [mode, setMode] = useState<Mode>("flatten");
   const [format, setFormat] = useState<Format>("png");
@@ -108,9 +112,11 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
 
           {/* Scale */}
           <div>
-            <p className="mb-1.5 text-xs text-ink-dim">Scale</p>
+            <p className="mb-1.5 text-xs text-ink-dim">
+              Scale{documentKind === "sprite" ? " · nearest neighbor" : ""}
+            </p>
             <div className="flex gap-2">
-              {SCALES.map((s) => (
+              {scales.map((s) => (
                 <button
                   key={s}
                   onClick={() => setScale(s)}
@@ -211,6 +217,11 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
         </div>
 
         <div className="flex justify-end gap-2 border-t border-panel-border px-5 py-3">
+          {documentKind === "sprite" && (
+            <button type="button" onClick={() => void exportGamePack()} className="mr-auto rounded-lg border border-panel-border px-3 py-2 text-sm">
+              Game pack
+            </button>
+          )}
           <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-ink-dim hover:text-ink">
             Cancel
           </button>

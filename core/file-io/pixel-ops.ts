@@ -74,6 +74,78 @@ export function putPixel(image: PixelImage, x: number, y: number, color: RGBA, e
   image.data[i + 3] = color.a;
 }
 
+export type PixelInk = "simple" | "alpha" | "lock" | "shade";
+
+/** Nearest palette swatch, so Palette only drawing stays on the sprite's colors. */
+export function nearestPaletteColor(hex: string, colors: string[]): string {
+  if (!colors.length) return hex;
+  const c = parseHex(hex);
+  let best = colors[0];
+  let bestD = Infinity;
+  for (const candidate of colors) {
+    const p = parseHex(candidate);
+    const d = (p.r - c.r) ** 2 + (p.g - c.g) ** 2 + (p.b - c.b) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = candidate;
+    }
+  }
+  return best.slice(0, 7);
+}
+
+function blendOver(image: PixelImage, x: number, y: number, color: RGBA): void {
+  if (!inBounds(image, x, y)) return;
+  const i = index(image, x, y);
+  const a = color.a / 255;
+  const da = image.data[i + 3] / 255;
+  const outA = a + da * (1 - a);
+  if (outA <= 0) return;
+  image.data[i] = Math.round((color.r * a + image.data[i] * da * (1 - a)) / outA);
+  image.data[i + 1] = Math.round((color.g * a + image.data[i + 1] * da * (1 - a)) / outA);
+  image.data[i + 2] = Math.round((color.b * a + image.data[i + 2] * da * (1 - a)) / outA);
+  image.data[i + 3] = Math.round(outA * 255);
+}
+
+/** Stamp a square of whole pixels. Size 1 and Simple ink match the old 1px pencil. */
+export function paintStamp(
+  image: PixelImage,
+  x: number,
+  y: number,
+  color: RGBA,
+  size: number,
+  ink: PixelInk,
+  erase: boolean,
+): void {
+  const s = Math.max(1, Math.round(size));
+  const half = Math.floor((s - 1) / 2);
+  const ox = Math.floor(x);
+  const oy = Math.floor(y);
+  for (let dy = 0; dy < s; dy++) {
+    for (let dx = 0; dx < s; dx++) {
+      const px = ox - half + dx;
+      const py = oy - half + dy;
+      if (!inBounds(image, px, py)) continue;
+      if (erase) {
+        putPixel(image, px, py, color, true);
+        continue;
+      }
+      const i = index(image, px, py);
+      if (ink === "lock" && image.data[i + 3] === 0) continue;
+      if (ink === "shade") {
+        image.data[i] = Math.max(0, image.data[i] - 28);
+        image.data[i + 1] = Math.max(0, image.data[i + 1] - 28);
+        image.data[i + 2] = Math.max(0, image.data[i + 2] - 28);
+        continue;
+      }
+      if (ink === "alpha" && color.a < 255) {
+        blendOver(image, px, py, color);
+        continue;
+      }
+      putPixel(image, px, py, color, false);
+    }
+  }
+}
+
 function same(a: RGBA, b: RGBA): boolean {
   return a.r === b.r && a.g === b.g && a.b === b.b && a.a === b.a;
 }
@@ -102,17 +174,52 @@ export function strokePixels(
   points: { x: number; y: number }[],
   color: RGBA,
   erase = false,
+  size = 1,
+  ink: PixelInk = "simple",
 ): PixelImage {
   const out = cloneImage(image);
   let prev: { x: number; y: number } | null = null;
   for (const point of points) {
     const x = Math.floor(point.x);
     const y = Math.floor(point.y);
-    if (prev) plotLine(out, prev.x, prev.y, x, y, color, erase);
-    else putPixel(out, x, y, color, erase);
+    if (size === 1 && ink === "simple") {
+      if (prev) plotLine(out, prev.x, prev.y, x, y, color, erase);
+      else putPixel(out, x, y, color, erase);
+    } else if (prev) {
+      // Walk the line so a large brush does not leave gaps between samples.
+      const cells = lineCells(prev.x, prev.y, x, y);
+      for (const cell of cells) paintStamp(out, cell.x, cell.y, color, size, ink, erase);
+    } else {
+      paintStamp(out, x, y, color, size, ink, erase);
+    }
     prev = { x, y };
   }
   return out;
+}
+
+function lineCells(x0: number, y0: number, x1: number, y1: number): { x: number; y: number }[] {
+  const cells: { x: number; y: number }[] = [];
+  let dx = Math.abs(x1 - x0);
+  let dy = Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1;
+  const sy = y0 < y1 ? 1 : -1;
+  let err = dx - dy;
+  let x = x0;
+  let y = y0;
+  for (;;) {
+    cells.push({ x, y });
+    if (x === x1 && y === y1) break;
+    const e2 = 2 * err;
+    if (e2 > -dy) {
+      err -= dy;
+      x += sx;
+    }
+    if (e2 < dx) {
+      err += dx;
+      y += sy;
+    }
+  }
+  return cells;
 }
 
 export function drawLine(

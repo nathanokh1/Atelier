@@ -35,6 +35,8 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const docName = useEditor((s) => s.docName);
   const zoom = useEditor((s) => s.zoom);
   const busy = useEditor((s) => s.busy);
+  const workspace = useEditor((s) => s.workspace);
+  const setWorkspace = useEditor((s) => s.setWorkspace);
 
   const importRef = useRef<HTMLInputElement>(null);
   const openRef = useRef<HTMLInputElement>(null);
@@ -198,6 +200,22 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
             {gameMessage}
           </button>
         )}
+        <div role="group" aria-label="Workspace" className="flex gap-0.5 rounded-lg border border-panel-border bg-panel-sunken p-0.5">
+          {(["photo", "pixel"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={workspace === id}
+              onClick={() => setWorkspace(id)}
+              className={cn(
+                "rounded-md px-3 py-1 text-xs font-semibold capitalize",
+                workspace === id ? "bg-accent text-white" : "text-ink-dim hover:text-ink",
+              )}
+            >
+              {id}
+            </button>
+          ))}
+        </div>
         {busy && (
           <span className="animate-fade-in rounded-full border border-panel-border bg-panel-raised px-3 py-1 text-xs text-ink-dim">
             {busy}

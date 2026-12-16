@@ -13,6 +13,8 @@ export interface ExportImageOptions {
   scale?: number;
   /** A CSS color to paint behind the image, or "transparent" (default) to keep alpha. */
   background?: string;
+  /** Sprite exports stay crisp. Photo exports stay smooth. */
+  nearest?: boolean;
 }
 
 /** Flatten the current document to an encoded image Blob. */
@@ -21,9 +23,9 @@ export async function flattenToBlob(
   format: ExportFormat,
   options: ExportImageOptions = {},
 ): Promise<Blob> {
-  const { quality = 0.92, scale = 1 } = options;
+  const { quality = 0.92, scale = 1, nearest = false } = options;
   const canvas = await renderer.extractCanvas();
-  let out = scale !== 1 ? scaleCanvas(canvas, scale) : canvas;
+  let out = scale !== 1 ? scaleCanvas(canvas, scale, nearest) : canvas;
   // JPEG has no alpha, so it always needs an opaque backdrop (default white).
   const bg = options.background ?? (format === "jpeg" ? "#ffffff" : "transparent");
   if (bg !== "transparent") out = fillBackground(out, bg);
@@ -33,14 +35,14 @@ export async function flattenToBlob(
 }
 
 /** Return a copy of the canvas scaled by `scale` with high-quality smoothing. */
-export function scaleCanvas(canvas: HTMLCanvasElement, scale: number): HTMLCanvasElement {
+export function scaleCanvas(canvas: HTMLCanvasElement, scale: number, nearest = false): HTMLCanvasElement {
   const scaled = document.createElement("canvas");
   scaled.width = Math.max(1, Math.round(canvas.width * scale));
   scaled.height = Math.max(1, Math.round(canvas.height * scale));
   const ctx = scaled.getContext("2d");
   if (!ctx) return canvas;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
+  ctx.imageSmoothingEnabled = !nearest;
+  if (!nearest) ctx.imageSmoothingQuality = "high";
   ctx.drawImage(canvas, 0, 0, scaled.width, scaled.height);
   return scaled;
 }
