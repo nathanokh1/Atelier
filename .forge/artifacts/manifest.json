@@ -1,0 +1,631 @@
+{
+  "version": 1,
+  "project": "atelier",
+  "items": [
+    {
+      "id": "home-mockup",
+      "title": "Home",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "pixel-workspace/home.png",
+      "preview": "pixel-workspace/home.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.1",
+        "NOK-183"
+      ],
+      "description": "Home screen with Photo, Design and Sprite starts and recent work",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "new-sprite-mockup",
+      "title": "New Sprite",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "pixel-workspace/new-sprite.png",
+      "preview": "pixel-workspace/new-sprite.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.1",
+        "NOK-183"
+      ],
+      "description": "New Sprite dialog: size, color mode, palette, project",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "pixel-workspace-mockup",
+      "title": "Pixel workspace",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "pixel-workspace/pixel-workspace.png",
+      "preview": "pixel-workspace/pixel-workspace.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.1",
+        "NOK-185",
+        "NOK-186",
+        "NOK-187",
+        "NOK-189",
+        "NOK-192"
+      ],
+      "description": "Aseprite-style editor: tools, palette, layers, timeline",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "library-mockup",
+      "title": "Library",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "pixel-workspace/library.png",
+      "preview": "pixel-workspace/library.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.1",
+        "NOK-195"
+      ],
+      "description": "Library of sprites by project with categories, labels and statuses",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "export-to-game-mockup",
+      "title": "Export to game",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "pixel-workspace/export-to-game.png",
+      "preview": "pixel-workspace/export-to-game.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.1",
+        "NOK-196",
+        "NOK-197"
+      ],
+      "description": "Export dialog: format, folder, what gets written",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "asset-pipeline-diagram",
+      "title": "Asset pipeline",
+      "category": "whiteboard",
+      "default": "png",
+      "exports": [
+        "png"
+      ],
+      "file": "pixel-workspace/asset-pipeline.png",
+      "preview": "pixel-workspace/asset-pipeline.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.1",
+        "NOK-163"
+      ],
+      "description": "How art moves from Atelier into a game, one way",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "sprite-detail-mockup",
+      "title": "Sprite detail: animations, upgrades, states",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "connect-a-game/sprite-detail.png",
+      "preview": "connect-a-game/sprite-detail.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.2",
+        "NOK-193",
+        "NOK-194"
+      ],
+      "description": "Slots for animations, upgrades and states with Build on this, Duplicate, Branch",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "connect-palette-mockup",
+      "title": "Connect a game: palette",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "connect-a-game/connect-palette.png",
+      "preview": "connect-a-game/connect-palette.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.2",
+        "NOK-165"
+      ],
+      "description": "Use the game's palette or give it Atelier's",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "connect-developer-mockup",
+      "title": "Connect a game: developer step",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "connect-a-game/connect-developer-step.png",
+      "preview": "connect-a-game/connect-developer-step.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.2",
+        "NOK-165"
+      ],
+      "description": "The required developer step: ATELIER.md and atelier-handshake.json",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "project-setup-mockup",
+      "title": "New Project: plan the sprites",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "game-project-setup/new-project-plan-sprites.png",
+      "preview": "game-project-setup/new-project-plan-sprites.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.3",
+        "NOK-222"
+      ],
+      "description": "Starter list from the game's code or templates, with a plan per slot",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "library-planned-mockup",
+      "title": "Library: planned slots + AI draft",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "game-project-setup/library-planned-slots.png",
+      "preview": "game-project-setup/library-planned-slots.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.3",
+        "NOK-195",
+        "NOK-227"
+      ],
+      "description": "Planned and In game code cards, AI Draft popover",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "coded-and-atelier-art-diagram",
+      "title": "Both kinds of art: coded + Atelier sprites",
+      "category": "whiteboard",
+      "default": "png",
+      "exports": [
+        "png"
+      ],
+      "file": "game-project-setup/coded-and-atelier-art-flow.png",
+      "preview": "game-project-setup/coded-and-atelier-art-flow.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.3",
+        "NOK-223",
+        "NOK-226"
+      ],
+      "description": "Keep vs Replace, overrides list, adapters for any engine",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "generate-ai-flow-diagram",
+      "title": "Generate with AI: flow",
+      "category": "whiteboard",
+      "default": "png",
+      "exports": [
+        "png"
+      ],
+      "file": "generate-with-ai/flow.png",
+      "preview": "generate-with-ai/flow.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.4",
+        "NOK-291"
+      ],
+      "description": "Three ways in, Brief → Plan → Generate → Review",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "generate-ai-brief-mockup",
+      "title": "Generate with AI: Brief",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "generate-with-ai/brief.png",
+      "preview": "generate-with-ai/brief.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.4",
+        "NOK-291"
+      ],
+      "description": "New Sprite › Generate with AI: one sprite or a set, style references, providers",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "generate-ai-plan-mockup",
+      "title": "Generate with AI: Plan the set",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "generate-with-ai/plan.png",
+      "preview": "generate-with-ai/plan.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.4",
+        "NOK-291"
+      ],
+      "description": "AI-proposed slots to edit before anything is drawn",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "generate-ai-review-mockup",
+      "title": "Generate with AI: Review",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "generate-with-ai/review.png",
+      "preview": "generate-with-ai/review.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.4",
+        "NOK-291"
+      ],
+      "description": "Side-by-side results per slot: keep, retry with a note, skip",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "agents-mcp-mockup",
+      "title": "Agents: Cursor + Claude via MCP",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "generate-with-ai/agents-mcp.png",
+      "preview": "generate-with-ai/agents-mcp.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.4",
+        "NOK-292"
+      ],
+      "description": "Local MCP server settings, agent permissions and the Review inbox",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "ai-providers-mockup",
+      "title": "Settings: AI providers",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "generate-with-ai/ai-providers-settings.png",
+      "preview": "generate-with-ai/ai-providers-settings.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.4",
+        "NOK-229"
+      ],
+      "description": "Anthropic and OpenAI keys, models, spending cap",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "ai-setup-gate-mockup",
+      "title": "Set up AI first",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "generate-with-ai/set-up-ai-gate.png",
+      "preview": "generate-with-ai/set-up-ai-gate.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.4",
+        "NOK-229"
+      ],
+      "description": "Dialog shown when an AI button is used with no working key",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "round-trip-diagram",
+      "title": "Bap ⇄ Atelier: the art round trip",
+      "category": "whiteboard",
+      "default": "png",
+      "exports": [
+        "png"
+      ],
+      "file": "swift-round-trip/round-trip-flow.png",
+      "preview": "swift-round-trip/round-trip-flow.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.5",
+        "NOK-311",
+        "NOK-197",
+        "NOK-165"
+      ],
+      "description": "Inventory → Library → draw → export → live preview → build → in game",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "sprite-types-diagram",
+      "title": "Six kinds of game art",
+      "category": "whiteboard",
+      "default": "png",
+      "exports": [
+        "png"
+      ],
+      "file": "swift-round-trip/sprite-types.png",
+      "preview": "swift-round-trip/sprite-types.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.5",
+        "NOK-310"
+      ],
+      "description": "Fixed, Frames, 9-Slice, States, Parts, Code only: what you draw and what code keeps doing",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "type-editors-mockup",
+      "title": "Type-aware editors",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "swift-round-trip/type-aware-editors.png",
+      "preview": "swift-round-trip/type-aware-editors.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.5",
+        "NOK-310"
+      ],
+      "description": "Paddle 9-Slice guides with width previews; pill icon on the shared shell with roll preview",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "export-to-bap-mockup",
+      "title": "Send art to Bap",
+      "category": "mockup",
+      "default": "png",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "file": "swift-round-trip/export-to-bap.png",
+      "preview": "swift-round-trip/export-to-bap.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "v0.5",
+        "NOK-197"
+      ],
+      "description": "Ready sprites, files written, Simulator watching, ⌘E",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "tool-reference",
+      "title": "Atelier Tool Reference",
+      "category": "page",
+      "default": "html",
+      "exports": [
+        "html"
+      ],
+      "file": "tool-reference/tool-reference.html",
+      "preview": "tool-reference/tool-reference.png",
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "reference",
+        "aseprite"
+      ],
+      "description": "Every tool, panel and command: what it does, how, when, and which slice it lands in",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16",
+      "source_file": "tool-reference/tool-reference.html"
+    },
+    {
+      "id": "decisions-log",
+      "title": "Atelier decisions log",
+      "category": "doc",
+      "default": "md",
+      "exports": [
+        "md",
+        "pdf",
+        "docx"
+      ],
+      "file": "planning/decisions.md",
+      "preview": null,
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "planning",
+        "decisions"
+      ],
+      "description": "Every product decision with its Linear card, status as of Dec 10 and build order",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "cursor-prompt",
+      "title": "Cursor prompt (Swift round trip)",
+      "category": "doc",
+      "default": "md",
+      "exports": [
+        "md",
+        "pdf",
+        "docx"
+      ],
+      "file": "planning/cursor-prompt.md",
+      "preview": null,
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "planning",
+        "cursor"
+      ],
+      "description": "Work order and rules for Cursor or Claude Code",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "live-links",
+      "title": "Live artifacts on claude.ai",
+      "category": "doc",
+      "default": "md",
+      "exports": [
+        "md",
+        "pdf",
+        "docx"
+      ],
+      "file": "planning/live-links.md",
+      "preview": null,
+      "source": "claude-chat",
+      "project": "atelier",
+      "tags": [
+        "planning",
+        "links"
+      ],
+      "description": "Links to the design canvas, Mission Control dashboard and whiteboard",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    },
+    {
+      "id": "original-cursor-plan",
+      "title": "Original plan: pixel sprite mode",
+      "category": "doc",
+      "default": "md",
+      "exports": [
+        "md",
+        "pdf",
+        "docx"
+      ],
+      "file": "planning/original-cursor-plan.md",
+      "preview": null,
+      "source": "cursor",
+      "project": "atelier",
+      "tags": [
+        "planning",
+        "history"
+      ],
+      "description": "Cursor's first plan for pixel sprite mode in CreativePhotoEditor (Nov 2026)",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-16"
+    }
+  ]
+}
