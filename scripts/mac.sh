@@ -102,9 +102,26 @@ install_tools() {
   have brew || { fail "Homebrew did not install."; return 1; }
   ok "Homebrew $(brew --version | head -1 | awk '{print $2}')"
 
-  brew list "node@$NODE_MAJOR" >/dev/null 2>&1 || brew install "node@$NODE_MAJOR"
   node_env
-  ok "Node $(node -v)"
+  if have node && [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -ge 18 ]; then
+    ok "Node $(node -v) (already installed)"
+  else
+    # Homebrew compiles Node from source when it has no bottle for this Mac (30-60 min, silent).
+    # The official installer is prebuilt and takes a minute.
+    warn "Installing Node $NODE_MAJOR from nodejs.org (asks for your Mac password)"
+    local pkg ver
+    ver="$(curl -fsSL "https://nodejs.org/dist/latest-v$NODE_MAJOR.x/SHASUMS256.txt" | sed -n 's/.*node-\(v[0-9.]*\)\.pkg$/\1/p' | head -1)"
+    pkg="/tmp/node-$ver.pkg"
+    if [ -n "$ver" ] && curl -fsSL -o "$pkg" "https://nodejs.org/dist/latest-v$NODE_MAJOR.x/node-$ver.pkg"; then
+      sudo installer -pkg "$pkg" -target / >/dev/null && rm -f "$pkg"
+      PATH="/usr/local/bin:$PATH"; export PATH
+    else
+      brew install "node@$NODE_MAJOR"
+      node_env
+    fi
+    have node || { fail "Node did not install."; return 1; }
+    ok "Node $(node -v)"
+  fi
 
   have gh || brew install gh
   ok "$(gh --version | head -1)"
@@ -114,8 +131,8 @@ install_tools() {
   fi
   ok "Google Chrome"
 
-  # Keep node@22 on PATH in new Terminal windows too.
-  if ! grep -q "node@$NODE_MAJOR" "$HOME/.zprofile" 2>/dev/null; then
+  # Keep a Homebrew node@22 on PATH in new Terminal windows too.
+  if brew list "node@$NODE_MAJOR" >/dev/null 2>&1 && ! grep -q "node@$NODE_MAJOR" "$HOME/.zprofile" 2>/dev/null; then
     printf '\n# Atelier: Node %s\nexport PATH="%s/bin:$PATH"\n' "$NODE_MAJOR" "$(brew --prefix "node@$NODE_MAJOR")" >> "$HOME/.zprofile"
     ok "Added Node $NODE_MAJOR to ~/.zprofile"
   fi
