@@ -91,6 +91,11 @@ export class ToolManager {
     return this.activeId;
   }
 
+  /** Point every tool at a new renderer (the canvas remounted). */
+  setRenderer(renderer: ToolContext["renderer"]): void {
+    this.ctx.renderer = renderer;
+  }
+
   setActive(id: ToolId): void {
     const pixelMode = PIXEL_MODES[id];
     if (pixelMode && !this.tools.has(id)) {

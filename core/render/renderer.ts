@@ -290,7 +290,9 @@ export class Renderer {
   }
 
   private drawOverlay(): void {
-    if (!this.graph) return;
+    // After destroy() (the canvas remounted) the Pixi objects are gone; callers
+    // holding this old renderer must be a no-op, not a crash.
+    if (!this.app || !this.graph) return;
     const g = this.overlay;
     g.clear();
     const size = this.graph.getCanvasSize();
@@ -479,6 +481,7 @@ export class Renderer {
   }
 
   private syncAll(): void {
+    if (!this.app) return;
     if (!this.graph) return;
     const layers = this.graph.getLayersBottomUp();
     const seen = new Set<string>();
@@ -863,6 +866,11 @@ export class Renderer {
     this.app?.destroy(true, { children: true });
     this.app = null;
     this.hostCanvas = null;
+    this.viewport = new Container();
+    this.checker = new Graphics();
+    this.docLayers = new Container();
+    this.clipLayer = new Container();
+    this.overlay = new Graphics();
   }
 }
 
