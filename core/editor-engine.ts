@@ -172,6 +172,10 @@ export class EditorEngine {
     renderer.attachGraph(this.graph);
     if (!this.tools) {
       this.tools = new ToolManager({ graph: this.graph, bus: this.bus, renderer });
+    } else {
+      // The canvas remounted (e.g. Home > Connect a game > editor) and the old
+      // renderer was destroyed. Tools must draw on the new one.
+      this.tools.setRenderer(renderer);
     }
   }
 
