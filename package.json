@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "agent": "tsx server/agent/index.ts",
+    "mac": "bash scripts/mac.sh",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
