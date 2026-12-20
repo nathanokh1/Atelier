@@ -50,7 +50,9 @@ const BLEND_MODES: BlendMode[] = [
   "exclusion",
 ];
 
-export function LayersPanel() {
+/** "sprite": just the layer list and its buttons (the Sprite editor's sidebar supplies the rest). */
+export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite" } = {}) {
+  const sprite = variant === "sprite";
   const layers = useEditor((s) => s.layers);
   const activeId = useEditor((s) => s.activeLayerId);
   const selectedLayerIds = useEditor((s) => s.selectedLayerIds);
@@ -141,7 +143,7 @@ export function LayersPanel() {
   const active = layers.find((l) => l.id === activeId);
 
   return (
-    <div className="flex h-full w-72 flex-col border-l border-panel-border bg-panel">
+    <div className={sprite ? "flex min-h-[12rem] flex-col border-t border-panel-border" : "flex h-full w-72 flex-col border-l border-panel-border bg-panel"}>
       <div className="flex items-center gap-2 border-b border-panel-border px-4 py-3">
         <Layers size={16} className="text-accent" />
         <h2 className="text-sm font-semibold text-ink">Layers</h2>
@@ -194,7 +196,7 @@ export function LayersPanel() {
         </Tooltip>
       </div>
 
-      {active && active.type !== "group" && (
+      {!sprite && active && active.type !== "group" && (
         <div className="space-y-3 border-b border-panel-border px-4 py-3">
           <div>
             <div className="mb-1 flex items-center justify-between">
@@ -338,11 +340,11 @@ export function LayersPanel() {
         </div>
       )}
 
-      {active && active.type !== "group" && <AdjustmentsPanel />}
-      {active && active.type !== "group" && <AiToolsPanel />}
-      <PalettePanel />
-      <FrameStrip />
-      <SpriteDraft />
+      {!sprite && active && active.type !== "group" && <AdjustmentsPanel />}
+      {!sprite && active && active.type !== "group" && <AiToolsPanel />}
+      {!sprite && <PalettePanel />}
+      {!sprite && <FrameStrip />}
+      {!sprite && <SpriteDraft />}
 
       <div className="flex-1 overflow-y-auto p-2">
         {layers.length === 0 && (

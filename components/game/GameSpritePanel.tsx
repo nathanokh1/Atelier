@@ -40,7 +40,7 @@ function useGraphTick(engine: EditorEngine | null): number {
   return tick;
 }
 
-export function GameSpritePanel() {
+export function GameSpritePanel({ embedded = false }: { embedded?: boolean } = {}) {
   const engine = useEditor((s) => s.engine);
   useEditor((s) => s.historyApplied);
   const tick = useGraphTick(engine);
@@ -61,7 +61,7 @@ export function GameSpritePanel() {
   const setSpec = (next: SlotSpec, label: string) => engine.setGameMeta({ ...game, spec: next } as GameSpriteMeta, label);
 
   return (
-    <aside className="flex h-full w-72 flex-col overflow-y-auto border-l border-panel-border bg-panel" data-tick={tick}>
+    <aside className={embedded ? "flex flex-col border-b border-panel-border" : "flex h-full w-72 flex-col overflow-y-auto border-l border-panel-border bg-panel"} data-tick={tick}>
       <div className="flex items-center gap-2 border-b border-panel-border px-4 py-3">
         <Gamepad2 size={16} className="text-[#ffb38a]" />
         <div className="min-w-0 flex-1">

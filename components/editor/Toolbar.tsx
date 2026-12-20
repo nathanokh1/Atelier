@@ -190,7 +190,8 @@ const SPRITE_TOOLS: {
 
 function pixelRail() {
   const all = [...TOOLS, ...SPRITE_TOOLS];
-  const order = ["move", "select", "lasso", "ellipse-select", "pencil", "eraser", "line", "rect", "ellipse", "bucket", "eyedropper", "hand"];
+  // Draw first (Pencil is the default), then shapes, selection and view.
+  const order = ["pencil", "eraser", "eyedropper", "bucket", "line", "rect", "ellipse", "select", "ellipse-select", "lasso", "wand", "move", "hand"];
   return order.map((id) => all.find((t) => t.id === id)).filter((t): t is (typeof all)[number] => !!t);
 }
 
@@ -206,6 +207,7 @@ const PIXEL_SHORTCUTS: Record<string, string> = {
   bucket: "G",
   eyedropper: "I",
   hand: "H",
+  wand: "W",
 };
 
 export function Toolbar() {
