@@ -123,6 +123,18 @@ export interface Frame {
   durationMs: number;
 }
 
+/** How a Tag plays its frame range (TAXONOMY: Tag / Animation). */
+export type TagDirection = "forward" | "reverse" | "pingpong";
+
+/** A named Frame range with a loop direction, e.g. idle or walk. */
+export interface FrameTag {
+  id: string;
+  name: string;
+  fromFrameId: string;
+  toFrameId: string;
+  direction: TagDirection;
+}
+
 /** Another cel whose pixels this one displays and edits. */
 export interface CelLink {
   layerId: string;

@@ -19,7 +19,8 @@ import { PenOptionsBar } from "./PenOptionsBar";
 import { OriOpsHandoff } from "./OriOpsHandoff";
 import { useRouter } from "next/navigation";
 import { SpriteSidebar } from "@/components/studio/SpriteSidebar";
-import { FrameStrip } from "./FrameStrip";
+import { Timeline } from "@/components/studio/Timeline";
+import { useTimeline } from "@/state/timeline-store";
 import { useSpriteColors } from "@/state/sprite-colors";
 import { useGame } from "@/state/game-store";
 import { getActiveProjectId } from "@/state/projects";
@@ -154,6 +155,8 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
         return;
       }
       const mod = e.ctrlKey || e.metaKey;
+      // Timeline keys (NOK-192): Alt+N new frame, , . (and ← → when not moving pixels) step, Enter plays.
+      if (sprite && !mod && onTimelineKey(e)) return;
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -331,8 +334,8 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
           </main>
           <SpriteSidebar />
         </div>
-        <div className="shrink-0 border-t border-panel-border bg-panel" aria-label="Frames (the Timeline replaces this)">
-          <FrameStrip />
+        <div className="shrink-0">
+          <Timeline />
         </div>
         <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </div>
@@ -361,4 +364,36 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
+}
+
+/** Sprite editor Timeline shortcuts. Returns true when the key was used. */
+function onTimelineKey(e: KeyboardEvent): boolean {
+  const { engine, activeTool, showFrame } = useEditor.getState();
+  if (!engine || engine.graph.getKind() !== "sprite") return false;
+  if (e.altKey && (e.code === "KeyN" || e.key.toLowerCase() === "n")) {
+    e.preventDefault();
+    engine.addFrame();
+    return true;
+  }
+  if (e.altKey || e.shiftKey) return false;
+  const frames = engine.graph.getFrames();
+  const at = frames.findIndex((f) => f.id === engine.graph.getActiveFrameId());
+  // Arrows still nudge pixels while moving them or with a selection.
+  const arrowsStep = activeTool !== "move" && !engine.hasSelectionMask();
+  let step = 0;
+  if (e.key === "," || (arrowsStep && e.key === "ArrowLeft")) step = -1;
+  if (e.key === "." || (arrowsStep && e.key === "ArrowRight")) step = 1;
+  if (step) {
+    e.preventDefault();
+    const next = frames[(at + step + frames.length) % frames.length];
+    if (next) showFrame(next.id);
+    return true;
+  }
+  if (e.key === "Enter" && activeTool !== "pen" && frames.length > 1) {
+    e.preventDefault();
+    const t = useTimeline.getState();
+    t.setPlaying(!t.playing);
+    return true;
+  }
+  return false;
 }

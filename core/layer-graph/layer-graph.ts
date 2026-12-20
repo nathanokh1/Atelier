@@ -4,6 +4,7 @@ import {
   DocumentKind,
   DocumentMeta,
   Frame,
+  FrameTag,
   identityTransform,
   Layer,
   LayerGraphEvent,
@@ -54,6 +55,9 @@ export class LayerGraph {
   private activeFrameId: string;
   private palette: Palette | null = null;
   private pixel: PixelSettings | null = null;
+  private tags: FrameTag[] = [];
+  /** Blank bitmaps shown for empty cels; leaving one unpainted keeps the cel empty. */
+  private placeholders = new WeakSet<object>();
 
   constructor(canvas: CanvasSize = { width: 1280, height: 720 }, name = "Untitled") {
     this.canvas = { ...canvas };
@@ -335,15 +339,26 @@ export class LayerGraph {
     this.emit({ type: "layer-updated", layerId });
   }
 
-  deleteFrame(frameId: string): { frame: Frame; index: number; cels: Cel[] } | undefined {
+  deleteFrame(frameId: string): { frame: Frame; index: number; cels: Cel[]; links: Cel[] } | undefined {
     if (this.frames.length <= 1) return undefined;
     const index = this.frames.findIndex((f) => f.id === frameId);
     if (index === -1) return undefined;
     const [frame] = this.frames.splice(index, 1);
+    if (frameId === this.activeFrameId) this.captureActiveFrame();
     const removed = this.cels.filter((c) => c.frameId === frameId);
     this.cels = this.cels.filter((c) => c.frameId !== frameId);
+    const links: Cel[] = [];
     for (const cel of this.cels) {
-      if (cel.linkedTo?.frameId === frameId) cel.linkedTo = undefined;
+      if (cel.linkedTo?.frameId !== frameId) continue;
+      links.push({ ...cel, linkedTo: { ...cel.linkedTo } });
+      // Keep what it showed: a cel linked to the deleted frame takes those pixels.
+      const owner = removed.find((c) => c.layerId === cel.linkedTo!.layerId);
+      if (owner?.linkedTo && owner.linkedTo.frameId !== frameId) {
+        cel.linkedTo = { ...owner.linkedTo };
+      } else {
+        cel.source = owner?.source ?? null;
+        delete cel.linkedTo;
+      }
     }
     if (this.activeFrameId === frameId) {
       const next = this.frames[Math.max(0, index - 1)];
@@ -351,13 +366,121 @@ export class LayerGraph {
       this.applyActiveFrame();
     }
     this.emit({ type: "frame-changed", frameId: this.activeFrameId });
-    return { frame, index, cels: removed };
+    return { frame, index, cels: removed, links };
   }
 
-  restoreFrame(frame: Frame, index: number, cels: Cel[]): void {
+  restoreFrame(frame: Frame, index: number, cels: Cel[], links: Cel[] = []): void {
     if (this.frames.some((f) => f.id === frame.id)) return;
     this.frames.splice(Math.max(0, Math.min(index, this.frames.length)), 0, frame);
     this.cels.push(...cels.map((c) => ({ ...c })));
+    for (const link of links) {
+      const cel = this.cels.find((c) => c.layerId === link.layerId && c.frameId === link.frameId);
+      if (!cel) continue;
+      cel.source = link.source;
+      cel.linkedTo = link.linkedTo ? { ...link.linkedTo } : undefined;
+    }
+    if (links.some((l) => l.frameId === this.activeFrameId)) this.applyActiveFrame();
+    this.emit({ type: "frame-changed", frameId: this.activeFrameId });
+  }
+
+  /**
+   * Insert a copy of `frameId` right after it. Cels keep their pixels (sources
+   * are replaced whole on every edit, so sharing the reference is safe) and
+   * their links. Returns the new frame id.
+   */
+  duplicateFrame(frameId: string): string | undefined {
+    const index = this.frames.findIndex((f) => f.id === frameId);
+    if (index === -1) return undefined;
+    if (frameId === this.activeFrameId) this.captureActiveFrame();
+    const frame = this.makeFrame(this.frames[index].durationMs);
+    this.frames.splice(index + 1, 0, frame);
+    for (const layer of this.layers) {
+      const from = this.cels.find((c) => c.layerId === layer.id && c.frameId === frameId);
+      this.cels.push({
+        layerId: layer.id,
+        frameId: frame.id,
+        source: from?.source ?? null,
+        offsetX: from?.offsetX ?? 0,
+        offsetY: from?.offsetY ?? 0,
+        opacity: from?.opacity ?? 1,
+        ...(from?.linkedTo ? { linkedTo: { ...from.linkedTo } } : {}),
+      });
+    }
+    this.emit({ type: "frame-changed", frameId: this.activeFrameId });
+    return frame.id;
+  }
+
+  setFrameDuration(frameId: string, durationMs: number): void {
+    const frame = this.frames.find((f) => f.id === frameId);
+    if (!frame) return;
+    frame.durationMs = Math.max(10, Math.min(60_000, Math.round(durationMs)));
+    this.emit({ type: "frame-changed", frameId: this.activeFrameId });
+  }
+
+  /** The stored state of one cel, for a Command to restore later. */
+  getCelState(layerId: string, frameId: string): Cel | undefined {
+    if (frameId === this.activeFrameId) this.captureActiveFrame();
+    const cel = this.cels.find((c) => c.layerId === layerId && c.frameId === frameId);
+    return cel ? { ...cel, ...(cel.linkedTo ? { linkedTo: { ...cel.linkedTo } } : {}) } : undefined;
+  }
+
+  /** Put a cel back exactly as `getCelState` returned it (link or pixels). */
+  setCelState(state: Cel): void {
+    const cel = this.cels.find((c) => c.layerId === state.layerId && c.frameId === state.frameId);
+    if (!cel) return;
+    cel.source = state.source;
+    cel.offsetX = state.offsetX;
+    cel.offsetY = state.offsetY;
+    cel.opacity = state.opacity;
+    if (state.linkedTo) cel.linkedTo = { ...state.linkedTo };
+    else delete cel.linkedTo;
+    if (state.frameId === this.activeFrameId) this.applyActiveFrame();
+    else this.emit({ type: "frame-changed", frameId: this.activeFrameId });
+  }
+
+  /**
+   * Link a cel to the cel that owns `target`'s pixels, so both show and edit
+   * the same image. Refuses a link that would point back at itself.
+   */
+  linkCelTo(layerId: string, frameId: string, target: { layerId: string; frameId: string }): boolean {
+    const cel = this.cels.find((c) => c.layerId === layerId && c.frameId === frameId);
+    if (!cel) return false;
+    const owner = this.resolveCel(target.layerId, target.frameId);
+    if (!owner || (owner.layerId === layerId && owner.frameId === frameId)) return false;
+    cel.linkedTo = { layerId: owner.layerId, frameId: owner.frameId };
+    cel.source = null;
+    if (frameId === this.activeFrameId) this.applyActiveFrame();
+    else this.emit({ type: "frame-changed", frameId: this.activeFrameId });
+    return true;
+  }
+
+  /** Give a linked cel its own copy of the pixels it showed. */
+  unlinkCel(layerId: string, frameId: string): void {
+    const cel = this.cels.find((c) => c.layerId === layerId && c.frameId === frameId);
+    if (!cel?.linkedTo) return;
+    const owner = this.resolveCel(layerId, frameId);
+    delete cel.linkedTo;
+    cel.source = owner && owner !== cel ? owner.source : null;
+    if (frameId === this.activeFrameId) this.applyActiveFrame();
+    else this.emit({ type: "frame-changed", frameId: this.activeFrameId });
+  }
+
+  /** Tags whose frames both still exist, in frame order. */
+  getTags(): FrameTag[] {
+    const at = (id: string) => this.frames.findIndex((f) => f.id === id);
+    return this.tags
+      .filter((t) => at(t.fromFrameId) !== -1 && at(t.toFrameId) !== -1)
+      .map((t) => ({ ...t }))
+      .sort((a, b) => at(a.fromFrameId) - at(b.fromFrameId));
+  }
+
+  /** Every stored tag, including ones whose frames were deleted (undo brings them back). */
+  getStoredTags(): FrameTag[] {
+    return this.tags.map((t) => ({ ...t }));
+  }
+
+  setTags(tags: FrameTag[]): void {
+    this.tags = tags.map((t) => ({ ...t }));
     this.emit({ type: "frame-changed", frameId: this.activeFrameId });
   }
 
@@ -389,6 +512,7 @@ export class LayerGraph {
       activeFrameId?: string;
       palette?: Palette | null;
       pixel?: PixelSettings | null;
+      tags?: FrameTag[];
     },
   ): void {
     this.layers = layers;
@@ -397,6 +521,7 @@ export class LayerGraph {
     this.kind = model?.kind ?? "photo";
     this.palette = model?.palette ?? null;
     this.pixel = model?.pixel ?? null;
+    this.tags = (model?.tags ?? []).map((t) => ({ ...t }));
     if (model?.frames && model.frames.length > 0 && model.cels) {
       this.frames = model.frames.map((f) => ({ ...f }));
       this.cels = model.cels.map((c) => ({ ...c }));
@@ -446,6 +571,7 @@ export class LayerGraph {
       if (layer.type === "group") continue;
       const cel = this.cels.find((c) => c.layerId === layer.id && c.frameId === this.activeFrameId);
       if (!cel || cel.linkedTo) continue;
+      if (cel.source === null && this.placeholders.has(layer.source)) continue;
       cel.source = layer.source;
     }
   }
@@ -455,7 +581,13 @@ export class LayerGraph {
     for (const layer of this.layers) {
       if (layer.type === "group") continue;
       const owner = this.resolveCel(layer.id);
-      layer.source = owner?.source ?? blankSource(this.canvas.width, this.canvas.height);
+      if (owner?.source) {
+        layer.source = owner.source;
+      } else {
+        const blank = blankSource(this.canvas.width, this.canvas.height);
+        this.placeholders.add(blank);
+        layer.source = blank;
+      }
     }
     for (const layer of this.layers) {
       this.emit({ type: "layer-updated", layerId: layer.id });
