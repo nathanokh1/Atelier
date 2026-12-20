@@ -102,8 +102,9 @@ export async function openStudioSprite(projectId: string, name: string): Promise
   const hadArt = wasOpen || Boolean(await loadGameArt(projectId, name));
   const docId = await editor.openGameSlot({ projectId, slot: name, spec, palette, coded, allCoded: handshake?.sprites ?? [] });
   // A planned or AI-drafted slot carries palette-index pixels: start from them.
-  if (!hadArt && !coded && slot.grid?.length && palette && slot.plan !== "replace-empty") {
-    useEditor.getState().engine?.applyIndexGrid(palette.colors, slot.grid);
+  // Pixels kept on the Review page go onto the sprite the next time it opens, as one undo step.
+  if (slot.grid?.length && palette && (slot.pendingGrid || (!hadArt && !coded && slot.plan !== "replace-empty"))) {
+    useEditor.getState().engine?.applyIndexGrid(slot.palette?.length && slot.pendingGrid ? slot.palette : palette.colors, slot.grid);
   }
   const fresh = getProject(projectId);
   if (fresh) {
@@ -114,6 +115,7 @@ export async function openStudioSprite(projectId: string, name: string): Promise
           ? {
               ...s,
               docId,
+              pendingGrid: undefined,
               status: s.status === "in-game-code" || s.status === "planned" ? "in-progress" : s.status,
               plan: s.plan === "keep" ? "replace-pixels" : s.plan,
             }

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { keepAgentResult } from "@/state/projects";
+import { loadProjects, type SpriteProject } from "@/state/projects";
+import { studioPath } from "@/state/studio";
 
 const AGENT = "http://127.0.0.1:4319";
 
@@ -36,6 +37,8 @@ export function ConnectionsPanel() {
   const [inbox, setInbox] = useState<ReviewItem[]>([]);
   const [client, setClient] = useState<"grok" | "claude-code" | "claude" | "chatgpt">("grok");
   const [message, setMessage] = useState("");
+  const [projects, setProjects] = useState<SpriteProject[]>([]);
+  useEffect(() => setProjects(loadProjects()), []);
 
   const refresh = async () => {
     try {
@@ -91,27 +94,6 @@ export function ConnectionsPanel() {
     await refresh();
   };
 
-  const decide = async (item: ReviewItem, keep: boolean) => {
-    if (keep) {
-      keepAgentResult({
-        projectId: item.projectId,
-        name: item.name,
-        category: item.category,
-        width: item.width,
-        height: item.height,
-        sequence: item.sequence || "still",
-        prompt: item.prompt,
-        grid: item.grid,
-      });
-    }
-    await fetch(`${AGENT}/review/take`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id: item.id }),
-    });
-    await refresh();
-  };
-
   const snippet = token ? setupSnippet(client, token) : "Start the server to get the setup snippet.";
 
   return (
@@ -155,23 +137,20 @@ export function ConnectionsPanel() {
         </ul>
       </section>
       <section className="rounded-2xl border border-panel-border bg-panel p-4">
-        <h2 className="font-semibold">Review inbox</h2>
-        {inbox.length === 0 && <p className="mt-3 text-sm text-ink-dim">Nothing is waiting. Agent drawings show up here first.</p>}
-        <div className="mt-3 flex max-h-[28rem] flex-col gap-3 overflow-auto">
-          {inbox.map((item) => (
-            <article key={item.id} className="rounded-xl border border-panel-border p-3">
-              <div className="text-sm font-semibold">{item.name}</div>
-              <p className="text-xs text-ink-faint">{item.source} · {item.projectName}</p>
-              <p className="mt-1 text-xs text-ink-dim">{item.note}</p>
-              {item.grid && <PixelPreview grid={item.grid} palette={item.palette} />}
-              <div className="mt-2 flex gap-2">
-                <button type="button" className="rounded bg-[#ffb38a] px-2 py-1 text-xs font-semibold text-black" onClick={() => void decide(item, true)}>{item.grid ? "Keep" : "Dismiss"}</button>
-                <button type="button" className="rounded border border-panel-border px-2 py-1 text-xs" onClick={() => void decide(item, false)}>Discard</button>
-              </div>
-            </article>
-          ))}
-        </div>
-        <Link href="/studio" className="mt-4 inline-block text-sm text-accent">Open the Sprite Studio</Link>
+        <h2 className="font-semibold">Where agent drawings go</h2>
+        <p className="mt-2 text-sm text-ink-dim">Agent drawings wait on each project&apos;s Review page, next to Generate and Draft results. Keep puts them in the Library.</p>
+        {projects.length === 0 && <p className="mt-3 text-sm text-ink-dim">No projects yet.</p>}
+        <ul className="mt-3 space-y-1 text-sm">
+          {projects.map((project) => {
+            const waiting = inbox.filter((item) => item.projectId === project.id).length;
+            return (
+              <li key={project.id}>
+                <Link href={studioPath(project.id, "review")} className="text-accent underline">{project.name} › Review</Link>
+                {waiting > 0 && <span className="ml-2 text-xs text-ink-faint">{waiting} from agents waiting</span>}
+              </li>
+            );
+          })}
+        </ul>
       </section>
     </div>
   );
@@ -192,16 +171,4 @@ function setupSnippet(client: "grok" | "claude-code" | "claude" | "chatgpt", tok
     ? "Claude desktop: %APPDATA%\\Claude\\claude_desktop_config.json"
     : "Grok Build: .cursor/mcp.json in the game repo, for example Bap";
   return `${where}\n\n${header}\n\nTell the agent to pass source "${client === "claude" ? "Claude" : "Grok Build"} · your game".`;
-}
-
-function PixelPreview({ grid, palette }: { grid: number[][]; palette?: string[] }) {
-  const height = grid.length;
-  const width = grid[0]?.length ?? 1;
-  return (
-    <svg aria-label="Inbox preview" viewBox={`0 0 ${width} ${height}`} className="mt-2 h-16 w-full rounded bg-panel-sunken">
-      {grid.flatMap((row, y) => row.map((value, x) => (
-        <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={value < 0 ? "transparent" : palette?.[value] ?? "#d8d8d8"} />
-      )))}
-    </svg>
-  );
 }

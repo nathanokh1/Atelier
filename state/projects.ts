@@ -265,6 +265,7 @@ export function saveSlotPixels(projectId: string, match: { id?: string; name: st
     const slot = project.slots.find((item) => (match.id ? item.id === match.id : item.name === match.name));
     if (!slot) return;
     slot.grid = grid;
+    slot.pendingGrid = true;
     slot.status = slot.status === "ready" || slot.status === "exported" || slot.status === "changed" ? "changed" : "in-progress";
     if (prompt) slot.prompt = prompt;
     if (palette.length) slot.palette = palette;

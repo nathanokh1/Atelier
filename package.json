@@ -11,7 +11,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/slice1.test.ts tests/game.test.ts tests/handshake.test.ts tests/agent-store.test.ts tests/sprite-sheet.test.ts tests/projects.test.ts tests/timeline.test.ts tests/sequences.test.ts",
+    "test": "tsx --test tests/slice1.test.ts tests/game.test.ts tests/handshake.test.ts tests/agent-store.test.ts tests/sprite-sheet.test.ts tests/projects.test.ts tests/timeline.test.ts tests/sequences.test.ts tests/review.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

@@ -9,6 +9,8 @@ import { PixelBox } from "./PixelBox";
 import { addSlot, createGameProject, rememberPalette, saveSlotPixels, setActiveTake, stampPrompt, updateSlotPrompt, type SpriteProject } from "@/state/projects";
 import { addSpend, aiConnected, capStatus, isOpenAiKey, loadAi } from "./ai-settings";
 import { SetupAi } from "./SetupAi";
+import { drawCents, drawSprite, rowsToGrid } from "./ai-draw";
+import { addToInbox, removeFromInbox } from "@/state/review-inbox";
 
 const SIZES = [
   { width: 16, height: 8 },
@@ -49,6 +51,7 @@ interface Drawn {
   outputTokens?: number;
   cents?: number;
   takeId?: string;
+  inboxId?: string;
 }
 
 export function GenerateFlow({
@@ -145,7 +148,6 @@ export function GenerateFlow({
   };
 
   const propose = () => {
-    if (!ready) return;
     if (!sizes.length) {
       setError("Pick at least one size.");
       return;
@@ -202,8 +204,9 @@ export function GenerateFlow({
     setDrawn(next);
     for (let i = 0; i < chosen.length; i++) {
       setBusy(`Drawing ${i + 1} of ${chosen.length}`);
-      const result = await requestGrid(loadAi(), chosen[i]);
+      const result = await requestGrid(chosen[i]);
       let takeId = "";
+      let inboxId = "";
       if (result.rows && result.palette) {
         const row = chosen[i];
         const grid = rowsToGrid(result.rows);
@@ -221,16 +224,24 @@ export function GenerateFlow({
         });
         takeId = take.id;
         if (row.slotId) setTakes(takesForSlot(row.slotId));
-        const slot = project?.slots.find((item) => item.id === row.slotId);
-        const painted = slot?.grid?.some((line) => line.some((index) => index >= 0)) ?? false;
-        if (project && row.slotId && !slot?.activeTakeId && !painted) {
-          saveSlotPixels(project.id, { id: row.slotId, name: row.name }, grid, result.palette, row.prompt);
-          setActiveTake(project.id, row.slotId, take.id);
-          setPicked(take.id);
-          onUpdated?.();
+        // Every result waits on the project's Review page until it is kept or skipped (NOK-395).
+        if (project) {
+          inboxId = addToInbox({
+            source: "Generate",
+            projectId: project.id,
+            slotId: row.slotId,
+            name: row.name,
+            category: row.category,
+            width: row.width,
+            height: row.height,
+            sequence: row.sequence,
+            prompt: row.prompt,
+            palette: result.palette,
+            grid,
+          }).id;
         }
       }
-      setDrawn((current) => current.map((item, index) => index === i ? { ...item, ...result, takeId } : item));
+      setDrawn((current) => current.map((item, index) => index === i ? { ...item, ...result, takeId, inboxId } : item));
       if (result.inputTokens != null || result.outputTokens != null) {
         setSessionCents((value) => value + (result.cents ?? 0));
         setSessionIn((value) => value + (result.inputTokens ?? 0));
@@ -295,6 +306,8 @@ export function GenerateFlow({
 
   const keepChosen = (items: Drawn[] = drawn) => {
     const chosen = items.filter((item) => item.kept && item.rows && item.palette);
+    // Kept and skipped results leave the Review page; the rest keep waiting there.
+    for (const item of items) if (item.inboxId && (item.kept || item.skipped)) removeFromInbox(item.inboxId);
     if (!project && !chosen.length) return;
     const palette = chosen[0]?.palette ?? project?.palette ?? [];
     const slots = chosen.flatMap((item) => {
@@ -338,7 +351,7 @@ export function GenerateFlow({
       </ol>}
       {!ready && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#ffb38a] bg-[#3a2a20] px-3 py-2 text-sm">
-          <span>Connect one AI provider before filling this in.</span>
+          <span>Planning works without AI. Drawing needs one AI provider; Generate asks for it.</span>
           <a href="/settings" className="rounded-lg bg-[#ffb38a] px-3 py-1 text-xs font-semibold text-black">Open AI settings</a>
         </div>
       )}
@@ -378,7 +391,7 @@ export function GenerateFlow({
           </div>
         </div>
       )}
-      <div className={ready ? "flex flex-col gap-4" : "pointer-events-none flex flex-col gap-4 opacity-40"}>
+      <div className="flex flex-col gap-4">
       {step === "brief" && start && (
         <>
           <p className="text-sm text-ink">{start.name} · {start.width > 0 && start.height > 0 ? `${start.width}×${start.height}` : "size not set"}</p>
@@ -400,8 +413,8 @@ export function GenerateFlow({
       {step === "brief" && !start && (
         <>
           <div className="flex gap-2">
-            <button type="button" className={`rounded-full border px-3 py-1 text-xs ${make === "one" ? "border-[#ffb38a] bg-[#3a2a20]" : "border-panel-border"}`} onClick={() => setMake("one")}>One sprite</button>
-            <button type="button" className={`rounded-full border px-3 py-1 text-xs ${make === "set" ? "border-[#ffb38a] bg-[#3a2a20]" : "border-panel-border"}`} onClick={() => setMake("set")}>A set</button>
+            <button type="button" className={`rounded-full border px-3 py-1 text-xs ${make === "one" ? "border-[#ffb38a] bg-[#3a2a20]" : "border-panel-border"}`} aria-pressed={make === "one"} onClick={() => setMake("one")}>One sprite</button>
+            <button type="button" className={`rounded-full border px-3 py-1 text-xs ${make === "set" ? "border-[#ffb38a] bg-[#3a2a20]" : "border-panel-border"}`} aria-pressed={make === "set"} onClick={() => setMake("set")}>A set</button>
           </div>
           <label className="text-xs text-ink-faint">Describe it
             <textarea aria-label="Sprite description" value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 h-24 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm text-ink" />
@@ -534,7 +547,7 @@ export function GenerateFlow({
         </>
       )}
       </div>
-      {needKey && <SetupAi onClose={() => setNeedKey(false)} onSaved={() => { setNeedKey(false); setReady(true); void draw(rows.length ? rows : []); }} />}
+      {needKey && <SetupAi onClose={() => setNeedKey(false)} onSaved={() => { setNeedKey(false); setReady(true); if (rows.length) void draw(rows); }} />}
     </div>
   );
 }
@@ -669,57 +682,16 @@ function slug(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 32);
 }
 
-function rowsToGrid(rows: string[]): number[][] {
-  return rows.map((row) => [...row].map((ch) => {
-    const n = Number.parseInt(ch, 16);
-    return Number.isInteger(n) ? n : -1;
-  }));
-}
-
 function money(cents: number): string {
   const dollars = cents / 100;
-  return dollars < 0.01 ? `$${dollars.toFixed(4)}` : `$${dollars.toFixed(2)}`;
-}
-
-function ratesFor(model: "haiku" | "sonnet" | "openai"): [number, number] {
-  if (model === "sonnet") return [2, 10];
-  if (model === "openai") return [0.15, 0.6];
-  return [0.1, 0.5];
-}
-
-function drawCents(model: "haiku" | "sonnet" | "openai", input: number, output: number): number {
-  const rates = ratesFor(model);
-  return ((input * rates[0] + output * rates[1]) / 1_000_000) * 100;
+  return dollars < 0.01 ? `${dollars.toFixed(4)}` : `${dollars.toFixed(2)}`;
 }
 
 function guessCents(prompt: string, model: "haiku" | "sonnet"): number {
   return drawCents(model, Math.ceil((prompt.length + 400) / 4), 180);
 }
 
-async function requestGrid(ai: ReturnType<typeof loadAi>, row: PlanRow): Promise<Pick<Drawn, "rows" | "palette" | "error" | "inputTokens" | "outputTokens" | "cents">> {
-  const claude = ai.useAnthropic && ai.anthropicKey.startsWith("sk-ant-");
-  const provider = claude ? "anthropic" : "openai";
-  const model = ai.model === "sonnet" ? "claude-sonnet-5-5" : "claude-haiku-4-5";
-  try {
-    const res = await fetch("/api/sprite-draft", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        apiKey: provider === "openai" ? ai.openaiKey : ai.anthropicKey,
-        provider,
-        prompt: row.prompt,
-        width: row.width,
-        height: row.height,
-        model,
-      }),
-    });
-    const data = (await res.json()) as { error?: string; grid?: { palette: string[]; rows: string[] }; inputTokens?: number; outputTokens?: number };
-    const modelKind = provider === "openai" ? "openai" : ai.model;
-    const cents = drawCents(modelKind, data.inputTokens ?? 0, data.outputTokens ?? 0);
-    if (!res.ok || !data.grid) return { error: data.error || "Draft failed.", inputTokens: data.inputTokens, outputTokens: data.outputTokens, cents };
-    addSpend(modelKind, data.inputTokens ?? 0, data.outputTokens ?? 0);
-    return { palette: data.grid.palette, rows: data.grid.rows, inputTokens: data.inputTokens ?? 0, outputTokens: data.outputTokens ?? 0, cents };
-  } catch {
-    return { error: "Draft failed." };
-  }
+async function requestGrid(row: PlanRow): Promise<Pick<Drawn, "rows" | "palette" | "error" | "inputTokens" | "outputTokens" | "cents">> {
+  const { needKey: _needKey, ...result } = await drawSprite(row);
+  return result;
 }

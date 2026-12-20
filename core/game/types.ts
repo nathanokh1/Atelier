@@ -222,6 +222,8 @@ export interface GameSlot {
   grid?: number[][];
   palette?: string[];
   activeTakeId?: string;
+  /** Pixels kept from the Review page that the editor has not drawn onto the sprite yet (NOK-395). */
+  pendingGrid?: boolean;
   /** The sprite document holding Atelier's art for this slot. */
   docId?: string;
   /** Fingerprint of what was last written to the game folder. */

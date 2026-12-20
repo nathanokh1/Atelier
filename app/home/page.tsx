@@ -6,11 +6,10 @@ import Link from "next/link";
 import { Gamepad2, Image as ImageIcon, LayoutGrid, Sparkles } from "lucide-react";
 import { loadSession, SessionRecord } from "@/state/persistence";
 import { setHomeIntent, type HomeIntent } from "@/state/home-intent";
-import { GameProjectWizard } from "@/components/home/GameProjectWizard";
 import { SpriteSetup } from "@/components/home/SpriteSetup";
 import { GenerateFlow } from "@/components/home/GenerateFlow";
 import { ConnectionStatus, FolderStatus, ProjectLinkDialog } from "@/components/home/ProjectLink";
-import { SpriteProject, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange } from "@/state/projects";
+import { SpriteProject, createGameProject, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange } from "@/state/projects";
 import { createStudioSprite, studioPath } from "@/state/studio";
 
 
@@ -83,7 +82,7 @@ export default function StudioHomePage() {
             <button type="button" className="rounded-lg border border-panel-border px-3 py-1.5 text-sm" onClick={() => router.push("/studio?connect=1")}>Connect a game</button>
           </div>
           <div className="mt-3 overflow-hidden rounded-xl border border-panel-border bg-panel">
-            {projects.length === 0 && <p className="px-4 py-3 text-sm text-ink-dim">No projects yet. New Project takes a handshake, notes, or a starter set.</p>}
+            {projects.length === 0 && <p className="px-4 py-3 text-sm text-ink-dim">No projects yet. New Project names one, then its Plan page takes a handshake, notes, or a starter set.</p>}
             {projects.length > 0 && (
               <div className="grid grid-cols-[1.4fr_1.4fr_0.6fr_1fr] gap-2 px-4 py-2 text-[10px] uppercase tracking-wide text-ink-faint">
                 <span>Project</span><span>Engine target</span><span>Sprites</span><span>Linked folder</span>
@@ -109,7 +108,17 @@ export default function StudioHomePage() {
           </div>
         </section>
       </main>
-      {gameOpen && <GameProjectWizard onClose={() => setGameOpen(false)} onCreated={() => setProjects(loadProjects())} />}
+      {gameOpen && (
+        <NewProjectDialog
+          onClose={() => setGameOpen(false)}
+          onCreate={(name) => {
+            // Name it, then plan its sprites on the project's Plan page (NOK-395).
+            const made = createGameProject({ name, palette: [], slots: [] });
+            setGameOpen(false);
+            router.push(studioPath(made.id, "plan"));
+          }}
+        />
+      )}
       {linkId && projects.find((project) => project.id === linkId) && (
         <ProjectLinkDialog
           project={projects.find((project) => project.id === linkId)!}
@@ -145,5 +154,33 @@ function Choice({ title, body, foot, onClick, icon, accent }: { title: string; b
       <span className="text-sm text-ink-dim">{body}</span>
       <span className="text-xs text-accent">{foot}</span>
     </button>
+  );
+}
+
+function NewProjectDialog({ onClose, onCreate }: { onClose: () => void; onCreate: (name: string) => void }) {
+  const [name, setName] = useState("");
+  const submit = () => {
+    if (name.trim()) onCreate(name.trim());
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3">
+      <div role="dialog" aria-label="New project" className="w-full max-w-md rounded-2xl border border-panel-border bg-panel p-5">
+        <h2 className="text-lg font-bold">New project</h2>
+        <p className="mt-1 text-sm text-ink-dim">Name it. Then plan its sprites on the project&apos;s Plan page.</p>
+        <input
+          aria-label="Project name"
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+          placeholder="My game"
+          className="mt-3 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm"
+        />
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="px-3 py-2 text-sm text-ink-dim">Cancel</button>
+          <button type="button" disabled={!name.trim()} onClick={submit} className="rounded-lg bg-[#ffb38a] px-4 py-2 text-sm font-semibold text-black disabled:opacity-40">Create and plan</button>
+        </div>
+      </div>
+    </div>
   );
 }
