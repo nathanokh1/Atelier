@@ -171,7 +171,7 @@ export function ConnectionsPanel() {
             </article>
           ))}
         </div>
-        <Link href="/library" className="mt-4 inline-block text-sm text-accent">Open Library</Link>
+        <Link href="/studio" className="mt-4 inline-block text-sm text-accent">Open the Sprite Studio</Link>
       </section>
     </div>
   );

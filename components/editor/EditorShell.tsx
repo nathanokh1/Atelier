@@ -17,43 +17,69 @@ import { TransformOptionsBar } from "./TransformOptionsBar";
 import { WandOptionsBar } from "./WandOptionsBar";
 import { PenOptionsBar } from "./PenOptionsBar";
 import { OriOpsHandoff } from "./OriOpsHandoff";
-import { GamePanel } from "@/components/game/GamePanel";
+import { useRouter } from "next/navigation";
 import { GameSpritePanel } from "@/components/game/GameSpritePanel";
 import { useGame } from "@/state/game-store";
 import { getActiveProjectId } from "@/state/projects";
+import { SANDBOX_ID, createStudioSprite, studioPath } from "@/state/studio";
 import { takeHomeIntent } from "@/state/home-intent";
 import { PixelOptionsBar } from "./PixelOptionsBar";
 
-export function EditorShell() {
+/**
+ * The editor. "photo" is the photo editor at /editor (decision 26: photo only,
+ * no game panels). "sprite" is the Sprite editor inside the Sprite Studio
+ * (decision 24); the Studio layout supplies the top bar and nav around it.
+ */
+export function EditorShell({ variant = "photo", projectId }: { variant?: "photo" | "sprite"; projectId?: string } = {}) {
+  const sprite = variant === "sprite";
+  const router = useRouter();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const ready = useEditor((s) => s.ready);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || sprite) return;
     const raw = sessionStorage.getItem("atelier-intent");
     if (!raw) return;
     sessionStorage.removeItem("atelier-intent");
     try {
-      const intent = JSON.parse(raw) as { type?: string; name?: string; width?: number; height?: number; palette?: string[]; grid?: number[][] };
+      const intent = JSON.parse(raw) as { type?: string; name?: string; width?: number; height?: number; category?: string; projectId?: string; palette?: string[]; grid?: number[][] };
       if (intent.type === "sprite") {
-        void useEditor.getState().newDocument({
-          name: intent.name || "sprite",
-          width: intent.width || 16,
-          height: intent.height || 16,
-          background: "transparent",
-          kind: "sprite",
-        }).then(() => {
-          const engine = useEditor.getState().engine;
-          if (!engine || !intent.palette?.length) return;
-          engine.setPalette({ id: "game", name: "Game", colors: intent.palette, ramps: [] });
-          if (intent.grid?.length) engine.applyIndexGrid(intent.palette, intent.grid);
-        });
+        // Sprites live in the Sprite Studio now.
+        const made = createStudioSprite({ name: intent.name || "sprite", width: intent.width || 16, height: intent.height || 16, category: intent.category, projectId: intent.projectId, palette: intent.palette, grid: intent.grid });
+        router.replace(studioPath(made.projectId, "sprite", made.slot.name));
       } else if (intent.type === "photo" || intent.type === "design") {
         useEditor.getState().setWorkspace("photo");
       }
     } catch {
       // A bad intent should not block the editor.
     }
-  }, [ready]);
+  }, [ready, sprite, router]);
+
+  // Each page shows its own kind of document. A sprite restored from the last
+  // session just steps aside here; one opened here (a .atelier sprite file)
+  // goes to the Sprite Studio's Sandbox.
+  const activeDocId = useEditor((s) => s.activeDocId);
+  const docs = useEditor((s) => s.docs);
+  const firstActive = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!ready || sprite || !activeDocId) return;
+    if (firstActive.current === undefined) firstActive.current = activeDocId;
+    const active = docs.find((d) => d.id === activeDocId);
+    if (!active || active.kind !== "sprite") return;
+    if (activeDocId !== firstActive.current && !active.projectId) {
+      router.push(`${studioPath(SANDBOX_ID, "sprite")}?doc=${encodeURIComponent(active.id)}`);
+      return;
+    }
+    const photoDoc = docs.find((d) => d.kind === "photo");
+    if (photoDoc) useEditor.getState().switchTab(photoDoc.id);
+    else void useEditor.getState().newTab();
+  }, [ready, sprite, activeDocId, docs, router]);
+
+  // The page decides the workspace now that the Photo/Pixel toggle is gone.
+  useEffect(() => {
+    if (!ready) return;
+    const want = sprite ? "pixel" : "photo";
+    if (useEditor.getState().workspace !== want) useEditor.getState().setWorkspace(want);
+  }, [ready, sprite, activeDocId]); // eslint-disable-line react-hooks/exhaustive-deps
   const setTool = useEditor((s) => s.setTool);
   const undo = useEditor((s) => s.undo);
   const redo = useEditor((s) => s.redo);
@@ -103,23 +129,22 @@ export function EditorShell() {
         if (/\.(atelier|cpe)$/i.test(intent.file.name)) void editor.openProject(intent.file);
         else void editor.importFiles([intent.file]);
         break;
-      case "tab":
+      case "tab": {
+        // A sprite from Home's Recent opens in the Sprite Studio.
+        const doc = editor.docs.find((d) => d.id === intent.id);
+        if (doc?.kind === "sprite") {
+          router.push(doc.projectId && doc.slot ? studioPath(doc.projectId, "sprite", doc.slot) : `${studioPath(SANDBOX_ID, "sprite")}?doc=${encodeURIComponent(doc.id)}`);
+          break;
+        }
         editor.switchTab(intent.id);
         break;
-      case "game": {
-        // Home may have picked a different project; switch to it before opening the panel.
-        const game = useGame.getState();
-        const wanted = getActiveProjectId();
-        const ready = game.loaded ? Promise.resolve() : game.load();
-        void ready.then(async () => {
-          const g = useGame.getState();
-          if (wanted && g.project?.id !== wanted) await g.selectProject(wanted);
-          useGame.getState().openPanel();
-        });
-        break;
       }
+      case "game":
+        // Game work lives in the Sprite Studio now.
+        router.push(getActiveProjectId() ? studioPath(getActiveProjectId()!) : "/studio");
+        break;
     }
-  }, [attachCount]);
+  }, [attachCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -143,9 +168,9 @@ export function EditorShell() {
         // ⌘E: send Ready sprites to the connected game, else the image export.
         e.preventDefault();
         const game = useGame.getState();
-        if (game.project && game.handshake) {
+        if (sprite && game.project && game.handshake) {
           void game.exportToGame().then((ok) => {
-            if (!ok) game.openPanel("export");
+            if (!ok && game.project) router.push(studioPath(game.project.id, "export"));
           });
         } else {
           window.dispatchEvent(new Event("atelier:open-export"));
@@ -280,13 +305,19 @@ export function EditorShell() {
     deselect,
     invertSelection,
     deleteSelectionContents,
+    router,
+    sprite,
   ]);
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-panel-sunken text-ink">
-      <TopBar onOpenSettings={() => setSettingsOpen(true)} />
-      <OriOpsHandoff />
-      <TabBar />
+    <div className={sprite ? "flex h-full min-h-0 flex-col overflow-hidden bg-panel-sunken text-ink" : "flex h-[100dvh] flex-col overflow-hidden bg-panel-sunken text-ink"}>
+      <TopBar variant={variant} onOpenSettings={() => setSettingsOpen(true)} />
+      {!sprite && <OriOpsHandoff />}
+      <TabBar
+        kind={variant === "sprite" ? "sprite" : "photo"}
+        onNew={sprite ? () => router.push(studioPath(projectId ?? SANDBOX_ID, "library")) : undefined}
+        newLabel={sprite ? "New sprite (opens the Library)" : undefined}
+      />
       <div className="flex min-h-0 flex-1">
         <Toolbar />
         <main className="relative min-w-0 flex-1">
@@ -299,10 +330,9 @@ export function EditorShell() {
           <PenOptionsBar />
           <OnboardingHints />
         </main>
-        <GameSpritePanel />
+        {sprite && <GameSpritePanel />}
         <LayersPanel />
       </div>
-      <GamePanel />
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );

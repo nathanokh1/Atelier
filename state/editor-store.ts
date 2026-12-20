@@ -110,7 +110,7 @@ interface EditorState {
   /** Bumped each time a canvas finishes attaching and the active document is shown. */
   attachCount: number;
   /** Open documents (tabs), in tab order. */
-  docs: { id: string; name: string }[];
+  docs: { id: string; name: string; kind: "photo" | "sprite"; projectId?: string; slot?: string }[];
   activeDocId: string | null;
   documentKind: "photo" | "sprite";
   workspace: "photo" | "pixel";
@@ -357,7 +357,12 @@ function toLayerViews(engine: EditorEngine): LayerView[] {
 export const useEditor = create<EditorState>((set, get) => {
   // ---- document manager (engines live in `docEntries`, outside the store) ----
   const rebuildDocsView = () => {
-    set({ docs: [...docEntries.values()].map((d) => ({ id: d.id, name: d.name })) });
+    set({
+      docs: [...docEntries.values()].map((d) => {
+        const game = gameOf(d.engine);
+        return { id: d.id, name: d.name, kind: d.engine.graph.getKind() === "sprite" ? "sprite" : "photo", projectId: game?.projectId, slot: game?.slot };
+      }),
+    });
   };
 
   const persistSession = async () => {

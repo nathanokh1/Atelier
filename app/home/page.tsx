@@ -10,7 +10,8 @@ import { GameProjectWizard } from "@/components/home/GameProjectWizard";
 import { FromImage } from "@/components/home/FromImage";
 import { GenerateFlow } from "@/components/home/GenerateFlow";
 import { ConnectionStatus, FolderStatus, ProjectLinkDialog } from "@/components/home/ProjectLink";
-import { SpriteProject, addSlot, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange, setActiveProjectId } from "@/state/projects";
+import { SpriteProject, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange } from "@/state/projects";
+import { createStudioSprite, studioPath } from "@/state/studio";
 
 const SIZES = [8, 16, 32, 48, 64];
 const CATEGORIES = ["Character", "Tile", "Item", "UI", "Effect"];
@@ -31,11 +32,6 @@ export default function StudioHomePage() {
     return onProjectsChange(() => setProjects(loadProjects()));
   }, []);
 
-  /** Sprite intents carry pixels and a palette, so they go through sessionStorage. */
-  const go = (intent: unknown) => {
-    sessionStorage.setItem("atelier-intent", JSON.stringify(intent));
-    router.push("/editor");
-  };
   /** Everything else uses the editor's Home intent (NOK-183). */
   const open = (intent: HomeIntent) => {
     setHomeIntent(intent);
@@ -46,7 +42,7 @@ export default function StudioHomePage() {
     <div className="min-h-[100dvh] bg-panel-sunken text-ink">
       <header className="flex items-center gap-3 border-b border-panel-border bg-panel px-6 py-3">
         <Link href="/" className="font-semibold">Atelier</Link>
-        <Link href="/library" className="ml-auto text-sm text-ink-dim">Library</Link>
+        <Link href="/studio" className="ml-auto text-sm text-ink-dim">Sprite Studio</Link>
         <Link href="/archive" className="text-sm text-ink-dim">The Archive</Link>
         <Link href="/settings" className="text-sm text-ink-dim">Settings</Link>
         <input
@@ -69,7 +65,7 @@ export default function StudioHomePage() {
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <Choice title="Photo" body="Edit photos with layers, masks, retouch and adjustments." foot="Opens the Photo workspace" onClick={() => open({ kind: "new", mode: "photo" })} icon={<ImageIcon size={22} />} />
             <Choice title="Design" body="Posters, social posts and graphics from size presets." foot="Opens the Photo workspace" onClick={() => open({ kind: "new", mode: "photo" })} icon={<LayoutGrid size={22} />} />
-            <Choice title="Sprite" body="Pixel art and animation for games, saved to a game Project." foot="Opens Sprite setup, then the Pixel workspace" onClick={() => setSpriteOpen(true)} icon={<Sparkles size={22} />} accent />
+            <Choice title="Sprite" body="Pixel art and animation for games, saved to a game Project." foot="Opens Sprite setup, then the Sprite Studio" onClick={() => setSpriteOpen(true)} icon={<Sparkles size={22} />} accent />
           </div>
         </section>
         <section>
@@ -87,7 +83,7 @@ export default function StudioHomePage() {
           <div className="flex items-center gap-3">
             <h2 className="text-base font-semibold">Game Projects</h2>
             <button type="button" className="ml-auto rounded-lg border border-panel-border px-3 py-1.5 text-sm" onClick={() => setGameOpen(true)}>+ New Project</button>
-            <button type="button" className="rounded-lg border border-panel-border px-3 py-1.5 text-sm" onClick={() => open({ kind: "game" })}>Connect a game</button>
+            <button type="button" className="rounded-lg border border-panel-border px-3 py-1.5 text-sm" onClick={() => router.push("/studio?connect=1")}>Connect a game</button>
           </div>
           <div className="mt-3 overflow-hidden rounded-xl border border-panel-border bg-panel">
             {projects.length === 0 && <p className="px-4 py-3 text-sm text-ink-dim">No projects yet. New Project takes a handshake, notes, or a starter set.</p>}
@@ -99,17 +95,17 @@ export default function StudioHomePage() {
             {projects.map((project) => (
               <div key={project.id} className="grid w-full grid-cols-[1.4fr_1.4fr_0.6fr_1fr] gap-2 border-t border-panel-border px-4 py-3 text-left">
                 <span>
-                  <button type="button" className="block font-medium hover:underline" onClick={() => router.push(`/library?project=${project.id}`)}>{project.name}</button>
+                  <button type="button" className="block font-medium hover:underline" onClick={() => router.push(studioPath(project.id, "library"))}>{project.name}</button>
                   <span className="text-xs text-ink-faint">{project.blurb || <ConnectionStatus project={project} onOpen={() => setLinkId(project.id)} />}</span>
                 </span>
                 {project.game ? (
-                  <button type="button" className="flex items-center gap-1.5 text-left text-sm" title="Open the game panel for this project" onClick={() => { setActiveProjectId(project.id); open({ kind: "game" }); }}>
+                  <button type="button" className="flex items-center gap-1.5 text-left text-sm" title="Open this project's Overview in the Sprite Studio" onClick={() => router.push(studioPath(project.id))}>
                     <Gamepad2 size={14} className="shrink-0 text-[#ffb38a]" />{formatTarget(project.game)}
                   </button>
                 ) : (
-                  <button type="button" className="text-left text-sm text-ink-dim" onClick={() => router.push(`/library?project=${project.id}`)}>{formatTarget(null)}</button>
+                  <button type="button" className="text-left text-sm text-ink-dim" onClick={() => router.push(studioPath(project.id, "library"))}>{formatTarget(null)}</button>
                 )}
-                <button type="button" className="text-left text-sm" onClick={() => router.push(`/library?project=${project.id}`)}>{project.slots.length}</button>
+                <button type="button" className="text-left text-sm" onClick={() => router.push(studioPath(project.id, "library"))}>{project.slots.length}</button>
                 <span className="min-w-0 text-sm text-ink-dim"><FolderStatus project={project} onOpen={() => setLinkId(project.id)} /></span>
               </div>
             ))}
@@ -129,9 +125,10 @@ export default function StudioHomePage() {
           projects={projects}
           onClose={() => setSpriteOpen(false)}
           onCreate={(draft) => {
-            if (draft.projectId) addSlot(draft.projectId, draft);
+            // Every sprite lives in a project; no project means Sandbox (NOK-391).
+            const made = createStudioSprite(draft);
             setSpriteOpen(false);
-            go({ type: "sprite", name: draft.name, width: draft.width, height: draft.height, category: draft.category, projectId: draft.projectId, palette: draft.palette, grid: draft.grid });
+            router.push(studioPath(made.projectId, "sprite", made.slot.name));
           }}
           onSaved={() => {
             setProjects(loadProjects());
@@ -195,7 +192,7 @@ function SpriteSetup({
               </label>
               <label className="text-xs text-ink-faint">Project
                 <select aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="mt-1 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm text-ink">
-                  <option value="">None</option>
+                  <option value="">Sandbox (no game)</option>
                   {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </label>
