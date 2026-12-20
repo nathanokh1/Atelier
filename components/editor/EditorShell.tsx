@@ -18,7 +18,9 @@ import { WandOptionsBar } from "./WandOptionsBar";
 import { PenOptionsBar } from "./PenOptionsBar";
 import { OriOpsHandoff } from "./OriOpsHandoff";
 import { useRouter } from "next/navigation";
-import { GameSpritePanel } from "@/components/game/GameSpritePanel";
+import { SpriteSidebar } from "@/components/studio/SpriteSidebar";
+import { FrameStrip } from "./FrameStrip";
+import { useSpriteColors } from "@/state/sprite-colors";
 import { useGame } from "@/state/game-store";
 import { getActiveProjectId } from "@/state/projects";
 import { SANDBOX_ID, createStudioSprite, studioPath } from "@/state/studio";
@@ -75,10 +77,16 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
   }, [ready, sprite, activeDocId, docs, router]);
 
   // The page decides the workspace now that the Photo/Pixel toggle is gone.
+  // The Sprite editor starts on the Pencil.
+  const pencilFor = useRef(new Set<string>());
   useEffect(() => {
     if (!ready) return;
     const want = sprite ? "pixel" : "photo";
     if (useEditor.getState().workspace !== want) useEditor.getState().setWorkspace(want);
+    if (sprite && activeDocId && !pencilFor.current.has(activeDocId) && useEditor.getState().documentKind === "sprite") {
+      pencilFor.current.add(activeDocId);
+      useEditor.getState().setTool("pencil");
+    }
   }, [ready, sprite, activeDocId]); // eslint-disable-line react-hooks/exhaustive-deps
   const setTool = useEditor((s) => s.setTool);
   const undo = useEditor((s) => s.undo);
@@ -239,6 +247,11 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
         zoomIn();
         return;
       }
+      if (sprite && key === "x") {
+        // Swap FG and BG, as in Aseprite.
+        useSpriteColors.getState().swap(useEditor.getState().engine);
+        return;
+      }
       const overrides = useSettings.getState().keyOverrides;
       const bound = overrides[`${workspace}:${key}`] ?? toolForKey(workspace, key);
       if (bound) {
@@ -302,15 +315,35 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
     sprite,
   ]);
 
+  if (sprite) {
+    // The Pixel workspace (NOK-394): docked tool options, pixel tools, the
+    // canvas, and the sprite sidebar; frames along the bottom until the Timeline.
+    return (
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-panel-sunken text-ink">
+        <TopBar variant="sprite" onOpenSettings={() => setSettingsOpen(true)} />
+        <TabBar kind="sprite" onNew={() => router.push(studioPath(projectId ?? SANDBOX_ID, "library"))} newLabel="New sprite (opens the Library)" />
+        <PixelOptionsBar docked />
+        <div className="flex min-h-0 flex-1">
+          <Toolbar />
+          <main className="relative min-w-0 flex-1">
+            <CanvasViewport />
+            <OnboardingHints variant="sprite" />
+          </main>
+          <SpriteSidebar />
+        </div>
+        <div className="shrink-0 border-t border-panel-border bg-panel" aria-label="Frames (the Timeline replaces this)">
+          <FrameStrip />
+        </div>
+        <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      </div>
+    );
+  }
+
   return (
-    <div className={sprite ? "flex h-full min-h-0 flex-col overflow-hidden bg-panel-sunken text-ink" : "flex h-[100dvh] flex-col overflow-hidden bg-panel-sunken text-ink"}>
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-panel-sunken text-ink">
       <TopBar variant={variant} onOpenSettings={() => setSettingsOpen(true)} />
-      {!sprite && <OriOpsHandoff />}
-      <TabBar
-        kind={variant === "sprite" ? "sprite" : "photo"}
-        onNew={sprite ? () => router.push(studioPath(projectId ?? SANDBOX_ID, "library")) : undefined}
-        newLabel={sprite ? "New sprite (opens the Library)" : undefined}
-      />
+      <OriOpsHandoff />
+      <TabBar kind="photo" />
       <div className="flex min-h-0 flex-1">
         <Toolbar />
         <main className="relative min-w-0 flex-1">
@@ -323,7 +356,6 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
           <PenOptionsBar />
           <OnboardingHints />
         </main>
-        {sprite && <GameSpritePanel />}
         <LayersPanel />
       </div>
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />

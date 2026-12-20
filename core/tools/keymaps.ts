@@ -41,5 +41,5 @@ export function toolForKey(workspace: WorkspaceId, key: string): ToolId | null {
 }
 
 export const PIXEL_RAIL: ToolId[] = [
-  "move", "select", "lasso", "ellipse-select", "pencil", "eraser", "line", "rect", "ellipse", "bucket", "eyedropper", "hand",
+  "pencil", "eraser", "eyedropper", "bucket", "line", "rect", "ellipse", "select", "ellipse-select", "lasso", "wand", "move", "hand",
 ];
