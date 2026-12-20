@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ownedPlans, readSource, type PlanHandshake as Handshake, type SlotPlan } from "@/core/game/plan-source";
+import { useEffect, useMemo, useState } from "react";
+import { ownedPlans, planFromHandshake, readSource, type PlanHandshake as Handshake, type SlotPlan } from "@/core/game/plan-source";
 import { mergeSlots, type Handshake as FullHandshake } from "@/core/game";
 import { newGameLink } from "@/core/project/model";
 import { importSpriteSheet, sharedStrings, worksheetToRows } from "@/core/game/sprite-sheet";
 import { STARTER_SETS, type StarterSlot } from "@/core/game/starters";
 import JSZip from "jszip";
-import { createGameProject, saveHandshake, saveProject, type SpriteSlot } from "@/state/projects";
+import { addSlot, loadHandshake, createGameProject, rememberPalette, saveHandshake, saveProject, type SpriteProject, type SpriteSlot } from "@/state/projects";
 
 const PLANS: { id: SlotPlan; label: string }[] = [
   { id: "keep", label: "Keep in code" },
@@ -19,8 +19,13 @@ const CATEGORIES = ["Character", "Tile", "Item", "UI", "Effect"];
 
 type DraftSlot = Omit<SpriteSlot, "id" | "status">;
 
-export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [name, setName] = useState("Bap");
+/**
+ * Plan the sprites. With `project` it adds the planned slots to that project
+ * (the Studio's Plan page, NOK-395); without, it creates a new game project.
+ * `inline` renders it as a page section instead of a dialog.
+ */
+export function GameProjectWizard({ onClose, onCreated, project, inline }: { onClose: () => void; onCreated: () => void; project?: SpriteProject; inline?: boolean }) {
+  const [name, setName] = useState(project?.name ?? "Bap");
   const [blurb, setBlurb] = useState("");
   const [format, setFormat] = useState<"pngJson" | "swift" | "unity">("swift");
   const [linkedFolder, setLinkedFolder] = useState("");
@@ -34,6 +39,22 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
   const [error, setError] = useState("");
   const [sheetNotes, setSheetNotes] = useState<string[]>([]);
   const [starter, setStarter] = useState("");
+  // On a project's Plan page, the game's saved handshake (when it is connected) is a source too.
+  const [saved, setSaved] = useState<FullHandshake | null>(null);
+  useEffect(() => {
+    if (!project?.game) return;
+    let live = true;
+    void loadHandshake(project.id).then((h) => live && setSaved(h));
+    return () => {
+      live = false;
+    };
+  }, [project?.id, project?.game]);
+  const fromCode = () => {
+    if (connected) return setStarter("");
+    if (!saved) return;
+    applyHandshake(planFromHandshake(saved));
+    setFullHandshake(saved);
+  };
   const owned = useMemo(() => ownedPlans(slots.map((slot) => slot.plan)), [slots]);
   const kept = slots.filter((slot) => slot.plan === "keep").length;
   const replaced = slots.filter((slot) => slot.plan === "replace-pixels" || slot.plan === "replace-empty").length;
@@ -119,6 +140,28 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
   };
 
   const create = () => {
+    if (project) {
+      const have = new Set(project.slots.map((slot) => slot.name));
+      const fresh = slots.filter((slot) => !have.has(slot.name));
+      if (!fresh.length) {
+        setError(slots.length ? "Every sprite here is already in the Library." : "Pick a starter set or load a file first.");
+        return;
+      }
+      for (const slot of fresh) {
+        addSlot(project.id, {
+          ...slot,
+          status: slot.plan === "keep" ? "in-game-code" : slot.plan === "replace-pixels" ? "in-progress" : "planned",
+          prompt: draftAi && slot.plan !== "keep" ? slot.prompt || brief || slot.name : slot.prompt,
+          grid: slot.plan === "replace-empty" ? undefined : slot.grid,
+        });
+      }
+      rememberPalette(project.id, palette);
+      setSlots([]);
+      setStarter("");
+      setError("");
+      onCreated();
+      return;
+    }
     if (!name.trim()) {
       setError("Name the game.");
       return;
@@ -150,18 +193,19 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
   const coded = slots.filter((slot) => slot.plan !== "new");
   const fresh = slots.filter((slot) => slot.plan === "new");
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3">
-      <div role="dialog" aria-label="Plan the sprites" className="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-panel-border bg-panel">
+  const have = new Set((project?.slots ?? []).map((slot) => slot.name));
+  const adding = slots.filter((slot) => !have.has(slot.name)).length;
+  const body = (
+      <div role={inline ? "region" : "dialog"} aria-label="Plan the sprites" className={inline ? "flex w-full flex-col overflow-hidden rounded-2xl border border-panel-border bg-panel" : "flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-panel-border bg-panel"}>
         <div className="flex items-center gap-3 border-b border-panel-border px-5 py-3">
           <div className="font-bold">Plan {name || "the game"}&apos;s sprites</div>
-          <button type="button" className="ml-auto text-sm text-ink-dim" onClick={onClose}>Close</button>
+          {!inline && <button type="button" className="ml-auto text-sm text-ink-dim" onClick={onClose}>Close</button>}
         </div>
         <div className="grid min-h-0 flex-1 gap-4 overflow-auto p-4 lg:grid-cols-[220px_1fr_220px]">
           <aside className="flex flex-col gap-2">
-            <button type="button" onClick={() => connected && setStarter("")} className={`rounded-xl border p-3 text-left text-sm ${connected ? "border-[#ffb38a]" : "border-panel-border"}`}>
+            <button type="button" disabled={!connected && !saved} onClick={fromCode} className={`rounded-xl border p-3 text-left text-sm disabled:opacity-50 ${connected ? "border-[#ffb38a]" : "border-panel-border"}`}>
               <div className="font-semibold">From the game&apos;s code</div>
-              <div className="text-xs text-ink-faint">{connected ? `${coded.length} sprites found` : "Drop a handshake to use this"}</div>
+              <div className="text-xs text-ink-faint">{connected ? `${coded.length} sprites found` : saved ? `${saved.sprites.length} sprites in the connected game` : "Drop a handshake to use this"}</div>
             </button>
             <label className="rounded-lg border border-panel-border px-3 py-2 text-xs">
               Handshake or notes file
@@ -180,7 +224,8 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
             ))}
           </aside>
           <section className="flex min-w-0 flex-col gap-3">
-            <div className="grid gap-2 sm:grid-cols-2">
+            {project && slots.length === 0 && <p className="rounded-lg border border-dashed border-panel-border p-4 text-sm text-ink-dim">{project.slots.length} sprites are planned in the Library. Pick a starter set or load a file on the left to add more; sprites already in the Library are skipped.</p>}
+            {!project && <div className="grid gap-2 sm:grid-cols-2">
               <label className="text-xs text-ink-faint">Game name
                 <input aria-label="Game name" value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm text-ink" />
               </label>
@@ -194,7 +239,7 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
               <label className="text-xs text-ink-faint sm:col-span-2">Linked folder
                 <input aria-label="Linked folder" value={linkedFolder} onChange={(e) => setLinkedFolder(e.target.value)} placeholder="Not linked" className="mt-1 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm text-ink" />
               </label>
-            </div>
+            </div>}
             <SlotTable title="In the game" slots={coded} all={slots} setSlots={setSlots} />
             <SlotTable title="New in Atelier" slots={fresh} all={slots} setSlots={setSlots} />
             {error && <p className="text-sm text-red-300">{error}</p>}
@@ -219,12 +264,17 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
           </aside>
         </div>
         <div className="flex justify-end gap-2 border-t border-panel-border px-5 py-3">
-          <button type="button" onClick={onClose} className="px-3 py-2 text-sm text-ink-dim">Back</button>
-          <button type="button" className="rounded-lg bg-[#ffb38a] px-4 py-2 text-sm font-semibold text-black" onClick={create}>Create {owned} Atelier sprites</button>
+          {!inline && <button type="button" onClick={onClose} className="px-3 py-2 text-sm text-ink-dim">Back</button>}
+          {project ? (
+            <button type="button" disabled={adding === 0} className="rounded-lg bg-[#ffb38a] px-4 py-2 text-sm font-semibold text-black disabled:opacity-40" onClick={create}>Add {adding} to the Library</button>
+          ) : (
+            <button type="button" className="rounded-lg bg-[#ffb38a] px-4 py-2 text-sm font-semibold text-black" onClick={create}>Create {owned} Atelier sprites</button>
+          )}
         </div>
       </div>
-    </div>
   );
+  if (inline) return body;
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3">{body}</div>;
 }
 
 function SlotTable({ title, slots, all, setSlots }: { title: string; slots: DraftSlot[]; all: DraftSlot[]; setSlots: (slots: DraftSlot[]) => void }) {
