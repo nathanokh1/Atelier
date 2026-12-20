@@ -2,7 +2,7 @@
   "name": "atelier",
   "version": "0.1.0",
   "private": true,
-  "description": "Atelier — a free, browser-first studio for layered photos and, later, game sprites.",
+  "description": "Atelier \u2014 a free, browser-first studio for layered photos and, later, game sprites.",
   "scripts": {
     "dev": "next dev",
     "agent": "tsx server/agent/index.ts",
@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/slice1.test.ts tests/game.test.ts tests/handshake.test.ts tests/agent-store.test.ts tests/sprite-sheet.test.ts tests/projects.test.ts"
+    "test": "tsx --test tests/slice1.test.ts tests/game.test.ts tests/handshake.test.ts tests/agent-store.test.ts tests/sprite-sheet.test.ts tests/projects.test.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -27,6 +28,7 @@
     "zustand": "^5.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^20.16.11",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.0",

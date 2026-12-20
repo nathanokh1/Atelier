@@ -54,3 +54,4 @@ yarn-error.log*
 
 # Private game files used by local tests only (never commit a private game's art)
 tests/fixtures/private/
+TestResults/
