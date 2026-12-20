@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { nearestPaletteColor } from "@/core/file-io/pixel-ops";
 import { presetByName } from "@/core/tools/palettes";
-import type { SpriteProject } from "./projects";
+import type { SpriteProject } from "@/state/projects";
 
 export function FromImage({
   projects,

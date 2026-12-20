@@ -7,7 +7,7 @@ import { archivePaintedSlots, loadArchive, restoreSlotPalettes, type ArchiveTake
 import { GenerateFlow } from "@/components/home/GenerateFlow";
 import { PixelBox } from "@/components/home/PixelBox";
 import { ConnectionStatus, FolderStatus, ProjectLinkDialog } from "@/components/home/ProjectLink";
-import { appendPromptToAll, formatTarget, loadProjects, markSlotOpened, setSlotPlan, setSlotStatus, updateProjectBrief, updateSlotPrompt, type SpriteProject, type SpriteSlot, type SlotStatus } from "@/components/home/projects";
+import { appendPromptToAll, ensureProjectsMigrated, formatTarget, loadProjects, markSlotOpened, setSlotPlan, setSlotStatus, updateProjectBrief, updateSlotPrompt, type SpriteProject, type SpriteSlot, type SlotStatus } from "@/state/projects";
 
 const FILTERS: { id: "all" | SlotStatus; label: string }[] = [
   { id: "all", label: "All" },
@@ -32,6 +32,7 @@ export default function LibraryPage() {
   const [themeNote, setThemeNote] = useState("");
 
   useEffect(() => {
+    void ensureProjectsMigrated().then(() => setProjects(loadProjects()));
     archivePaintedSlots();
     restoreSlotPalettes();
     const loaded = loadProjects();
@@ -94,7 +95,7 @@ export default function LibraryPage() {
               <div className="flex flex-wrap items-end gap-3">
                 <h1 className="text-2xl font-bold">{project.name}</h1>
                 <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-faint">
-                  <span>{formatTarget(project.format)}</span>
+                  <span>{formatTarget(project.game)}</span>
                   <span>·</span>
                   <FolderStatus project={project} onOpen={() => setLinkOpen(true)} />
                   <span>·</span>

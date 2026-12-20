@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { capStatus, loadAi } from "./ai-settings";
-import { loadProjects, saveProjects, type SpriteProject } from "./projects";
+import { loadProjects, saveProjects, type SpriteProject } from "@/state/projects";
 
 const AGENT = "http://127.0.0.1:4319";
 

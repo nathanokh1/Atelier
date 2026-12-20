@@ -19,28 +19,30 @@ import {
   exportableStatus,
   mergeSlots,
   paletteToRgba32,
-  parseHandshake,
+  readHandshake,
+  slotSpec,
   spriteFingerprint,
   statusForFingerprint,
   statusesAfterExport,
 } from "@/core/game";
+import { newGameLink, type GameLink, type SpriteProject } from "@/core/project/model";
 import { gameArtSnapshot, openGameDocs, setGameSaveListener, useEditor } from "./editor-store";
 import { loadGameValue, saveGameValue } from "./persistence";
+import {
+  createGameProject,
+  ensureProjectsMigrated,
+  getActiveProjectId,
+  getProject,
+  loadHandshake,
+  onProjectsChange,
+  saveHandshake,
+  saveProject,
+  setActiveProjectId,
+} from "./projects";
 import { canLinkFolders, downloadBatch, ensureWritable, hasWritePermission, pickGameFolder, readFolderFile, writeBatch } from "./game-folder";
 
-export interface GameProject {
-  id: string;
-  name: string;
-  format: OutputFormat;
-  /** Where the folder sits in the game repo, as the developer sees it (for ATELIER.md). */
-  folderLabel: string;
-  /** "game": draw with the game's palette. "atelier": Atelier's palette goes into the handshake. */
-  paletteChoice: "game" | "atelier";
-  exportOnSave: boolean;
-  slots: GameSlot[];
-  handshake: Handshake | null;
-  lastExport: { at: string; files: string[] } | null;
-}
+/** The project the game panel works on: a project from the one store, with its game link. */
+export type GameProject = SpriteProject & { game: GameLink };
 
 export interface ExportProblem {
   slot: string;
@@ -50,6 +52,8 @@ export interface ExportProblem {
 interface GameState {
   loaded: boolean;
   project: GameProject | null;
+  /** The game's handshake for the active project (stored next to it). */
+  handshake: Handshake | null;
   /** Linked game folder. Null on browsers without folder access, or before linking. */
   folder: FileSystemDirectoryHandle | null;
   folderWritable: boolean;
@@ -66,8 +70,11 @@ interface GameState {
   load: () => Promise<void>;
   openPanel: (tab?: GameState["panelTab"]) => void;
   closePanel: () => void;
-  createProject: (opts: { name: string; format: OutputFormat; folderLabel: string; paletteChoice: "game" | "atelier" }) => Promise<void>;
-  updateProject: (patch: Partial<Pick<GameProject, "name" | "format" | "folderLabel" | "paletteChoice" | "exportOnSave">>) => Promise<void>;
+  /** Link a game to a project: an existing one (projectId) or a new one. */
+  createProject: (opts: { name: string; format: OutputFormat; folderLabel: string; paletteChoice: "game" | "atelier"; projectId?: string }) => Promise<void>;
+  /** Switch the game panel to another project that has a game linked. */
+  selectProject: (projectId: string) => Promise<void>;
+  updateProject: (patch: { name?: string } & Partial<Pick<GameLink, "format" | "folderLabel" | "paletteChoice" | "exportOnSave">>) => Promise<void>;
   disconnect: () => Promise<void>;
   linkFolder: () => Promise<void>;
   checkHandshake: () => Promise<void>;
@@ -80,19 +87,18 @@ interface GameState {
   pollHeartbeat: () => Promise<void>;
 }
 
-const PROJECT_KEY = "active-project";
 const FOLDER_KEY = "folder:";
 /** A heartbeat newer than this means a Simulator is watching. */
 export const WATCH_WINDOW_MS = 6000;
 
-function newId(): string {
-  return typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `game_${Date.now()}`;
+export function gamePalette(project: { id: string } | null, handshake: Handshake | null): Palette | null {
+  const p = handshake?.palette;
+  if (!project || !p) return null;
+  return { id: `game-${project.id}`, name: p.name, colors: [...p.colors], ramps: p.ramps.map((r) => ({ name: r.name, indexes: [...r.indexes] })) };
 }
 
-export function gamePalette(project: GameProject | null): Palette | null {
-  const p = project?.handshake?.palette;
-  if (!p) return null;
-  return { id: `game-${project!.id}`, name: p.name, colors: [...p.colors], ramps: p.ramps.map((r) => ({ name: r.name, indexes: [...r.indexes] })) };
+function asGameProject(project: SpriteProject | undefined | null): GameProject | null {
+  return project?.game ? (project as GameProject) : null;
 }
 
 export function isWatching(heartbeatAt: number | null): boolean {
@@ -100,11 +106,12 @@ export function isWatching(heartbeatAt: number | null): boolean {
 }
 
 let exportOnSaveTimer: ReturnType<typeof setTimeout> | null = null;
+let loading: Promise<void> | null = null;
 
 export const useGame = create<GameState>((set, get) => {
-  const persist = async (project: GameProject | null) => {
+  const persist = async (project: GameProject) => {
     set({ project });
-    await saveGameValue(PROJECT_KEY, project);
+    saveProject(project);
   };
 
   const patchSlots = async (fn: (slots: GameSlot[]) => GameSlot[]) => {
@@ -113,9 +120,36 @@ export const useGame = create<GameState>((set, get) => {
     await persist({ ...project, slots: fn(project.slots) });
   };
 
+  async function loadOnce(): Promise<void> {
+      await ensureProjectsMigrated();
+      const id = getActiveProjectId();
+      const project = id ? asGameProject(getProject(id)) : null;
+      const handshake = project ? await loadHandshake(project.id) : null;
+      const folder = project ? (await loadGameValue<FileSystemDirectoryHandle>(FOLDER_KEY + project.id)) ?? null : null;
+      set({ loaded: true, project, handshake, folder, folderWritable: folder ? await hasWritePermission(folder).catch(() => false) : false });
+      // Other screens (Library, wizard, agents) write to the same store: keep the panel in step.
+      onProjectsChange(() => {
+        const current = get().project;
+        if (!current) return;
+        const fresh = asGameProject(getProject(current.id));
+        if (fresh !== null && JSON.stringify(fresh) !== JSON.stringify(current)) set({ project: fresh });
+        if (fresh === null) set({ project: null, handshake: null, folder: null, folderWritable: false });
+      });
+      setGameSaveListener((projectId) => {
+        const { project: p, heartbeatAt } = get();
+        if (!p || p.id !== projectId) return;
+        void get().refreshChanged();
+        if (!p.game.exportOnSave || !isWatching(heartbeatAt)) return;
+        if (exportOnSaveTimer) clearTimeout(exportOnSaveTimer);
+        exportOnSaveTimer = setTimeout(() => void get().exportToGame({ quiet: true }), 300);
+      });
+      if (folder && get().folderWritable) void get().checkHandshake();
+  }
+
   return {
     loaded: false,
     project: null,
+    handshake: null,
     folder: null,
     folderWritable: false,
     heartbeatAt: null,
@@ -127,49 +161,46 @@ export const useGame = create<GameState>((set, get) => {
     panelOpen: false,
     panelTab: "sprites",
 
-    load: async () => {
-      if (get().loaded) return;
-      const project = (await loadGameValue<GameProject>(PROJECT_KEY)) ?? null;
-      const folder = project ? (await loadGameValue<FileSystemDirectoryHandle>(FOLDER_KEY + project.id)) ?? null : null;
-      set({ loaded: true, project, folder, folderWritable: folder ? await hasWritePermission(folder).catch(() => false) : false });
-      setGameSaveListener((projectId) => {
-        const { project: p, heartbeatAt } = get();
-        if (!p || p.id !== projectId) return;
-        void get().refreshChanged();
-        if (!p.exportOnSave || !isWatching(heartbeatAt)) return;
-        if (exportOnSaveTimer) clearTimeout(exportOnSaveTimer);
-        exportOnSaveTimer = setTimeout(() => void get().exportToGame({ quiet: true }), 300);
-      });
-      if (folder && get().folderWritable) void get().checkHandshake();
+    load: () => {
+      if (get().loaded) return Promise.resolve();
+      loading ??= loadOnce();
+      return loading;
     },
 
     openPanel: (tab) => set({ panelOpen: true, panelTab: tab ?? (get().project ? "sprites" : "connect") }),
     closePanel: () => set({ panelOpen: false }),
 
-    createProject: async ({ name, format, folderLabel, paletteChoice }) => {
-      const project: GameProject = {
-        id: newId(),
-        name: name.trim() || "Game",
-        format,
-        folderLabel: folderLabel.trim() || "Art/Atelier",
-        paletteChoice,
-        exportOnSave: false,
-        slots: [],
-        handshake: null,
-        lastExport: null,
-      };
-      set({ folder: null, folderWritable: false, heartbeatAt: null, connectionError: null });
+    createProject: async ({ name, format, folderLabel, paletteChoice, projectId }) => {
+      const link = newGameLink({ format, folderLabel: folderLabel.trim() || "Art/Atelier", paletteChoice });
+      const existing = projectId ? getProject(projectId) : undefined;
+      const project = existing
+        ? ({ ...existing, name: name.trim() || existing.name, game: link } as GameProject)
+        : (createGameProject({ name: name.trim() || "Game", palette: [], slots: [], game: link }) as GameProject);
+      setActiveProjectId(project.id);
+      set({ handshake: null, folder: null, folderWritable: false, heartbeatAt: null, connectionError: null });
       await persist(project);
     },
 
-    updateProject: async (patch) => {
+    selectProject: async (projectId) => {
+      const project = asGameProject(getProject(projectId));
+      if (!project) return;
+      setActiveProjectId(project.id);
+      const handshake = await loadHandshake(project.id);
+      const folder = (await loadGameValue<FileSystemDirectoryHandle>(FOLDER_KEY + project.id)) ?? null;
+      set({ project, handshake, folder, folderWritable: folder ? await hasWritePermission(folder).catch(() => false) : false, heartbeatAt: null, connectionError: null });
+    },
+
+    updateProject: async ({ name, ...link }) => {
       const project = get().project;
-      if (project) await persist({ ...project, ...patch });
+      if (!project) return;
+      await persist({ ...project, name: name ?? project.name, game: { ...project.game, ...link } });
     },
 
     disconnect: async () => {
-      set({ folder: null, folderWritable: false, heartbeatAt: null, connectionError: null });
-      await persist(null);
+      const project = get().project;
+      set({ project: null, handshake: null, folder: null, folderWritable: false, heartbeatAt: null, connectionError: null });
+      setActiveProjectId(null);
+      if (project) saveProject({ ...project, game: null });
     },
 
     linkFolder: async () => {
@@ -208,30 +239,43 @@ export const useGame = create<GameState>((set, get) => {
       const project = get().project;
       if (!project) return;
       try {
-        const handshake = parseHandshake(text);
+        const handshake = readHandshake(text);
         const slots = mergeSlots(project.slots, handshake);
-        set({ connectionError: null });
-        await persist({ ...project, handshake, slots, name: project.name || handshake.game.name });
+        const palette = handshake.palette.colors.map((c) => (c.startsWith("#") ? c : `#${c}`));
+        set({ connectionError: null, handshake });
+        await saveHandshake(project.id, handshake);
+        await persist({ ...project, slots, palette, name: project.name || handshake.game.name, game: { ...project.game, connected: true } });
       } catch (err) {
         set({ connectionError: err instanceof HandshakeError ? err.message : `Could not read the handshake: ${(err as Error).message}` });
       }
     },
 
     openSlot: async (name) => {
-      const project = get().project;
+      const { project, handshake } = get();
       const slot = project?.slots.find((s) => s.name === name);
-      if (!project || !slot || slot.spec.type === "code") return;
-      const all = project.handshake?.sprites ?? [];
+      if (!project || !slot) return;
+      const spec = slotSpec(slot);
+      if (spec.type === "code") return;
+      const all = handshake?.sprites ?? [];
       const docId = await useEditor.getState().openGameSlot({
         projectId: project.id,
         slot: name,
-        spec: slot.spec,
-        palette: gamePalette(project),
+        spec,
+        palette: gamePalette(project, handshake),
         coded: all.find((s) => s.name === name),
         allCoded: all,
       });
       await patchSlots((slots) =>
-        slots.map((s) => (s.name === name ? { ...s, docId, status: s.status === "inGameCode" ? "draft" : s.status } : s)),
+        slots.map((s) =>
+          s.name === name
+            ? {
+                ...s,
+                docId,
+                status: s.status === "in-game-code" || s.status === "planned" ? "in-progress" : s.status,
+                plan: s.plan === "keep" ? "replace-pixels" : s.plan,
+              }
+            : s,
+        ),
       );
       set({ panelOpen: false });
     },
@@ -246,16 +290,16 @@ export const useGame = create<GameState>((set, get) => {
 
     /** Recompute "Changed since export" for slots whose tab is open. */
     refreshChanged: async () => {
-      const project = get().project;
-      if (!project?.handshake) return;
-      const palette = paletteToRgba32(project.handshake.palette);
+      const { project, handshake } = get();
+      if (!project || !handshake) return;
+      const palette = paletteToRgba32(handshake.palette);
       const updates = new Map<string, SlotStatus>();
       for (const doc of openGameDocs()) {
         if (doc.projectId !== project.id) continue;
         const slot = project.slots.find((s) => s.name === doc.slot);
         if (!slot || !slot.exportedFingerprint) continue;
-        const spec = doc.engine.graph.getMeta().game?.spec ?? slot.spec;
-        const built = buildArtSprite(doc.engine.graph, spec, project.handshake.palette, readPixelImage);
+        const spec = doc.engine.graph.getMeta().game?.spec ?? slotSpec(slot);
+        const built = buildArtSprite(doc.engine.graph, spec, handshake.palette, readPixelImage);
         const next = statusForFingerprint(slot, built.sprite ? spriteFingerprint(built.sprite, palette) : null);
         if (next !== slot.status) updates.set(slot.name, next);
       }
@@ -263,26 +307,25 @@ export const useGame = create<GameState>((set, get) => {
     },
 
     exportToGame: async (opts) => {
-      const project = get().project;
-      if (!project?.handshake || get().exporting) return false;
-      if (project.format !== "swift") {
+      const { project, handshake } = get();
+      if (!project || !handshake || get().exporting) return false;
+      if (project.game.format !== "swift") {
         set({ exportMessage: "Only Swift export is available so far." });
         return false;
       }
       set({ exporting: true, exportProblems: [], exportWarnings: [], exportMessage: null });
       try {
-        const handshake = project.handshake;
         const entries: ExportEntry[] = [];
         const problems: ExportProblem[] = [];
         const warnings: string[] = [];
         for (const slot of project.slots) {
-          if (!exportableStatus(slot.status) || slot.spec.type === "code") continue;
+          if (!exportableStatus(slot.status) || slotSpec(slot).type === "code") continue;
           const snap = await gameArtSnapshot(project.id, slot.name);
           if (!snap) {
             problems.push({ slot: slot.name, errors: ["No art drawn yet"] });
             continue;
           }
-          const spec = snap.graph.getMeta().game?.spec ?? slot.spec;
+          const spec = snap.graph.getMeta().game?.spec ?? slotSpec(slot);
           const built = buildArtSprite(snap.graph, spec, handshake.palette, readPixelImage);
           warnings.push(...built.warnings.map((w) => `${slot.name}: ${w}`));
           if (!built.sprite) {
@@ -293,7 +336,7 @@ export const useGame = create<GameState>((set, get) => {
         }
         set({ exportWarnings: warnings });
         if (problems.length) {
-          set({ exportProblems: problems, exportMessage: "Nothing was written. Fix these sprites or set them back to Draft." });
+          set({ exportProblems: problems, exportMessage: "Nothing was written. Fix these sprites or set them back to In progress." });
           return false;
         }
         if (!entries.length) {
@@ -314,7 +357,7 @@ export const useGame = create<GameState>((set, get) => {
         await persist({
           ...latest,
           slots: statusesAfterExport(latest.slots, batch.fingerprints),
-          lastExport: { at: new Date().toISOString(), files: written },
+          game: { ...latest.game, lastExport: { at: new Date().toISOString(), files: written } },
         });
         set({ exportMessage: opts?.quiet ? null : `Sent ${entries.length} sprite${entries.length === 1 ? "" : "s"} to ${handshake.game.name}.` });
         return true;

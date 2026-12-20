@@ -1,7 +1,7 @@
 import { spriteFingerprint } from "./art";
 import { ART_JSON_FILE, ART_SWIFT_FILE, MANIFEST_FILE, SOURCE_DIR } from "./handshake";
 import { generateArtJson, generateSwift } from "./swift";
-import type { ArtData, ArtManifest, ArtSprite, GameSlot, SlotStatus } from "./types";
+import { slotSpec, type ArtData, type ArtManifest, type ArtSprite, type GameSlot, type SlotStatus } from "./types";
 
 /** Slots whose art goes into the game folder on the next export. */
 export function exportableStatus(status: SlotStatus): boolean {
@@ -43,7 +43,7 @@ export function buildExportBatch(opts: {
   const fingerprints: Record<string, string> = {};
   const files = new Map<string, string | Uint8Array>();
   for (const e of entries) {
-    if (e.slot.spec.type === "code") continue;
+    if (slotSpec(e.slot).type === "code") continue;
     sprites[e.slot.name] = e.sprite;
     fingerprints[e.slot.name] = spriteFingerprint(e.sprite, opts.palette);
     files.set(`${SOURCE_DIR}/${sourceFileName(e.slot.name)}`, e.source);
@@ -58,7 +58,7 @@ export function buildExportBatch(opts: {
     exportedAt: (opts.now ?? new Date()).toISOString(),
     sprites: names.map((name) => ({
       name,
-      type: entries.find((e) => e.slot.name === name)!.slot.spec.type,
+      type: slotSpec(entries.find((e) => e.slot.name === name)!.slot).type,
       fingerprint: fingerprints[name],
       source: `${SOURCE_DIR}/${sourceFileName(name)}`,
     })),

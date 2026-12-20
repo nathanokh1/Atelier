@@ -1,17 +1,14 @@
 /**
- * Sources for planning a game's sprites (New Project wizard, agents): a
- * handshake (the full atelier-handshake a game writes, or the short index-grid
- * form) or a plain description. Engine names stay out of this file.
- *
- * The full handshake reader used by Connect a game and Export lives in
- * ./handshake; this file converts it into the simpler plan shape.
+ * The plan view of a game (New Project wizard, agents): a project name, a hex
+ * palette and sprites as palette-index grids. It is derived from the one
+ * handshake reader in ./handshake (readHandshake), or from a plain description.
+ * Engine names stay out of this file.
  */
-import { parseHandshake as parseFullHandshake } from "./handshake";
+import { readHandshake } from "./handshake";
 import { base64ToBytes, hexToRgba32 } from "./pixels";
+import type { Handshake, SlotPlan, SlotSequence, SlotStatus } from "./types";
 
-export type SlotPlan = "keep" | "replace-pixels" | "replace-empty" | "new";
-export type SlotStatus = "in-game-code" | "planned" | "in-progress" | "ready" | "exported" | "changed";
-export type SlotSequence = "still" | "animation" | "upgrade" | "state" | "slices";
+export type { SlotPlan, SlotSequence, SlotStatus };
 
 export interface PlanSprite {
   name: string;
@@ -39,7 +36,7 @@ export interface GameBrief {
 }
 
 export type SourceRead =
-  | { kind: "handshake"; handshake: PlanHandshake }
+  | { kind: "handshake"; handshake: PlanHandshake; full: Handshake }
   | { kind: "brief"; brief: GameBrief };
 
 const CATEGORIES = ["Character", "Tile", "Item", "UI", "Effect"];
@@ -55,7 +52,8 @@ export function readSource(text: string): SourceRead | { kind: "error"; message:
   const candidate = fenced?.[1]?.trim() ?? (trimmed.startsWith("{") ? trimmed : "");
   if (candidate) {
     try {
-      return { kind: "handshake", handshake: parsePlanHandshake(JSON.parse(candidate)) };
+      const full = readHandshake(candidate);
+      return { kind: "handshake", handshake: planFromHandshake(full), full };
     } catch (err) {
       return { kind: "error", message: err instanceof Error ? err.message : "That file is not a handshake." };
     }
@@ -64,69 +62,11 @@ export function readSource(text: string): SourceRead | { kind: "error"; message:
   return { kind: "brief", brief: { name: heading || "Untitled game", description: trimmed.slice(0, 2000) } };
 }
 
-export function parsePlanHandshake(value: unknown): PlanHandshake {
-  if (!value || typeof value !== "object") throw new Error("Handshake must be a JSON object.");
-  const raw = value as Record<string, unknown>;
-  if (raw.format === "atelier-handshake") return fromFullHandshake(JSON.stringify(value));
-  if (raw.version !== 1) throw new Error("Handshake version must be 1.");
-  const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "";
-  if (!name) throw new Error("Handshake needs a name.");
-  const palette = readPalette(raw.palette);
-  const base = raw.baseSize as { width?: unknown; height?: unknown } | undefined;
-  const baseWidth = numberIn(base?.width ?? raw.baseWidth, 1, 512) ?? 16;
-  const baseHeight = numberIn(base?.height ?? raw.baseHeight, 1, 512) ?? 16;
-  const sprites = Array.isArray(raw.sprites) ? raw.sprites.map((sprite, index) => readSprite(sprite, index, palette.length, baseWidth, baseHeight)) : [];
-  const adapter = typeof raw.engine === "string" ? raw.engine : typeof raw.adapter === "string" ? raw.adapter : undefined;
-  return { version: 1, name, palette, baseWidth, baseHeight, adapter, sprites };
-}
-
-function readPalette(value: unknown): string[] {
-  if (!Array.isArray(value) || value.length === 0 || value.length > 256) throw new Error("Handshake needs a palette of 1 to 256 hex colors.");
-  return value.map((color) => {
-    if (typeof color !== "string" || !/^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(color)) {
-      throw new Error("Each palette color must be hex.");
-    }
-    return color.startsWith("#") ? color : `#${color}`;
-  });
-}
-
-function readSprite(value: unknown, index: number, paletteLength: number, baseWidth: number, baseHeight: number): PlanSprite {
-  if (!value || typeof value !== "object") throw new Error(`Sprite ${index + 1} is not an object.`);
-  const raw = value as Record<string, unknown>;
-  const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : `sprite-${index + 1}`;
-  const width = numberIn(raw.width, 1, 512) ?? baseWidth;
-  const height = numberIn(raw.height, 1, 512) ?? baseHeight;
-  const category = typeof raw.category === "string" && CATEGORIES.includes(raw.category) ? raw.category : "Item";
-  const grid = readGrid(raw.pixels ?? raw.grid ?? raw.rows, width, height, paletteLength);
-  return { name, width, height, category, grid };
-}
-
-function readGrid(value: unknown, width: number, height: number, paletteLength: number): number[][] {
-  if (value == null) return [];
-  if (!Array.isArray(value)) throw new Error("Sprite pixels must be a list of rows.");
-  return value.slice(0, height).map((row) => {
-    const indexes = Array.isArray(row) ? row : typeof row === "string" ? [...row].map((ch) => Number.parseInt(ch, 16)) : [];
-    return Array.from({ length: width }, (_, x) => {
-      const n = Number(indexes[x]);
-      if (!Number.isInteger(n) || n < -1 || n >= paletteLength) return -1;
-      return n;
-    });
-  });
-}
-
-function numberIn(value: unknown, min: number, max: number): number | undefined {
-  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
-  if (!Number.isFinite(n)) return undefined;
-  return Math.max(min, Math.min(max, Math.round(n)));
-}
-
 /**
- * Turn the full handshake a game writes (RGBA frames) into the plan shape
- * (palette indexes). Pixels whose color is not in the palette become
- * transparent; the full reader in ./handshake has already checked sizes.
+ * The plan view of a handshake: first frame (or first part) of each sprite as
+ * palette indexes. Pixels whose color is not in the palette become transparent.
  */
-function fromFullHandshake(text: string): PlanHandshake {
-  const full = parseFullHandshake(text);
+export function planFromHandshake(full: Handshake): PlanHandshake {
   const palette = full.palette.colors.map((c) => (c.startsWith("#") ? c : `#${c}`));
   const lookup = new Map<number, number>();
   palette.forEach((c, i) => {

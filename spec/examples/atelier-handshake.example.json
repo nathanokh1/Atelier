@@ -1,0 +1,161 @@
+{
+  "format": "atelier-handshake",
+  "version": 1,
+  "generatedAt": "2026-12-19T00:00:00Z",
+  "game": {
+    "name": "Example Breaker",
+    "engine": "example",
+    "language": "any"
+  },
+  "palette": {
+    "name": "Example 6",
+    "colors": [
+      "#000000",
+      "#ff0000",
+      "#00ff00",
+      "#0000ff",
+      "#ffffff",
+      "#ffd36b"
+    ],
+    "ramps": [
+      {
+        "name": "row",
+        "indexes": [
+          1,
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  "sprites": [
+    {
+      "name": "ball",
+      "category": "Item",
+      "type": "fixed",
+      "width": 3,
+      "height": 3,
+      "frames": [
+        {
+          "durationMs": 100,
+          "rgba": "AAAAAP//////////////////////////////////////////"
+        }
+      ]
+    },
+    {
+      "name": "paddle",
+      "category": "Item",
+      "type": "nineSlice",
+      "width": 12,
+      "height": 3,
+      "widths": [
+        22,
+        32,
+        48
+      ],
+      "slice": {
+        "x": 3,
+        "y": 0,
+        "width": 6,
+        "height": 3
+      },
+      "frames": [
+        {
+          "durationMs": 100,
+          "rgba": "/wAA//8AAP//AAD/AAD//wAA//8AAP//AAD//wAA//8AAP///wAA//8AAP//AAD//wAA//8AAP//AAD/AAD//wAA//8AAP//AAD//wAA//8AAP///wAA//8AAP//AAD//wAA//8AAP//AAD/AAD//wAA//8AAP//AAD//wAA//8AAP///wAA//8AAP//AAD/"
+        }
+      ]
+    },
+    {
+      "name": "brick.tough",
+      "category": "Tile",
+      "type": "states",
+      "width": 4,
+      "height": 2,
+      "states": [
+        "intact",
+        "damage1",
+        "damage2"
+      ],
+      "recolor": "row",
+      "frames": [
+        {
+          "durationMs": 100,
+          "rgba": "/wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP8="
+        },
+        {
+          "durationMs": 100,
+          "rgba": "AAAAAP8AAP//AAD//wAA/wAAAAD/AAD//wAA//8AAP8="
+        },
+        {
+          "durationMs": 100,
+          "rgba": "AAAAAAAAAAD/AAD//wAA/wAAAAAAAAAA/wAA//8AAP8="
+        }
+      ]
+    },
+    {
+      "name": "pill.shell.good",
+      "category": "Item",
+      "type": "fixed",
+      "width": 4,
+      "height": 2,
+      "frames": [
+        {
+          "durationMs": 100,
+          "rgba": "AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8="
+        }
+      ]
+    },
+    {
+      "name": "pill.icon.slow",
+      "category": "Item",
+      "type": "parts",
+      "width": 4,
+      "height": 2,
+      "parts": [
+        {
+          "name": "shell",
+          "shared": "pill.shell.good"
+        },
+        {
+          "name": "icon"
+        }
+      ],
+      "motion": "roll",
+      "partImages": [
+        {
+          "name": "shell",
+          "rgba": "AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8A/wD/AP8="
+        },
+        {
+          "name": "icon",
+          "rgba": "AAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        }
+      ]
+    },
+    {
+      "name": "coin",
+      "category": "Item",
+      "type": "frames",
+      "width": 2,
+      "height": 2,
+      "frames": [
+        {
+          "durationMs": 120,
+          "rgba": "/////////////////////w=="
+        },
+        {
+          "durationMs": 120,
+          "rgba": "AAAAAP////8AAAAA/////w=="
+        }
+      ]
+    },
+    {
+      "name": "danger.line",
+      "category": "Effect",
+      "type": "code",
+      "width": 1,
+      "height": 1
+    }
+  ]
+}

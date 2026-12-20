@@ -4,14 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Gamepad2, Image as ImageIcon, LayoutGrid, Sparkles } from "lucide-react";
-import { loadGameValue, loadSession, SessionRecord } from "@/state/persistence";
-import type { GameProject } from "@/state/game-store";
+import { loadSession, SessionRecord } from "@/state/persistence";
 import { setHomeIntent, type HomeIntent } from "@/state/home-intent";
 import { GameProjectWizard } from "@/components/home/GameProjectWizard";
 import { FromImage } from "@/components/home/FromImage";
 import { GenerateFlow } from "@/components/home/GenerateFlow";
 import { ConnectionStatus, FolderStatus, ProjectLinkDialog } from "@/components/home/ProjectLink";
-import { SpriteProject, addSlot, formatTarget, loadProjects } from "@/components/home/projects";
+import { SpriteProject, addSlot, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange, setActiveProjectId } from "@/state/projects";
 
 const SIZES = [8, 16, 32, 48, 64];
 const CATEGORIES = ["Character", "Tile", "Item", "UI", "Effect"];
@@ -23,14 +22,13 @@ export default function StudioHomePage() {
   const [spriteOpen, setSpriteOpen] = useState(false);
   const [gameOpen, setGameOpen] = useState(false);
   const [linkId, setLinkId] = useState<string | null>(null);
-  // The game connected for the round trip (Game panel in the editor, NOK-165).
-  const [connected, setConnected] = useState<GameProject | null>(null);
   const openRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     void loadSession().then((s) => setRecent(s ?? null));
-    void loadGameValue<GameProject>("active-project").then((p) => setConnected(p ?? null));
     setProjects(loadProjects());
+    void ensureProjectsMigrated().then(() => setProjects(loadProjects()));
+    return onProjectsChange(() => setProjects(loadProjects()));
   }, []);
 
   /** Sprite intents carry pixels and a palette, so they go through sessionStorage. */
@@ -89,18 +87,10 @@ export default function StudioHomePage() {
           <div className="flex items-center gap-3">
             <h2 className="text-base font-semibold">Game Projects</h2>
             <button type="button" className="ml-auto rounded-lg border border-panel-border px-3 py-1.5 text-sm" onClick={() => setGameOpen(true)}>+ New Project</button>
-            {!connected && <button type="button" className="rounded-lg border border-panel-border px-3 py-1.5 text-sm" onClick={() => open({ kind: "game" })}>Connect a game</button>}
+            <button type="button" className="rounded-lg border border-panel-border px-3 py-1.5 text-sm" onClick={() => open({ kind: "game" })}>Connect a game</button>
           </div>
           <div className="mt-3 overflow-hidden rounded-xl border border-panel-border bg-panel">
-            {connected && (
-              <button type="button" onClick={() => open({ kind: "game" })} className="flex w-full items-center gap-3 border-b border-panel-border px-4 py-3 text-left text-sm hover:bg-panel-raised">
-                <Gamepad2 size={16} className="text-[#ffb38a]" />
-                <span className="font-medium">{connected.name || "Untitled game"}</span>
-                <span className="text-xs text-ink-faint">{connected.handshake ? "Connected" : "Not connected yet"} · {connected.slots.length} sprites · Game panel</span>
-                <span className="ml-auto truncate font-mono text-xs text-ink-dim">{connected.folderLabel || "Not linked"}</span>
-              </button>
-            )}
-            {projects.length === 0 && !connected && <p className="px-4 py-3 text-sm text-ink-dim">No projects yet. New Project takes a handshake, notes, or a starter set.</p>}
+            {projects.length === 0 && <p className="px-4 py-3 text-sm text-ink-dim">No projects yet. New Project takes a handshake, notes, or a starter set.</p>}
             {projects.length > 0 && (
               <div className="grid grid-cols-[1.4fr_1.4fr_0.6fr_1fr] gap-2 px-4 py-2 text-[10px] uppercase tracking-wide text-ink-faint">
                 <span>Project</span><span>Engine target</span><span>Sprites</span><span>Linked folder</span>
@@ -112,7 +102,13 @@ export default function StudioHomePage() {
                   <button type="button" className="block font-medium hover:underline" onClick={() => router.push(`/library?project=${project.id}`)}>{project.name}</button>
                   <span className="text-xs text-ink-faint">{project.blurb || <ConnectionStatus project={project} onOpen={() => setLinkId(project.id)} />}</span>
                 </span>
-                <button type="button" className="text-left text-sm" onClick={() => router.push(`/library?project=${project.id}`)}>{formatTarget(project.format)}</button>
+                {project.game ? (
+                  <button type="button" className="flex items-center gap-1.5 text-left text-sm" title="Open the game panel for this project" onClick={() => { setActiveProjectId(project.id); open({ kind: "game" }); }}>
+                    <Gamepad2 size={14} className="shrink-0 text-[#ffb38a]" />{formatTarget(project.game)}
+                  </button>
+                ) : (
+                  <button type="button" className="text-left text-sm text-ink-dim" onClick={() => router.push(`/library?project=${project.id}`)}>{formatTarget(null)}</button>
+                )}
                 <button type="button" className="text-left text-sm" onClick={() => router.push(`/library?project=${project.id}`)}>{project.slots.length}</button>
                 <span className="min-w-0 text-sm text-ink-dim"><FolderStatus project={project} onOpen={() => setLinkId(project.id)} /></span>
               </div>

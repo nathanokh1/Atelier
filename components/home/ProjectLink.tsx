@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { mergeSlots } from "@/core/game";
 import { readSource } from "@/core/game/plan-source";
-import { updateProjectLink, type SpriteProject } from "./projects";
+import { getProject, saveHandshake, saveProject, setGameLink, type SpriteProject } from "@/state/projects";
 
 export function ConnectionStatus({ project, onOpen }: { project: SpriteProject; onOpen: () => void }) {
-  if (project.connected) return <span>Handshake found</span>;
+  if (project.game?.connected) return <span>Handshake found</span>;
   return (
     <StatusHint
       label="Not connected"
@@ -19,7 +20,7 @@ export function ConnectionStatus({ project, onOpen }: { project: SpriteProject; 
 }
 
 export function FolderStatus({ project, onOpen }: { project: SpriteProject; onOpen: () => void }) {
-  if (project.linkedFolder) return <span className="truncate">{project.linkedFolder}</span>;
+  if (project.game?.folderLabel) return <span className="truncate">{project.game.folderLabel}</span>;
   return (
     <StatusHint
       label="Not linked"
@@ -40,12 +41,12 @@ export function ProjectLinkDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [folder, setFolder] = useState(project.linkedFolder);
+  const [folder, setFolder] = useState(project.game?.folderLabel ?? "");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 
   const saveFolder = () => {
-    updateProjectLink(project.id, { linkedFolder: folder.trim() });
+    setGameLink(project.id, { folderLabel: folder.trim() || "Art/Atelier" });
     onSaved();
     setError("");
     setNote(folder.trim() ? "Folder saved on this project." : "Folder cleared.");
@@ -63,10 +64,20 @@ export function ProjectLinkDialog({
       setNote("");
       return;
     }
-    updateProjectLink(project.id, { connected: true, palette: read.handshake.palette });
+    const current = getProject(project.id);
+    if (!current) return;
+    const before = current.slots.length;
+    await saveHandshake(project.id, read.full);
+    saveProject({
+      ...current,
+      palette: read.handshake.palette,
+      slots: mergeSlots(current.slots, read.full),
+      game: { ...(current.game ?? { format: "swift", folderLabel: "Art/Atelier", paletteChoice: "game", exportOnSave: false, lastExport: null }), connected: true },
+    });
     onSaved();
     setError("");
-    setNote(`Handshake found. ${read.handshake.sprites.length} sprites are in the file. This project's list stays as it is.`);
+    const added = (getProject(project.id)?.slots.length ?? before) - before;
+    setNote(`Handshake found: ${read.full.sprites.length} sprites from ${read.full.game.name}. ${added} new ones were added to this project; the rest were already here.`);
   };
 
   return (
