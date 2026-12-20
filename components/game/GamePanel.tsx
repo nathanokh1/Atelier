@@ -33,6 +33,7 @@ import { isWatching, useGame } from "@/state/game-store";
 import { cn } from "@/components/ui/cn";
 import { PixelPreview, fitScale } from "./PixelPreview";
 import { StatusChip, TypeBadge } from "./badges";
+import { codedThumb } from "./thumbs";
 
 export function GamePanel() {
   const open = useGame((s) => s.panelOpen);
@@ -93,19 +94,6 @@ export function ConnectionPill() {
 }
 
 // ---- Sprites (library view of the game's slots) ----------------------------
-
-function codedThumb(s: HandshakeSprite | undefined, all: HandshakeSprite[]): PixelImage | null {
-  if (!s) return null;
-  if (s.frames?.[0]?.rgba) return { width: s.width, height: s.height, data: new Uint8ClampedArray(base64ToBytes(s.frames[0].rgba)) };
-  if (s.type === "parts") {
-    const parts = codedParts(s, all);
-    if (!parts.length) return null;
-    const data = new Uint8ClampedArray(s.width * s.height * 4);
-    for (const p of parts) for (let i = 0; i < data.length; i += 4) if (p.image.data[i + 3] > 127) data.set(p.image.data.subarray(i, i + 4), i);
-    return { width: s.width, height: s.height, data };
-  }
-  return null;
-}
 
 function SpritesTab() {
   const project = useGame((s) => s.project)!;
@@ -356,7 +344,7 @@ export function ExportTab() {
   const heartbeatAt = useGame((s) => s.heartbeatAt);
   const exportToGame = useGame((s) => s.exportToGame);
   const updateProject = useGame((s) => s.updateProject);
-  const outgoing = project.slots.filter((s) => exportableStatus(s.status) && slotSpec(s).type !== "code");
+  const outgoing = project.slots.filter((s) => !s.archived && exportableStatus(s.status) && slotSpec(s).type !== "code");
   const kept = project.slots.filter((s) => s.status === "in-game-code" || slotSpec(s).type === "code").length;
   const drafts = project.slots.filter((s) => s.status === "in-progress" || s.status === "planned").length;
   return (
