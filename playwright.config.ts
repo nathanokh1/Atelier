@@ -3,7 +3,11 @@ import { defineConfig } from "@playwright/test";
 
 // Chrome: the system install when there is one (cloud sessions, Macs with
 // Chrome), else Playwright's own Chromium (`npx playwright install chromium`).
-const systemChrome = ["/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => existsSync(p));
+const systemChrome = [
+  "/usr/bin/google-chrome",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+].find((p) => existsSync(p));
 const port = Number(process.env.E2E_PORT ?? 3100);
 
 export default defineConfig({
