@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ExportTab } from "@/components/game/GamePanel";
+import { ExportView } from "@/components/studio/ExportView";
 import { useGame } from "@/state/game-store";
 import { studioPath } from "@/state/studio";
 
@@ -22,5 +22,5 @@ export default function StudioExportPage() {
       </div>
     );
   }
-  return <ExportTab />;
+  return <ExportView />;
 }

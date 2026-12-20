@@ -83,7 +83,8 @@ interface GameState {
   setSlotStatus: (name: string, status: SlotStatus) => Promise<void>;
   updateSlotSpec: (name: string, spec: SlotSpec) => Promise<void>;
   refreshChanged: () => Promise<void>;
-  exportToGame: (opts?: { quiet?: boolean }) => Promise<boolean>;
+  /** skip: Ready or Changed sprites to leave out of this export (the Export page's unticked boxes). */
+  exportToGame: (opts?: { quiet?: boolean; skip?: string[] }) => Promise<boolean>;
   pollHeartbeat: () => Promise<void>;
 }
 
@@ -320,6 +321,7 @@ export const useGame = create<GameState>((set, get) => {
         const warnings: string[] = [];
         for (const slot of project.slots) {
           if (slot.archived || !exportableStatus(slot.status) || slotSpec(slot).type === "code") continue;
+          if (opts?.skip?.includes(slot.name)) continue;
           const snap = await gameArtSnapshot(project.id, slot.name);
           if (!snap) {
             problems.push({ slot: slot.name, errors: ["No art drawn yet"] });
@@ -340,7 +342,7 @@ export const useGame = create<GameState>((set, get) => {
           return false;
         }
         if (!entries.length) {
-          set({ exportMessage: "No sprites are Ready. Mark a sprite Ready to send it to the game." });
+          set({ exportMessage: opts?.skip?.length ? "No sprites are ticked." : "No sprites are Ready. Mark a sprite Ready to send it to the game." });
           return false;
         }
         const batch = buildExportBatch({ game: handshake.game.name, palette: paletteToRgba32(handshake.palette), entries });
