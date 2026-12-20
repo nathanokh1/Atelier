@@ -226,6 +226,10 @@ export interface GameSlot {
   docId?: string;
   /** Fingerprint of what was last written to the game folder. */
   exportedFingerprint?: string;
+  /** Free labels for sorting in the Library ("launch", "power-ups"). */
+  labels?: string[];
+  /** Hidden from the Library's main views until restored. Never exported. */
+  archived?: boolean;
 }
 
 /** The slot's spec, or a Fixed spec at its size. */

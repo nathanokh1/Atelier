@@ -319,7 +319,7 @@ export const useGame = create<GameState>((set, get) => {
         const problems: ExportProblem[] = [];
         const warnings: string[] = [];
         for (const slot of project.slots) {
-          if (!exportableStatus(slot.status) || slotSpec(slot).type === "code") continue;
+          if (slot.archived || !exportableStatus(slot.status) || slotSpec(slot).type === "code") continue;
           const snap = await gameArtSnapshot(project.id, slot.name);
           if (!snap) {
             problems.push({ slot: slot.name, errors: ["No art drawn yet"] });

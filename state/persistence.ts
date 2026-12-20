@@ -150,3 +150,26 @@ export async function loadGameArt(projectId: string, slot: string): Promise<Blob
     return undefined;
   }
 }
+
+/** First-frame pixels of a slot's saved art, for Library thumbnails (NOK-195). */
+export interface GamePreview {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
+export async function saveGamePreview(projectId: string, slot: string, image: GamePreview): Promise<void> {
+  try {
+    await idbSet(`${GAME_PREFIX}preview:${projectId}:${slot}`, { width: image.width, height: image.height, data: new Uint8ClampedArray(image.data) });
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadGamePreview(projectId: string, slot: string): Promise<GamePreview | undefined> {
+  try {
+    return await idbGet<GamePreview>(`${GAME_PREFIX}preview:${projectId}:${slot}`);
+  } catch {
+    return undefined;
+  }
+}

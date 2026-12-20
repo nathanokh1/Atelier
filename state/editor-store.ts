@@ -10,6 +10,7 @@ import {
   loadSession,
   saveDocBlob,
   saveGameArt,
+  saveGamePreview,
   saveSession,
 } from "./persistence";
 import { LayerGraph, loadProject } from "@/core";
@@ -46,6 +47,13 @@ async function storeGameArt(engine: EditorEngine, blob?: Blob): Promise<void> {
   const game = gameOf(engine);
   if (!game) return;
   await saveGameArt(game.projectId, game.slot, blob ?? (await engine.serialize()));
+  // A small RGBA copy of the first frame so the Library can show closed sprites.
+  try {
+    const first = engine.graph.getFrames()[0];
+    if (first) await saveGamePreview(game.projectId, game.slot, engine.readFramePixels(first.id));
+  } catch {
+    // a preview is a nicety; the art itself is saved
+  }
 }
 
 /** Open docs that are slots in a connected game. */

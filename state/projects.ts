@@ -325,3 +325,34 @@ export function keepAgentResult(item: {
     });
   });
 }
+
+/** Add a free label to a slot (trimmed, lower case, no duplicates). */
+export function addSlotLabel(projectId: string, slotId: string, label: string): void {
+  const clean = label.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 32);
+  if (!clean) return;
+  mutate(projectId, (project) => {
+    const slot = project.slots.find((s) => s.id === slotId);
+    if (!slot) return;
+    const labels = slot.labels ?? [];
+    if (!labels.includes(clean)) slot.labels = [...labels, clean];
+  });
+}
+
+export function removeSlotLabel(projectId: string, slotId: string, label: string): void {
+  mutate(projectId, (project) => {
+    const slot = project.slots.find((s) => s.id === slotId);
+    if (!slot?.labels) return;
+    slot.labels = slot.labels.filter((l) => l !== label);
+    if (!slot.labels.length) delete slot.labels;
+  });
+}
+
+/** Archive hides a slot from the Library and keeps it out of exports; restore brings it back. */
+export function setSlotArchived(projectId: string, slotId: string, archived: boolean): void {
+  mutate(projectId, (project) => {
+    const slot = project.slots.find((s) => s.id === slotId);
+    if (!slot) return;
+    if (archived) slot.archived = true;
+    else delete slot.archived;
+  });
+}
