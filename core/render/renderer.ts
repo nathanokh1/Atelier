@@ -56,6 +56,8 @@ export class Renderer {
   private viewport = new Container();
   private checker = new Graphics();
   private docLayers = new Container();
+  /** Onion skin (NOK-192): faint copies of the frames before and after, under the document. */
+  private onion = new Container();
   private clipLayer = new Container();
   private overlay = new Graphics();
   private sprites = new Map<string, Sprite>();
@@ -98,6 +100,7 @@ export class Renderer {
     this.app = app;
     this.docLayers.sortableChildren = false;
     this.viewport.addChild(this.checker);
+    this.viewport.addChild(this.onion);
     this.viewport.addChild(this.docLayers);
     // Holds mirror sprites used only as clipping masks. Pixi excludes any object
     // assigned as a `.mask` from normal rendering, so these never draw twice.
@@ -112,6 +115,7 @@ export class Renderer {
 
   attachGraph(graph: LayerGraph): void {
     this.unsubscribe?.();
+    this.setOnionSkin(null);
     this.graph = graph;
     this.drawChecker(graph.getCanvasSize());
     this.syncAll();
@@ -186,6 +190,34 @@ export class Renderer {
       // Sit above document layers but below the overlay handles/guides.
       const idx = this.viewport.getChildIndex(this.overlay);
       this.viewport.addChildAt(this.selectionSprite, idx);
+    }
+  }
+
+  /**
+   * Show onion skin images (RGBA, document size) under the document, or clear
+   * them with null. Each is tinted (red before, blue after) at its alpha.
+   */
+  setOnionSkin(images: { width: number; height: number; data: Uint8ClampedArray; alpha: number; tint: number }[] | null): void {
+    for (const child of this.onion.removeChildren()) {
+      const sprite = child as Sprite;
+      const tex = sprite.texture;
+      sprite.destroy();
+      if (tex && !tex.destroyed) tex.destroy(true);
+    }
+    if (!images || typeof document === "undefined") return;
+    for (const image of images) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, image.width);
+      canvas.height = Math.max(1, image.height);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) continue;
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0);
+      const texture = Texture.from(canvas, true);
+      if (texture.source) texture.source.scaleMode = "nearest";
+      const sprite = new Sprite(texture);
+      sprite.alpha = image.alpha;
+      sprite.tint = image.tint;
+      this.onion.addChild(sprite);
     }
   }
 
@@ -869,6 +901,7 @@ export class Renderer {
     this.viewport = new Container();
     this.checker = new Graphics();
     this.docLayers = new Container();
+    this.onion = new Container();
     this.clipLayer = new Container();
     this.overlay = new Graphics();
   }

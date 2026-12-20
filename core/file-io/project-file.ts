@@ -7,6 +7,7 @@ import {
   DocumentKind,
   DocumentMeta,
   Frame,
+  FrameTag,
   Layer,
   LayerGraph,
   LayerType,
@@ -143,6 +144,8 @@ interface AtelierManifest {
   pixel?: PixelSettings | null;
   /** Game slot data (NOK-310). Optional so older v3 files still load. */
   game?: DocumentMeta["game"];
+  /** Animation Tags (NOK-192). Optional so older v3 files still load. */
+  tags?: FrameTag[];
 }
 
 async function bitmapToBlob(
@@ -255,6 +258,7 @@ export async function saveProject(graph: LayerGraph, codec: RasterCodec = browse
     palette: graph.getPalette(),
     pixel: graph.getPixelSettings(),
     ...(meta.game ? { game: meta.game } : {}),
+    ...(graph.getTags().length ? { tags: graph.getTags() } : {}),
   };
   zip.file("manifest.json", JSON.stringify(manifest, null, 2));
   const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
@@ -498,6 +502,19 @@ async function loadAtelier(
     activeFrameId,
     palette: manifest.palette ?? null,
     pixel: manifest.pixel ?? null,
+    tags: Array.isArray(manifest.tags) ? manifest.tags.filter(isFrameTag) : [],
   });
   if (manifest.activeLayerId) graph.setActiveLayer(manifest.activeLayerId);
+}
+
+function isFrameTag(t: unknown): t is FrameTag {
+  if (!t || typeof t !== "object") return false;
+  const o = t as Record<string, unknown>;
+  return (
+    typeof o.id === "string" &&
+    typeof o.name === "string" &&
+    typeof o.fromFrameId === "string" &&
+    typeof o.toFrameId === "string" &&
+    (o.direction === "forward" || o.direction === "reverse" || o.direction === "pingpong")
+  );
 }

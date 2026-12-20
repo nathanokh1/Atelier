@@ -1,5 +1,10 @@
 import {
   AddFrameCommand,
+  DeleteFrameCommand,
+  DuplicateFrameCommand,
+  SetCelLinkCommand,
+  SetFrameDurationCommand,
+  SetTagsCommand,
   AddLayerCommand,
   CommandBus,
   DeleteLayerCommand,
@@ -76,7 +81,8 @@ import {
 import { readPixelImage, writePixelSource } from "./tools/pixel-draw-tool";
 import { SetGameMetaCommand } from "./commands";
 import { compositeFrame } from "./game/pixels";
-import type { Cel, DocumentMeta, Frame, Layer } from "./layer-graph";
+import type { Cel, DocumentMeta, Frame, FrameTag, Layer } from "./layer-graph";
+import { onionNeighbors } from "./file-io/timeline";
 import type { PixelImage } from "./file-io/pixel-ops";
 import { PointerSample, ToolContext, ToolId, ToolManager, WandStyle } from "./tools";
 
@@ -170,6 +176,7 @@ export class EditorEngine {
   attachRenderer(renderer: Renderer): void {
     this.renderer = renderer;
     renderer.attachGraph(this.graph);
+    if (this.onionOn) this.drawOnionSkin();
     if (!this.tools) {
       this.tools = new ToolManager({ graph: this.graph, bus: this.bus, renderer });
     } else {
@@ -1498,12 +1505,88 @@ export class EditorEngine {
     if (frameId !== this.graph.getActiveFrameId()) this.bus.dispatch(new SetActiveFrameCommand(frameId));
   }
 
+  // ---- Timeline (NOK-192) ---------------------------------------------------
+
+  duplicateFrame(frameId = this.graph.getActiveFrameId()): void {
+    if (this.graph.getKind() !== "sprite") return;
+    this.bus.dispatch(new DuplicateFrameCommand(frameId));
+  }
+
+  deleteFrame(frameId = this.graph.getActiveFrameId()): void {
+    if (this.graph.getKind() !== "sprite" || this.graph.getFrames().length <= 1) return;
+    this.bus.dispatch(new DeleteFrameCommand(frameId));
+  }
+
+  setFrameDuration(frameIds: string[], durationMs: number): void {
+    if (!Number.isFinite(durationMs) || durationMs <= 0) return;
+    const ids = frameIds.filter((id) => this.graph.getFrames().find((f) => f.id === id)?.durationMs !== Math.round(durationMs));
+    if (ids.length) this.bus.dispatch(new SetFrameDurationCommand(ids, durationMs));
+  }
+
+  /** Link a layer's cel on a frame to the same layer's cel on `targetFrameId`. */
+  linkCel(layerId: string, frameId: string, targetFrameId: string): void {
+    if (frameId === targetFrameId) return;
+    this.bus.dispatch(new SetCelLinkCommand(layerId, frameId, { layerId, frameId: targetFrameId }));
+  }
+
+  unlinkCel(layerId: string, frameId: string): void {
+    this.bus.dispatch(new SetCelLinkCommand(layerId, frameId, null));
+  }
+
+  setTags(tags: FrameTag[], label?: string): void {
+    this.bus.dispatch(new SetTagsCommand(tags, label));
+  }
+
+  private onionOn = false;
+  private onionUnsub: (() => void) | null = null;
+  private onionPending = false;
+
+  isOnionSkin(): boolean {
+    return this.onionOn;
+  }
+
+  /** Onion skin: the frames before (red) and after (blue) show faintly under the active one. */
+  setOnionSkin(on: boolean): void {
+    this.onionOn = on;
+    this.onionUnsub?.();
+    this.onionUnsub = null;
+    if (!on) {
+      this.renderer?.setOnionSkin(null);
+      return;
+    }
+    this.onionUnsub = this.graph.subscribe(() => {
+      if (this.onionPending) return;
+      this.onionPending = true;
+      setTimeout(() => {
+        this.onionPending = false;
+        this.drawOnionSkin();
+      }, 0);
+    });
+    this.drawOnionSkin();
+  }
+
+  private drawOnionSkin(): void {
+    if (!this.onionOn || !this.renderer) return;
+    if (this.graph.getKind() !== "sprite") return this.renderer.setOnionSkin(null);
+    const { prev, next } = onionNeighbors(this.graph.getFrames(), this.graph.getActiveFrameId());
+    const images: { width: number; height: number; data: Uint8ClampedArray; alpha: number; tint: number }[] = [];
+    try {
+      if (prev) images.push({ ...this.readFramePixels(prev), alpha: 0.3, tint: 0xff7a7a });
+      if (next) images.push({ ...this.readFramePixels(next), alpha: 0.3, tint: 0x7ab0ff });
+    } catch {
+      // A frame without readable pixels just has no onion image.
+    }
+    this.renderer.setOnionSkin(images);
+  }
+
   /** RGBA of the visible layers on one frame (or only `layerIds`). */
   readFramePixels(frameId: string, layerIds?: string[]): PixelImage {
     return compositeFrame(this.graph, frameId, readPixelImage, layerIds);
   }
 
   destroy(): void {
+    this.onionUnsub?.();
+    this.onionUnsub = null;
     this.renderer?.destroy();
     this.renderer = null;
   }

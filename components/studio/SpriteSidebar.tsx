@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { PALETTE_PRESETS, clonePalette, type EditorEngine, type Palette } from "@/core";
-import type { PixelImage } from "@/core/file-io/pixel-ops";
 import { GameSpritePanel } from "@/components/game/GameSpritePanel";
 import { PixelPreview, fitScale } from "@/components/game/PixelPreview";
 import { LayersPanel } from "@/components/editor/LayersPanel";
@@ -11,6 +10,8 @@ import { SpriteDraft } from "@/components/editor/SpriteDraft";
 import { cn } from "@/components/ui/cn";
 import { useEditor } from "@/state/editor-store";
 import { useSpriteColors } from "@/state/sprite-colors";
+import { useTimeline } from "@/state/timeline-store";
+import { useLoopOrder } from "./Timeline";
 
 /** Re-render when the document changes (pixels, frames, palette). */
 function useDocTick(engine: EditorEngine | null): number {
@@ -46,36 +47,37 @@ export function SpriteSidebar() {
   );
 }
 
-/** Plays every frame at 1x and 4x, redrawn as you paint. */
+/**
+ * The Preview at 1x and 4x, redrawn as you paint. Stopped, it shows the active
+ * frame; playing (Timeline Play or Enter), it plays the Timeline's Loop.
+ */
 function SpritePreview() {
   const engine = useEditor((s) => s.engine);
   const tick = useDocTick(engine);
-  const [index, setIndex] = useState(0);
-  const frames = useMemo(() => {
-    if (!engine) return [] as { image: PixelImage; ms: number }[];
+  const playing = useTimeline((s) => s.playing);
+  const playheadId = useTimeline((s) => s.playheadId);
+  const { order, tag } = useLoopOrder(engine, tick);
+  const shownId = engine ? (playing && playheadId ? playheadId : engine.graph.getActiveFrameId()) : null;
+  const frame = useMemo(() => {
+    if (!engine || !shownId) return null;
     try {
-      return engine.graph.getFrames().map((f) => ({ image: engine.readFramePixels(f.id), ms: Math.max(30, f.durationMs || 100) }));
+      return engine.readFramePixels(shownId);
     } catch {
-      return [];
+      return null;
     }
-  }, [engine, tick]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (frames.length < 2) {
-      setIndex(0);
-      return;
-    }
-    const at = index % frames.length;
-    const t = setTimeout(() => setIndex((at + 1) % frames.length), frames[at].ms);
-    return () => clearTimeout(t);
-  }, [frames, index]);
-  if (!frames.length) return null;
-  const frame = frames[index % frames.length].image;
-  const fps = frames.length > 1 ? Math.round(1000 / (frames.reduce((a, f) => a + f.ms, 0) / frames.length)) : 0;
+  }, [engine, shownId, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!engine || !frame) return null;
+  const frames = engine.graph.getFrames();
+  const ms = order.reduce((a, id) => a + (frames.find((f) => f.id === id)?.durationMs ?? 100), 0);
+  const fps = order.length > 1 && ms > 0 ? Math.round((1000 * order.length) / ms) : 0;
+  const index = frames.findIndex((f) => f.id === shownId) + 1;
   return (
     <section className="border-b border-panel-border p-3" aria-label="Preview">
       <div className="mb-2 flex items-center">
         <h2 className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Preview</h2>
-        <span className="ml-auto text-[11px] text-ink-faint">{frames.length > 1 ? `${frames.length} frames · ${fps} fps` : "1 frame"}</span>
+        <span className="ml-auto text-[11px] text-ink-faint">
+          {frames.length > 1 ? `${tag ? `${tag.name} · ` : ""}${fps} fps · ${playing ? "playing" : `frame ${index}`}` : "1 frame"}
+        </span>
       </div>
       <div className="flex items-end justify-center gap-4 rounded-lg bg-panel-sunken p-3">
         <div className="flex flex-col items-center gap-1"><PixelPreview image={frame} scale={1} /><span className="text-[10px] text-ink-faint">1×</span></div>
