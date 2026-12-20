@@ -99,17 +99,10 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
   // Game projects (NOK-165): restore the connected game, then watch for a
   // DEBUG build's heartbeat so the UI can say "Simulator watching".
   const loadGame = useGame((s) => s.load);
-  const hasFolder = useGame((s) => !!s.folder);
   useEffect(() => {
     void loadGame();
   }, [loadGame]);
-  useEffect(() => {
-    if (!hasFolder) return;
-    const poll = () => void useGame.getState().pollHeartbeat();
-    poll();
-    const t = setInterval(poll, 2000);
-    return () => clearInterval(t);
-  }, [hasFolder]);
+  // The Studio layout polls the Simulator heartbeat while a game is linked.
 
   // Home (NOK-183): once this mount's canvas has attached and restored the
   // session, do what Home asked for. The count at mount is from an earlier
