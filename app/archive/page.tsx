@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { searchArchive, type ArchiveTake } from "@/components/home/archive";
 import { PixelBox } from "@/components/home/PixelBox";
 import { saveSlotPixels, setActiveTake } from "@/state/projects";
+import { studioPath } from "@/state/studio";
 
 export default function ArchivePage() {
   const router = useRouter();
@@ -26,7 +27,7 @@ export default function ArchivePage() {
     <div className="min-h-[100dvh] bg-panel-sunken text-ink">
       <header className="flex items-center gap-3 border-b border-panel-border bg-panel px-4 py-3">
         <Link href="/home" className="font-semibold">Atelier</Link>
-        <Link href="/library" className="text-sm text-ink-dim">Library</Link>
+        <Link href="/studio" className="text-sm text-ink-dim">Sprite Studio</Link>
         <span className="text-sm text-ink-faint">The Archive</span>
       </header>
       <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6">
@@ -62,7 +63,7 @@ export default function ArchivePage() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" className="rounded-lg bg-[#ffb38a] px-3 py-2 text-sm font-semibold text-black" onClick={() => makeDefault(open)}>Use as default</button>
                   {open.slotId && (
-                    <button type="button" className="rounded-lg border border-panel-border px-3 py-2 text-sm" onClick={() => router.push(`/library?project=${open.projectId}&slot=${open.slotId}`)}>Open Generator</button>
+                    <button type="button" className="rounded-lg border border-panel-border px-3 py-2 text-sm" onClick={() => router.push(`${studioPath(open.projectId, "library")}?slot=${encodeURIComponent(open.slotId)}`)}>Open Generator</button>
                   )}
                 </div>
               </div>

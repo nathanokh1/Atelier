@@ -15,6 +15,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setSettings(loadAi());
+    if (new URLSearchParams(window.location.search).get("section") === "connections") setSection("connections");
   }, []);
 
   if (!settings) return null;

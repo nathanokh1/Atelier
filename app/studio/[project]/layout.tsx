@@ -1,0 +1,136 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { ChevronRight, Download, Eye, FileText, Gamepad2, Grid3x3, LayoutDashboard, Pencil, Settings } from "lucide-react";
+import { ensureProjectsMigrated, getProject, loadProjects, onProjectsChange, setActiveProjectId, type SpriteProject } from "@/state/projects";
+import { useGame } from "@/state/game-store";
+import { ensureSandbox, SANDBOX_ID, studioPath } from "@/state/studio";
+import { StudioSwitch } from "@/components/studio/StudioSwitch";
+import { cn } from "@/components/ui/cn";
+
+const NAV = [
+  { page: undefined, label: "Overview", icon: LayoutDashboard },
+  { page: "library", label: "Library", icon: Grid3x3 },
+  { page: "plan", label: "Plan", icon: FileText },
+  { page: "sprite", label: "Sprite editor", icon: Pencil },
+  { page: "export", label: "Export", icon: Download },
+  { page: "review", label: "Review", icon: Eye },
+] as const;
+
+/**
+ * The Sprite Studio shell (NOK-391, decision 24): its own top bar with a
+ * breadcrumb, a left nav for one project's pages, and the page on the right.
+ */
+export default function StudioLayout({ children }: { children: React.ReactNode }) {
+  const params = useParams<{ project: string; slot?: string }>();
+  const projectId = decodeURIComponent(params.project);
+  const slotName = params.slot ? decodeURIComponent(params.slot) : null;
+  const pathname = usePathname();
+  const router = useRouter();
+  const [project, setProject] = useState<SpriteProject | null | undefined>(undefined);
+  const [projects, setProjects] = useState<SpriteProject[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    const refresh = () => {
+      if (!live) return;
+      setProject(getProject(projectId) ?? null);
+      setProjects(loadProjects());
+    };
+    void ensureProjectsMigrated().then(() => {
+      if (projectId === SANDBOX_ID) ensureSandbox();
+      refresh();
+    });
+    const off = onProjectsChange(refresh);
+    return () => {
+      live = false;
+      off();
+    };
+  }, [projectId]);
+
+  // The game panels and ⌘E follow the project on screen.
+  const hasGame = Boolean(project?.game);
+  useEffect(() => {
+    if (!project) return;
+    setActiveProjectId(project.id);
+    if (!hasGame) return;
+    const game = useGame.getState();
+    void (game.loaded ? Promise.resolve() : game.load()).then(() => {
+      if (useGame.getState().project?.id !== project.id) void useGame.getState().selectProject(project.id);
+    });
+  }, [project?.id, hasGame]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const here = pathname.replace(/\/$/, "");
+  const base = studioPath(projectId);
+  const activePage = here === base ? undefined : here.slice(base.length + 1).split("/")[0];
+  const slot = slotName ? project?.slots.find((s) => s.name === slotName) : undefined;
+  const pageLabel = NAV.find((n) => n.page === activePage)?.label;
+
+  if (project === null) {
+    return (
+      <div className="flex h-[100dvh] flex-col items-center justify-center gap-3 bg-panel-sunken text-ink">
+        <p className="text-sm text-ink-dim">That project doesn&apos;t exist in this browser.</p>
+        <Link href="/studio" className="rounded-lg border border-panel-border px-3 py-1.5 text-sm">Pick a project</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-panel-sunken text-ink">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-panel-border bg-panel px-4">
+        <Link href="/home" className="font-semibold" title="Atelier home">Atelier</Link>
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm">
+          <Link href="/studio" className="text-ink-faint hover:text-ink">Studio</Link>
+          <ChevronRight size={14} className="text-ink-faint" />
+          <Link href={base} className={cn("truncate hover:underline", !activePage ? "text-ink" : "text-ink-dim")}>{project?.name ?? "…"}</Link>
+          {slotName ? (
+            <>
+              <ChevronRight size={14} className="text-ink-faint" />
+              <Link href={`${studioPath(projectId, "library")}?category=${encodeURIComponent(slot?.category ?? "")}`} className="text-ink-dim hover:underline">{slot?.category ?? "Sprite"}</Link>
+              <ChevronRight size={14} className="text-ink-faint" />
+              <span className="font-mono text-ink" aria-current="page">{slotName}</span>
+            </>
+          ) : activePage && pageLabel ? (
+            <>
+              <ChevronRight size={14} className="text-ink-faint" />
+              <span className="text-ink" aria-current="page">{pageLabel}</span>
+            </>
+          ) : null}
+        </nav>
+        <div className="ml-auto flex items-center gap-3">
+          <StudioSwitch current="studio" />
+          <Link href="/settings" aria-label="Settings" title="Settings" className="text-ink-dim hover:text-ink"><Settings size={18} /></Link>
+        </div>
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <aside className="flex w-52 shrink-0 flex-col gap-1 overflow-y-auto border-r border-panel-border bg-panel p-3">
+          <label className="mb-2 text-[10px] uppercase tracking-wide text-ink-faint">Project
+            <select
+              aria-label="Switch project"
+              value={projectId}
+              onChange={(e) => router.push(e.target.value === "__new" ? "/studio" : studioPath(e.target.value, (activePage === "sprite" ? "library" : activePage) as "library" | undefined))}
+              className="mt-1 w-full rounded-md border border-panel-border bg-panel-sunken px-2 py-1.5 text-sm normal-case tracking-normal text-ink"
+            >
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <option value="__new">New project…</option>
+            </select>
+          </label>
+          {project?.game && (
+            <p className="mb-2 flex items-center gap-1.5 text-[11px] text-ink-faint"><Gamepad2 size={12} className="text-[#ffb38a]" /> Game linked</p>
+          )}
+          {NAV.map(({ page, label, icon: Icon }) => {
+            const on = activePage === page;
+            return (
+              <Link key={label} href={studioPath(projectId, page)} aria-current={on ? "page" : undefined} className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 text-sm", on ? "bg-[#3a2a20] text-[#ffb38a]" : "text-ink-dim hover:bg-panel-raised hover:text-ink")}>
+                <Icon size={15} /> {label}
+              </Link>
+            );
+          })}
+        </aside>
+        <main className="min-w-0 flex-1 overflow-y-auto">{project ? children : null}</main>
+      </div>
+    </div>
+  );
+}

@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 
 const ARTICLES = [
-  { title: "New sprite", body: "Open Make a sprite, pick a size, and the Pixel workspace opens on a transparent document." },
-  { title: "Pixel tools", body: "In the Pixel workspace, B is the pencil, E erases, L draws a line, G fills, and I picks a color. Photo keeps its own keys." },
+  { title: "New sprite", body: "On Home pick Sprite, choose a size and a project (or Sandbox), and the Sprite Studio opens it in the Sprite editor." },
+  { title: "Pixel tools", body: "In the Sprite editor, B is the pencil, E erases, L draws a line, G fills, and I picks a color. Photo keeps its own keys." },
   { title: "Palette", body: "A sprite can be limited to its palette. Click a swatch to paint with it. Right-click removes it. Presets are DB16, DB32, and PICO-8." },
   { title: "Frames", body: "The frame strip under the layers adds cels. Each frame is one undoable step. This is not a video timeline." },
   { title: "Export", body: "A sprite exports PNG at 1×, 2×, 4×, and 8× with nearest-neighbor scaling so the pixels stay square. Photos still use smooth scaling." },

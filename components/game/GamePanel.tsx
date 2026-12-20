@@ -194,8 +194,13 @@ function SlotCard({ slot, image, onOpen, onStatus }: { slot: GameSlot; image: Pi
 
 // ---- Connect a game --------------------------------------------------------
 
-function ConnectTab() {
-  const project = useGame((s) => s.project);
+/**
+ * Connect a game. In the Sprite Studio (forProject set) it always works on that
+ * project: no picker, and the steps follow that project's own game link.
+ */
+export function ConnectTab({ forProject }: { forProject?: string } = {}) {
+  const gameProject = useGame((s) => s.project);
+  const project = forProject ? (gameProject?.id === forProject ? gameProject : null) : gameProject;
   const createProject = useGame((s) => s.createProject);
   const updateProject = useGame((s) => s.updateProject);
   const linkFolder = useGame((s) => s.linkFolder);
@@ -206,21 +211,22 @@ function ConnectTab() {
   const error = useGame((s) => s.connectionError);
   const handshake = useGame((s) => s.handshake);
   const selectProject = useGame((s) => s.selectProject);
-  const [name, setName] = useState(project?.name ?? "");
+  const ownName = () => (forProject ? loadProjects().find((p) => p.id === forProject)?.name ?? "" : "");
+  const [name, setName] = useState(project?.name ?? ownName());
   const [format, setFormat] = useState<OutputFormat>(project?.game.format ?? "swift");
   const [folderLabel, setFolderLabel] = useState(project?.game.folderLabel ?? "Art/Atelier");
   const [paletteChoice, setPaletteChoice] = useState<"game" | "atelier">(project?.game.paletteChoice ?? "game");
   // Which project to link: an existing one from Home, or a new one.
-  const [linkTo, setLinkTo] = useState<string>(project?.id ?? "");
+  const [linkTo, setLinkTo] = useState<string>(project?.id ?? forProject ?? "");
   const [others, setOthers] = useState(() => loadProjects());
   useEffect(() => {
-    setName(project?.name ?? "");
+    setName(project?.name ?? ownName());
     setFormat(project?.game.format ?? "swift");
     setFolderLabel(project?.game.folderLabel ?? "Art/Atelier");
     setPaletteChoice(project?.game.paletteChoice ?? "game");
-    setLinkTo(project?.id ?? "");
+    setLinkTo(project?.id ?? forProject ?? "");
     setOthers(loadProjects());
-  }, [project?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [project?.id, forProject]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (id: string) => {
     setLinkTo(id);
     const chosen = others.find((p) => p.id === id);
@@ -241,7 +247,7 @@ function ConnectTab() {
     <div className="grid gap-6 p-5 md:grid-cols-2">
       <section className="space-y-4">
         <Step n={1} title="Game">
-          {others.length > 0 && (
+          {!forProject && others.length > 0 && (
             <Field label="Project">
               <select value={linkTo} onChange={(e) => pick(e.target.value)} className="w-full rounded-md bg-panel-sunken px-2 py-1.5 text-sm text-ink">
                 <option value="">New project</option>
@@ -339,7 +345,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 // ---- Export ----------------------------------------------------------------
 
-function ExportTab() {
+export function ExportTab() {
   const project = useGame((s) => s.project)!;
   const handshake = useGame((s) => s.handshake);
   const folder = useGame((s) => s.folder);

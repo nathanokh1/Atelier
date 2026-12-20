@@ -5,8 +5,10 @@ import { useEditor } from "@/state/editor-store";
 import { cn } from "@/components/ui/cn";
 
 /** Document tabs — each open project/canvas is a tab. Autosaved to the browser. */
-export function TabBar() {
-  const docs = useEditor((s) => s.docs);
+export function TabBar({ kind, onNew, newLabel }: { kind?: "photo" | "sprite"; onNew?: () => void; newLabel?: string } = {}) {
+  const allDocs = useEditor((s) => s.docs);
+  // The photo editor shows photo tabs; the Sprite Studio shows sprite tabs.
+  const docs = kind ? allDocs.filter((d) => d.kind === kind) : allDocs;
   const activeDocId = useEditor((s) => s.activeDocId);
   const switchTab = useEditor((s) => s.switchTab);
   const closeTab = useEditor((s) => s.closeTab);
@@ -27,7 +29,7 @@ export function TabBar() {
             closable={false}
           />
         ))}
-        <NewTabButton onClick={() => void newTab()} />
+        <NewTabButton label={newLabel} onClick={() => (onNew ? onNew() : void newTab())} />
       </div>
     );
   }
@@ -44,7 +46,7 @@ export function TabBar() {
           closable
         />
       ))}
-      <NewTabButton onClick={() => void newTab()} />
+      <NewTabButton label={newLabel} onClick={() => (onNew ? onNew() : void newTab())} />
     </div>
   );
 }
@@ -95,13 +97,13 @@ function Tab({
   );
 }
 
-function NewTabButton({ onClick }: { onClick: () => void }) {
+function NewTabButton({ onClick, label = "New document tab" }: { onClick: () => void; label?: string }) {
   return (
     <button
       onClick={onClick}
       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-dim hover:bg-panel-sunken hover:text-ink"
-      aria-label="New tab"
-      title="New document tab"
+      aria-label={label}
+      title={label}
     >
       <Plus size={15} />
     </button>

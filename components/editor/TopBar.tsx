@@ -7,7 +7,6 @@ import {
   FilePlus,
   FileUp,
   FolderOpen,
-  Gamepad2,
   History as HistoryIcon,
   Image as ImageIcon,
   Redo2,
@@ -22,9 +21,16 @@ import { cn } from "@/components/ui/cn";
 import { NewDocumentDialog } from "./NewDocumentDialog";
 import { ExportDialog } from "./ExportDialog";
 import { HistoryPanel } from "./HistoryPanel";
-import { isWatching, useGame } from "@/state/game-store";
+import { useGame } from "@/state/game-store";
+import { StudioSwitch } from "@/components/studio/StudioSwitch";
 
-export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
+/**
+ * The editor's action bar. "photo": the photo editor's full bar (decision 26: no
+ * Pixel toggle, no game panel; a Studio link instead). "sprite": the compact bar
+ * inside the Sprite Studio, which supplies its own logo, breadcrumb and switch.
+ */
+export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: () => void; variant?: "photo" | "sprite" }) {
+  const photo = variant === "photo";
   const importFiles = useEditor((s) => s.importFiles);
   const openProject = useEditor((s) => s.openProject);
   const saveProject = useEditor((s) => s.saveProject);
@@ -35,18 +41,12 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const docName = useEditor((s) => s.docName);
   const zoom = useEditor((s) => s.zoom);
   const busy = useEditor((s) => s.busy);
-  const workspace = useEditor((s) => s.workspace);
-  const setWorkspace = useEditor((s) => s.setWorkspace);
 
   const importRef = useRef<HTMLInputElement>(null);
   const openRef = useRef<HTMLInputElement>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [newDocOpen, setNewDocOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const openGame = useGame((s) => s.openPanel);
-  const gameProject = useGame((s) => s.project);
-  const gameHandshake = useGame((s) => s.handshake);
-  const gameWatching = useGame((s) => isWatching(s.heartbeatAt));
   const gameMessage = useGame((s) => s.exportMessage);
   const [newDocKind, setNewDocKind] = useState<"photo" | "sprite">("photo");
   useEffect(() => {
@@ -65,8 +65,8 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
   }, []);
 
   return (
-    <header className="flex h-14 items-center gap-2 border-b border-panel-border bg-panel px-3">
-      <div className="flex items-center gap-2 pr-2">
+    <header className={cn("flex items-center gap-2 border-b border-panel-border bg-panel px-3", photo ? "h-14" : "h-11")}>
+      {photo && <div className="flex items-center gap-2 pr-2">
         <Link
           href="/home"
           title="Home"
@@ -79,9 +79,9 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
           <p className="text-sm font-semibold text-ink">Atelier</p>
           <p className="-mt-0.5 text-[11px] text-ink-faint">{docName}</p>
         </div>
-      </div>
+      </div>}
 
-      <div className="mx-1 h-7 w-px bg-panel-border" />
+      {photo && <div className="mx-1 h-7 w-px bg-panel-border" />}
 
       <input
         ref={importRef}
@@ -105,6 +105,8 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         }}
       />
 
+      {photo && (
+        <>
       <IconButton
         icon={<FilePlus size={18} />}
         label="New document"
@@ -124,6 +126,8 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         tooltipSide="bottom"
         onClick={() => importRef.current?.click()}
       />
+        </>
+      )}
       <IconButton
         icon={<FolderOpen size={18} />}
         label="Open project"
@@ -149,19 +153,6 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         active={exportOpen}
         onClick={() => setExportOpen(true)}
       />
-
-      <div className="relative">
-        <IconButton
-          icon={<Gamepad2 size={18} />}
-          label={gameProject ? `Game: ${gameProject.name}` : "Connect a game"}
-          description={gameHandshake ? "Game sprites, their types and statuses, and Export to the game (⌘E)." : "Link a game folder so Atelier can draw its sprites and send them back."}
-          tooltipSide="bottom"
-          onClick={() => openGame()}
-        />
-        {gameProject && gameHandshake && (
-          <span className={cn("pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full", gameWatching ? "bg-[#ffd36b]" : "bg-[#6fd39a]")} />
-        )}
-      </div>
 
       <div className="mx-1 h-7 w-px bg-panel-border" />
 
@@ -201,22 +192,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
             {gameMessage}
           </button>
         )}
-        <div role="group" aria-label="Workspace" className="flex gap-0.5 rounded-lg border border-panel-border bg-panel-sunken p-0.5">
-          {(["photo", "pixel"] as const).map((id) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={workspace === id}
-              onClick={() => setWorkspace(id)}
-              className={cn(
-                "rounded-md px-3 py-1 text-xs font-semibold capitalize",
-                workspace === id ? "bg-accent text-white" : "text-ink-dim hover:text-ink",
-              )}
-            >
-              {id}
-            </button>
-          ))}
-        </div>
+        {photo && <StudioSwitch current="photo" />}
         {busy && (
           <span className="animate-fade-in rounded-full border border-panel-border bg-panel-raised px-3 py-1 text-xs text-ink-dim">
             {busy}
