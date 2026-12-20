@@ -52,7 +52,20 @@ npm run build      # production build
 npm run start      # serve the production build
 npm run typecheck  # tsc --noEmit
 npm run lint       # next lint
+npm test           # unit tests
+npm run test:e2e   # click-through: every Studio control must do something (Chrome)
 ```
+
+### Before every merge
+
+Run `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build` **and `npm run test:e2e`**.
+The click-through test (`tests/e2e/click-through.spec.ts`, NOK-396) visits Home, every
+Sprite Studio page and the Sprite editor, clicks every visible button, link, tab and menu
+item, and fails on a page error, a 404, or a control that does nothing. Controls it may
+skip are listed in that file with a reason. Screenshots land in `TestResults/studio/`.
+It starts `next dev` on port 3100, or reuses a server already there (faster:
+`npm run build && npx next start -p 3100`). It uses your installed Chrome, or run
+`npx playwright install chromium` once.
 
 ## Using the editor
 

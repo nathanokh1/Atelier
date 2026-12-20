@@ -401,7 +401,7 @@ function SlotCard({ slot, image, palette, hasGame, generated, projectId, onOpen,
         </details>
         <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
           {slot.archived ? (
-            <button type="button" onClick={() => { setSlotArchived(projectId, slot.id, false); onChange(); }} className="flex items-center gap-1 rounded border border-panel-border px-2 py-1 text-xs"><ArchiveRestore size={12} /> Restore</button>
+            <button type="button" aria-label={`Restore ${slot.name}`} onClick={() => { setSlotArchived(projectId, slot.id, false); onChange(); }} className="flex items-center gap-1 rounded border border-panel-border px-2 py-1 text-xs"><ArchiveRestore size={12} /> Restore</button>
           ) : (
             <>
               {canOpen ? (

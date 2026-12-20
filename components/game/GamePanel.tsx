@@ -249,7 +249,7 @@ export function ConnectTab({ forProject }: { forProject?: string } = {}) {
           <Field label="Output">
             <div className="grid grid-cols-2 gap-1">
               {(Object.keys(OUTPUT_FORMAT_LABEL) as OutputFormat[]).map((f) => (
-                <button key={f} disabled={!OUTPUT_FORMAT_READY[f]} onClick={() => setFormat(f)} className={cn("rounded-md px-2 py-1.5 text-left text-xs", format === f ? "bg-[#3a2a20] text-[#ffb38a]" : "bg-panel-sunken text-ink-dim", !OUTPUT_FORMAT_READY[f] && "opacity-40")}>
+                <button key={f} aria-pressed={format === f} disabled={!OUTPUT_FORMAT_READY[f]} onClick={() => setFormat(f)} className={cn("rounded-md px-2 py-1.5 text-left text-xs", format === f ? "bg-[#3a2a20] text-[#ffb38a]" : "bg-panel-sunken text-ink-dim", !OUTPUT_FORMAT_READY[f] && "opacity-40")}>
                   {OUTPUT_FORMAT_LABEL[f]}{!OUTPUT_FORMAT_READY[f] && <span className="block text-[10px]">Later</span>}
                 </button>
               ))}

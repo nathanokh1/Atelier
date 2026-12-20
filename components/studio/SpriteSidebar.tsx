@@ -171,7 +171,7 @@ function SpritePalette() {
         ))}
       </div>
       <div className="mt-2 grid grid-cols-3 gap-1">
-        <button type="button" onClick={add} className="rounded border border-panel-border px-2 py-1 text-[11px]" title="Add the FG color to the palette">+ Add</button>
+        <button type="button" onClick={add} disabled={palette.colors.some((c) => c.toLowerCase() === fg.toLowerCase())} className="rounded border border-panel-border px-2 py-1 text-[11px] disabled:opacity-40" title="Add the FG color to the palette (off when it's already there)">+ Add</button>
         <button type="button" onClick={fromCanvas} className="rounded border border-panel-border px-2 py-1 text-[11px]" title="Make a palette from this frame's colors">From canvas</button>
         <button type="button" aria-expanded={presetsOpen} onClick={() => setPresetsOpen((v) => !v)} className={cn("rounded border px-2 py-1 text-[11px]", presetsOpen ? "border-accent" : "border-panel-border")}>Presets</button>
       </div>

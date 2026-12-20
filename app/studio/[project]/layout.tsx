@@ -94,7 +94,7 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm">
           <Link href="/studio" className="text-ink-faint hover:text-ink">Studio</Link>
           <ChevronRight size={14} className="text-ink-faint" />
-          <Link href={base} className={cn("truncate hover:underline", !activePage ? "text-ink" : "text-ink-dim")}>{project?.name ?? "…"}</Link>
+          <Link href={base} aria-current={!activePage ? "page" : undefined} className={cn("truncate hover:underline", !activePage ? "text-ink" : "text-ink-dim")}>{project?.name ?? "…"}</Link>
           {slotName ? (
             <>
               <ChevronRight size={14} className="text-ink-faint" />
