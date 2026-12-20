@@ -263,6 +263,7 @@ export function ConnectTab({ forProject }: { forProject?: string } = {}) {
               <label className="flex gap-2 text-ink-dim"><input type="radio" checked={paletteChoice === "game"} onChange={() => setPaletteChoice("game")} /> Use the game&apos;s palette (from the handshake)</label>
               <label className="flex gap-2 text-ink-dim"><input type="radio" checked={paletteChoice === "atelier"} onChange={() => setPaletteChoice("atelier")} /> Give the game Atelier&apos;s palette (it reads AtelierArt.palette)</label>
             </div>
+            <PaletteSwatches choice={paletteChoice} />
           </Field>
           <div className="flex gap-2">
             <button disabled={!dirty || !name.trim()} onClick={() => void save()} className="rounded-md bg-[#ffb38a] px-3 py-1.5 text-xs font-medium text-black disabled:opacity-40">{project && linkTo === project.id ? "Save" : linkTo ? "Link game to project" : "Create project"}</button>
@@ -304,6 +305,7 @@ export function ConnectTab({ forProject }: { forProject?: string } = {}) {
                 <ConnectionPill />
                 {handshake && <span className="text-[11px] text-ink-faint">{handshake.sprites.length} sprites from {handshake.game.name}</span>}
               </div>
+              <ConnectionDetails />
               <div className="flex flex-wrap gap-2">
                 {folder && <button onClick={() => void checkHandshake()} className="flex items-center gap-1 rounded-md bg-panel-sunken px-2 py-1 text-xs text-ink hover:bg-panel-raised"><RefreshCw size={12} /> Check for {HANDSHAKE_FILE}</button>}
                 <button onClick={() => fileRef.current?.click()} className="rounded-md bg-panel-sunken px-2 py-1 text-xs text-ink-dim hover:text-ink">Load handshake file…</button>
@@ -396,5 +398,54 @@ export function ExportTab() {
         {project.game.lastExport && <p className="text-[11px] text-ink-faint">Last export {new Date(project.game.lastExport.at).toLocaleString()} · {project.game.lastExport.files.length} files</p>}
       </section>
     </div>
+  );
+}
+
+/** The palette the game will draw with: the handshake's, or the project's own (Atelier's). */
+function PaletteSwatches({ choice }: { choice: "game" | "atelier" }) {
+  const handshake = useGame((s) => s.handshake);
+  const project = useGame((s) => s.project);
+  const colors = choice === "game" ? handshake?.palette.colors ?? [] : project?.palette ?? [];
+  if (!colors.length) {
+    return <p className="mt-2 text-[11px] text-ink-faint">{choice === "game" ? "Swatches appear once Atelier reads the game's handshake." : "This project has no palette yet. Sprites use the editor's palette until one is set."}</p>;
+  }
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="flex flex-wrap gap-1" aria-label="Palette swatches">
+        {colors.map((c, i) => <span key={`${c}-${i}`} title={c} className="h-5 w-5 rounded-sm border border-black/30" style={{ background: c }} />)}
+      </div>
+      {choice === "game" && handshake && handshake.palette.ramps.length > 0 && (
+        <div className="space-y-1">
+          {handshake.palette.ramps.map((r) => (
+            <div key={r.name} className="flex items-center gap-2 text-[11px] text-ink-faint">
+              <span className="w-14 truncate">{r.name}</span>
+              <span className="flex gap-0.5">{r.indexes.map((i, k) => <span key={k} className="h-3.5 w-3.5 rounded-sm" style={{ background: handshake.palette.colors[i] }} />)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="text-[11px] text-ink-faint">{choice === "game" ? `${handshake?.palette.name ?? "Game palette"} · ${colors.length} colors` : `${colors.length} colors from this project`}</p>
+    </div>
+  );
+}
+
+/** Folder, Simulator and last export, under the connection pill. */
+function ConnectionDetails() {
+  const project = useGame((s) => s.project);
+  const folder = useGame((s) => s.folder);
+  const writable = useGame((s) => s.folderWritable);
+  const heartbeatAt = useGame((s) => s.heartbeatAt);
+  if (!project) return null;
+  const watching = isWatching(heartbeatAt);
+  const last = project.game.lastExport;
+  return (
+    <ul className="space-y-0.5 text-[11px] text-ink-faint">
+      <li>Folder: {folder ? `${folder.name}${writable ? "" : " (read only until you allow writing)"}` : "not linked (exports download as a zip)"}</li>
+      <li className="flex items-center gap-1.5">
+        <span className={cn("h-1.5 w-1.5 rounded-full", watching ? "animate-pulse bg-[#ffd36b]" : "bg-zinc-600")} />
+        {watching ? "Simulator watching" : "No Simulator watching (run the game's DEBUG build with ATELIER_ART_PATH)"}
+      </li>
+      <li>Last export: {last ? `${new Date(last.at).toLocaleString()} · ${last.files.length} files` : "never"}</li>
+    </ul>
   );
 }

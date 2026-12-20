@@ -62,6 +62,16 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
     });
   }, [project?.id, hasGame]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // "Simulator watching": poll the game folder's heartbeat on every Studio page.
+  const polling = useGame((s) => Boolean(s.folder) && s.project?.id === projectId);
+  useEffect(() => {
+    if (!polling) return;
+    const poll = () => void useGame.getState().pollHeartbeat();
+    poll();
+    const t = setInterval(poll, 2000);
+    return () => clearInterval(t);
+  }, [polling]);
+
   const here = pathname.replace(/\/$/, "");
   const base = studioPath(projectId);
   const activePage = here === base ? undefined : here.slice(base.length + 1).split("/")[0];
