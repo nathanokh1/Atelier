@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { keepAgentResult } from "./projects";
+import { keepAgentResult } from "@/state/projects";
 
 const AGENT = "http://127.0.0.1:4319";
 

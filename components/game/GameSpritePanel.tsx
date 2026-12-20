@@ -46,6 +46,7 @@ export function GameSpritePanel() {
   const tick = useGraphTick(engine);
   const game = engine?.graph.getMeta().game ?? null;
   const project = useGame((s) => s.project);
+  const handshake = useGame((s) => s.handshake);
   const setSlotStatus = useGame((s) => s.setSlotStatus);
   const updateSlotSpec = useGame((s) => s.updateSlotSpec);
   const slot = project && game && project.id === game.projectId ? project.slots.find((s) => s.name === game.slot) : undefined;
@@ -85,8 +86,8 @@ export function GameSpritePanel() {
               </button>
             )}
             {(slot.status === "ready") && (
-              <button className="rounded-md bg-panel-sunken px-2 py-1 text-xs text-ink-dim hover:text-ink" onClick={() => void setSlotStatus(slot.name, "draft")}>
-                Back to Draft
+              <button className="rounded-md bg-panel-sunken px-2 py-1 text-xs text-ink-dim hover:text-ink" onClick={() => void setSlotStatus(slot.name, "in-progress")}>
+                Back to In progress
               </button>
             )}
           </div>
@@ -96,12 +97,12 @@ export function GameSpritePanel() {
 
       <div className="px-4 py-3">
         {spec.type === "nineSlice" && <NineSliceEditor engine={engine} spec={spec} onChange={setSpec} />}
-        {spec.type === "states" && <StatesEditor engine={engine} spec={spec} palette={project?.handshake?.palette ?? null} />}
+        {spec.type === "states" && <StatesEditor engine={engine} spec={spec} palette={handshake?.palette ?? null} />}
         {spec.type === "parts" && <PartsEditor engine={engine} spec={spec} />}
         {spec.type === "frames" && <FramesEditor engine={engine} />}
         {spec.type === "fixed" && <FixedPreview engine={engine} />}
       </div>
-      <p className="mt-auto px-4 py-3 text-[11px] text-ink-faint">{SLOT_STATUS_LABEL[slot?.status ?? "draft"]} · ⌘E sends Ready sprites to the game.</p>
+      <p className="mt-auto px-4 py-3 text-[11px] text-ink-faint">{SLOT_STATUS_LABEL[slot?.status ?? "in-progress"]} · ⌘E sends Ready sprites to the game.</p>
     </aside>
   );
 }

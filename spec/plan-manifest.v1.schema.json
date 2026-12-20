@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atelier.dev/spec/plan-manifest.v1.schema.json",
+  "title": "plan manifest (short form, not written by export)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "name", "sprites"],
+  "properties": {
+    "version": { "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "palette": { "type": "array", "items": { "type": "string" } },
+    "overrides": { "type": "array", "items": { "type": "string" } },
+    "sprites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "category", "width", "height", "file"],
+        "properties": {
+          "name": { "type": "string" },
+          "category": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "file": { "type": "string" },
+          "sequence": { "enum": ["still", "animation", "upgrade", "state"] },
+          "status": { "enum": ["in-game-code", "planned", "in-progress", "ready", "exported", "changed"] }
+        }
+      }
+    }
+  }
+}

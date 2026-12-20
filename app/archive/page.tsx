@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { searchArchive, type ArchiveTake } from "@/components/home/archive";
 import { PixelBox } from "@/components/home/PixelBox";
-import { saveSlotPixels, setActiveTake } from "@/components/home/projects";
+import { saveSlotPixels, setActiveTake } from "@/state/projects";
 
 export default function ArchivePage() {
   const router = useRouter();

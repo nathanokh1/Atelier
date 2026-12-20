@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import type { SpriteProject, SpriteSlot } from "../../components/home/projects";
+import type { SpriteProject, SpriteSlot } from "../../state/projects";
 
 export interface AgentPermissions {
   createSlots: boolean;

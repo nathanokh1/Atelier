@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { ownedPlans, readSource, type PlanHandshake as Handshake, type SlotPlan } from "@/core/game/plan-source";
+import { mergeSlots, type Handshake as FullHandshake } from "@/core/game";
+import { newGameLink } from "@/core/project/model";
 import { importSpriteSheet, sharedStrings, worksheetToRows } from "@/core/game/sprite-sheet";
 import { STARTER_SETS, type StarterSlot } from "@/core/game/starters";
 import JSZip from "jszip";
-import { createGameProject, type SpriteSlot } from "./projects";
+import { createGameProject, saveHandshake, saveProject, type SpriteSlot } from "@/state/projects";
 
 const PLANS: { id: SlotPlan; label: string }[] = [
   { id: "keep", label: "Keep in code" },
@@ -20,11 +22,13 @@ type DraftSlot = Omit<SpriteSlot, "id" | "status">;
 export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [name, setName] = useState("Bap");
   const [blurb, setBlurb] = useState("");
-  const [format, setFormat] = useState<"png-json" | "swift" | "unity">("swift");
+  const [format, setFormat] = useState<"pngJson" | "swift" | "unity">("swift");
   const [linkedFolder, setLinkedFolder] = useState("");
   const [brief, setBrief] = useState("");
   const [palette, setPalette] = useState<string[]>([]);
   const [connected, setConnected] = useState(false);
+  // The full handshake when the source was a game's file: saved with the project so the game panel can use it.
+  const [fullHandshake, setFullHandshake] = useState<FullHandshake | null>(null);
   const [slots, setSlots] = useState<DraftSlot[]>([]);
   const [draftAi, setDraftAi] = useState(false);
   const [error, setError] = useState("");
@@ -40,6 +44,7 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
     if (!set) return;
     setStarter(id);
     setConnected(false);
+    setFullHandshake(null);
     setBlurb(set.blurb);
     setSlots(set.slots.map((slot) => toNewSlot(slot)));
     setError("");
@@ -73,6 +78,8 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
       setName(imported.name);
       setBrief("");
       setConnected(false);
+      setFullHandshake(null);
+    setFullHandshake(null);
       setStarter("");
       setPalette([]);
       setSlots(imported.slots.map((slot) => ({
@@ -101,11 +108,14 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
       setName(read.brief.name);
       setBrief(read.brief.description);
       setConnected(false);
+      setFullHandshake(null);
+    setFullHandshake(null);
       setSlots([toNewSlot({ name: "sprite", category: "Item", width: 16, height: 16, sequence: "still" }, read.brief.description)]);
       setError("");
       return;
     }
     applyHandshake(read.handshake);
+    setFullHandshake(read.full);
   };
 
   const create = () => {
@@ -113,12 +123,11 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
       setError("Name the game.");
       return;
     }
-    createGameProject({
+    const linked = connected || linkedFolder.trim() !== "";
+    const created = createGameProject({
       name: name.trim(),
       blurb,
-      connected,
-      format,
-      linkedFolder,
+      game: linked ? newGameLink({ format, folderLabel: linkedFolder.trim() || "Art/Atelier", connected: Boolean(connected && fullHandshake) }) : null,
       palette,
       brief,
       slots: slots.map((slot) => ({
@@ -129,6 +138,11 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
         grid: slot.plan === "replace-empty" ? undefined : slot.grid,
       })),
     });
+    if (connected && fullHandshake) {
+      // Give the coded sprites their game types and keep the handshake next to the project.
+      saveProject({ ...created, slots: mergeSlots(created.slots, fullHandshake) });
+      void saveHandshake(created.id, fullHandshake);
+    }
     onCreated();
     onClose();
   };
@@ -174,7 +188,7 @@ export function GameProjectWizard({ onClose, onCreated }: { onClose: () => void;
                 <select aria-label="Export format" value={format} onChange={(e) => setFormat(e.target.value as typeof format)} className="mt-1 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm text-ink">
                   <option value="swift">Swift code · SpriteKit + SwiftUI</option>
                   <option value="unity">Unity · PNG + JSON</option>
-                  <option value="png-json">PNG + JSON</option>
+                  <option value="pngJson">PNG + JSON</option>
                 </select>
               </label>
               <label className="text-xs text-ink-faint sm:col-span-2">Linked folder

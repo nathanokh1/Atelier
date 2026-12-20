@@ -179,33 +179,58 @@ export interface ArtManifest {
 }
 
 // ---------------------------------------------------------------------------
-// Slots in a connected game project
+// Sprite slots in a project (one model for planned, coded and Atelier sprites)
 // ---------------------------------------------------------------------------
 
+/** What happens to a sprite the game already draws in code (decision 7). */
+export type SlotPlan = "keep" | "replace-pixels" | "replace-empty" | "new";
+
 /**
- * Draft: not ready to go out. Ready: goes out on the next export.
- * Exported: matches what is in the game folder. Changed: edited since export.
- * InGameCode: the game keeps its coded art (nothing is written).
+ * Decision 10. In game code: the game keeps its coded art and nothing is written.
+ * Planned: a slot with no pixels yet. In progress: being drawn, not going out.
+ * Ready: goes out on the next export. Exported: matches the game folder.
+ * Changed: edited since export.
  */
-export type SlotStatus = "inGameCode" | "draft" | "ready" | "exported" | "changed";
+export type SlotStatus = "in-game-code" | "planned" | "in-progress" | "ready" | "exported" | "changed";
+
+export type SlotSequence = "still" | "animation" | "upgrade" | "state" | "slices";
 
 export const SLOT_STATUS_LABEL: Record<SlotStatus, string> = {
-  inGameCode: "In game code",
-  draft: "Draft",
+  "in-game-code": "In game code",
+  planned: "Planned",
+  "in-progress": "In progress",
   ready: "Ready",
   exported: "Exported",
   changed: "Changed since export",
 };
 
+/** One sprite in a project. Planned slots, coded sprites and Atelier sprites all use this shape. */
 export interface GameSlot {
+  id: string;
   name: string;
-  category?: string;
-  spec: SlotSpec;
+  category: string;
+  width: number;
+  height: number;
+  plan: SlotPlan;
   status: SlotStatus;
+  sequence: SlotSequence;
+  /** How the game uses it (from the handshake, or set in Atelier). Missing means Fixed. */
+  spec?: SlotSpec;
+  /** Description used by AI drafts. */
+  prompt?: string;
+  /** Palette indexes, -1 transparent: the quick pixels a plan or AI draft holds. */
+  grid?: number[][];
+  palette?: string[];
+  activeTakeId?: string;
   /** The sprite document holding Atelier's art for this slot. */
   docId?: string;
   /** Fingerprint of what was last written to the game folder. */
   exportedFingerprint?: string;
+}
+
+/** The slot's spec, or a Fixed spec at its size. */
+export function slotSpec(slot: Pick<GameSlot, "spec" | "width" | "height">): SlotSpec {
+  return slot.spec ?? { type: "fixed", width: slot.width, height: slot.height };
 }
 
 /** Stored on a sprite document that belongs to a game slot. */

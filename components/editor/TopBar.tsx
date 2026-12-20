@@ -45,6 +45,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const openGame = useGame((s) => s.openPanel);
   const gameProject = useGame((s) => s.project);
+  const gameHandshake = useGame((s) => s.handshake);
   const gameWatching = useGame((s) => isWatching(s.heartbeatAt));
   const gameMessage = useGame((s) => s.exportMessage);
   const [newDocKind, setNewDocKind] = useState<"photo" | "sprite">("photo");
@@ -153,11 +154,11 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         <IconButton
           icon={<Gamepad2 size={18} />}
           label={gameProject ? `Game: ${gameProject.name}` : "Connect a game"}
-          description={gameProject?.handshake ? "Game sprites, their types and statuses, and Export to the game (⌘E)." : "Link a game folder so Atelier can draw its sprites and send them back."}
+          description={gameHandshake ? "Game sprites, their types and statuses, and Export to the game (⌘E)." : "Link a game folder so Atelier can draw its sprites and send them back."}
           tooltipSide="bottom"
           onClick={() => openGame()}
         />
-        {gameProject?.handshake && (
+        {gameProject && gameHandshake && (
           <span className={cn("pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full", gameWatching ? "bg-[#ffd36b]" : "bg-[#6fd39a]")} />
         )}
       </div>

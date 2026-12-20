@@ -1,45 +1,239 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://atelier.dev/spec/handshake.v1.schema.json",
-  "title": "atelier-handshake",
+  "title": "atelier-handshake.json",
+  "description": "What a game tells Atelier: its palette and every sprite it draws today (core/game/types.ts Handshake). Written by the game's developer step; read by readHandshake().",
   "type": "object",
-  "additionalProperties": false,
-  "required": ["version", "name", "palette"],
+  "required": [
+    "format",
+    "version",
+    "game",
+    "palette",
+    "sprites"
+  ],
   "properties": {
-    "version": { "const": 1 },
-    "name": { "type": "string", "minLength": 1 },
-    "engine": { "type": "string", "description": "Adapter label. Atelier does not branch on this value." },
-    "adapter": { "type": "string" },
-    "palette": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 256,
-      "items": { "type": "string", "pattern": "^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" }
+    "format": {
+      "const": "atelier-handshake"
     },
-    "baseSize": {
+    "version": {
+      "const": 1
+    },
+    "generatedAt": {
+      "type": "string"
+    },
+    "game": {
       "type": "object",
-      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
       "properties": {
-        "width": { "type": "integer", "minimum": 1, "maximum": 512 },
-        "height": { "type": "integer", "minimum": 1, "maximum": 512 }
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "engine": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        }
       }
     },
-    "baseWidth": { "type": "integer", "minimum": 1, "maximum": 512 },
-    "baseHeight": { "type": "integer", "minimum": 1, "maximum": 512 },
+    "palette": {
+      "type": "object",
+      "required": [
+        "name",
+        "colors"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "colors": {
+          "type": "array",
+          "maxItems": 255,
+          "items": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+          }
+        },
+        "ramps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "indexes"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "indexes": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 254
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "sprites": {
       "type": "array",
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["name"],
-        "properties": {
-          "name": { "type": "string", "minLength": 1 },
-          "width": { "type": "integer", "minimum": 1, "maximum": 512 },
-          "height": { "type": "integer", "minimum": 1, "maximum": 512 },
-          "category": { "enum": ["Character", "Tile", "Item", "UI", "Effect"] },
-          "pixels": { "type": "array" },
-          "grid": { "type": "array" },
-          "rows": { "type": "array" }
+        "$ref": "#/$defs/sprite"
+      }
+    }
+  },
+  "$defs": {
+    "rect": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "sprite": {
+      "type": "object",
+      "required": [
+        "name",
+        "type",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "fixed",
+            "frames",
+            "nineSlice",
+            "states",
+            "parts",
+            "code"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "widths": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "slice": {
+          "$ref": "#/$defs/rect"
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "shared": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "recolor": {
+          "type": "string"
+        },
+        "motion": {
+          "enum": [
+            "roll",
+            "spin",
+            "none"
+          ]
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "durationMs"
+            ],
+            "properties": {
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rgba": {
+                "type": "string",
+                "contentEncoding": "base64"
+              }
+            }
+          }
+        },
+        "partImages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "rgba"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "rgba": {
+                "type": "string",
+                "contentEncoding": "base64"
+              }
+            }
+          }
         }
       }
     }

@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import type { SpriteProject } from "../components/home/projects";
+import type { SpriteProject } from "../state/projects";
 
 process.env.ATELIER_AGENT_HOME = mkdtempSync(join(tmpdir(), "atelier-agent-"));
 
@@ -12,9 +12,7 @@ function project(): SpriteProject {
     id: "bap",
     name: "Bap",
     blurb: "",
-    connected: false,
-    format: "png-json",
-    linkedFolder: "",
+    game: null,
     palette: ["#000000", "#ffffff"],
     brief: "",
     slots: [{

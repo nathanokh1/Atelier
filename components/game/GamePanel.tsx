@@ -23,8 +23,10 @@ import {
   codedParts,
   developerInstructions,
   exportableStatus,
+  slotSpec,
   sourceFileName,
 } from "@/core/game";
+import { loadProjects } from "@/state/projects";
 import { openGameDocs } from "@/state/editor-store";
 import { canLinkFolders } from "@/state/game-folder";
 import { isWatching, useGame } from "@/state/game-store";
@@ -36,12 +38,13 @@ export function GamePanel() {
   const open = useGame((s) => s.panelOpen);
   const tab = useGame((s) => s.panelTab);
   const project = useGame((s) => s.project);
+  const handshake = useGame((s) => s.handshake);
   const close = useGame((s) => s.closePanel);
   if (!open) return null;
   const tabs: { id: typeof tab; label: string; disabled?: boolean }[] = [
-    { id: "sprites", label: "Sprites", disabled: !project?.handshake },
+    { id: "sprites", label: "Sprites", disabled: !handshake },
     { id: "connect", label: "Connect a game" },
-    { id: "export", label: "Export", disabled: !project?.handshake },
+    { id: "export", label: "Export", disabled: !handshake },
   ];
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={close}>
@@ -77,9 +80,10 @@ export function GamePanel() {
 
 export function ConnectionPill() {
   const project = useGame((s) => s.project);
+  const handshake = useGame((s) => s.handshake);
   const heartbeatAt = useGame((s) => s.heartbeatAt);
   if (!project) return null;
-  if (!project.handshake) return <span className="rounded-full bg-zinc-600/30 px-2 py-0.5 text-[10px] text-zinc-300">Not connected</span>;
+  if (!handshake) return <span className="rounded-full bg-zinc-600/30 px-2 py-0.5 text-[10px] text-zinc-300">Not connected</span>;
   return (
     <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-[#6fd39a]">
       Connected
@@ -105,6 +109,7 @@ function codedThumb(s: HandshakeSprite | undefined, all: HandshakeSprite[]): Pix
 
 function SpritesTab() {
   const project = useGame((s) => s.project)!;
+  const handshake = useGame((s) => s.handshake);
   const openSlot = useGame((s) => s.openSlot);
   const setSlotStatus = useGame((s) => s.setSlotStatus);
   const refreshChanged = useGame((s) => s.refreshChanged);
@@ -113,10 +118,10 @@ function SpritesTab() {
   useEffect(() => {
     void refreshChanged();
   }, [refreshChanged]);
-  const all = project.handshake?.sprites ?? [];
+  const all = handshake?.sprites ?? [];
   const openDocs = openGameDocs();
-  const slots = project.slots.filter((s) => (type === "all" || s.spec.type === type) && (status === "all" || s.status === status));
-  const count = (t: SpriteType) => project.slots.filter((s) => s.spec.type === t).length;
+  const slots = project.slots.filter((s) => (type === "all" || slotSpec(s).type === type) && (status === "all" || s.status === status));
+  const count = (t: SpriteType) => project.slots.filter((s) => slotSpec(s).type === t).length;
   return (
     <div className="space-y-4 p-5">
       <div className="flex flex-wrap items-center gap-1">
@@ -152,7 +157,8 @@ function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => voi
 }
 
 function SlotCard({ slot, image, onOpen, onStatus }: { slot: GameSlot; image: PixelImage | null; onOpen: () => void; onStatus: (s: SlotStatus) => void }) {
-  const code = slot.spec.type === "code";
+  const spec = slotSpec(slot);
+  const code = spec.type === "code";
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-panel-border bg-panel-raised p-3">
       <div className="flex h-20 items-center justify-center rounded-lg bg-panel-sunken">
@@ -160,24 +166,24 @@ function SlotCard({ slot, image, onOpen, onStatus }: { slot: GameSlot; image: Pi
       </div>
       <div className="flex items-center gap-1.5">
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink" title={slot.name}>{slot.name}</span>
-        <TypeBadge type={slot.spec.type} />
+        <TypeBadge type={spec.type} />
       </div>
       <div className="flex items-center gap-1">
         <StatusChip status={slot.status} />
-        <span className="ml-auto font-mono text-[10px] text-ink-faint">{slot.spec.width}×{slot.spec.height}</span>
+        <span className="ml-auto font-mono text-[10px] text-ink-faint">{spec.width}×{spec.height}</span>
       </div>
       {!code && (
         <div className="flex gap-1">
           <button onClick={onOpen} className="flex-1 rounded-md bg-panel-sunken px-2 py-1 text-xs text-ink hover:bg-panel">Open</button>
           <select
-            value={slot.status === "changed" || slot.status === "exported" ? "" : slot.status}
+            value={slot.status === "changed" || slot.status === "exported" ? "" : slot.status === "planned" ? "in-progress" : slot.status}
             onChange={(e) => e.target.value && onStatus(e.target.value as SlotStatus)}
             className="rounded-md bg-panel-sunken px-1 py-1 text-[11px] text-ink-dim"
             title="Keep the coded art, or send Atelier's"
           >
             {(slot.status === "changed" || slot.status === "exported") && <option value="">{SLOT_STATUS_LABEL[slot.status]}</option>}
-            <option value="inGameCode">Keep in game code</option>
-            <option value="draft">Draft</option>
+            <option value="in-game-code">Keep in game code</option>
+            <option value="in-progress">In progress</option>
             <option value="ready">Ready</option>
           </select>
         </div>
@@ -198,24 +204,53 @@ function ConnectTab() {
   const disconnect = useGame((s) => s.disconnect);
   const folder = useGame((s) => s.folder);
   const error = useGame((s) => s.connectionError);
+  const handshake = useGame((s) => s.handshake);
+  const selectProject = useGame((s) => s.selectProject);
   const [name, setName] = useState(project?.name ?? "");
-  const [format, setFormat] = useState<OutputFormat>(project?.format ?? "swift");
-  const [folderLabel, setFolderLabel] = useState(project?.folderLabel ?? "Art/Atelier");
-  const [paletteChoice, setPaletteChoice] = useState<"game" | "atelier">(project?.paletteChoice ?? "game");
+  const [format, setFormat] = useState<OutputFormat>(project?.game.format ?? "swift");
+  const [folderLabel, setFolderLabel] = useState(project?.game.folderLabel ?? "Art/Atelier");
+  const [paletteChoice, setPaletteChoice] = useState<"game" | "atelier">(project?.game.paletteChoice ?? "game");
+  // Which project to link: an existing one from Home, or a new one.
+  const [linkTo, setLinkTo] = useState<string>(project?.id ?? "");
+  const [others, setOthers] = useState(() => loadProjects());
+  useEffect(() => {
+    setName(project?.name ?? "");
+    setFormat(project?.game.format ?? "swift");
+    setFolderLabel(project?.game.folderLabel ?? "Art/Atelier");
+    setPaletteChoice(project?.game.paletteChoice ?? "game");
+    setLinkTo(project?.id ?? "");
+    setOthers(loadProjects());
+  }, [project?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (id: string) => {
+    setLinkTo(id);
+    const chosen = others.find((p) => p.id === id);
+    if (chosen?.game) void selectProject(id);
+    else if (chosen) setName(chosen.name);
+  };
   const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const md = useMemo(() => developerInstructions({ game: name || "Your game", folder: folderLabel || "Art/Atelier" }), [name, folderLabel]);
 
   const save = async () => {
-    if (!project) await createProject({ name, format, folderLabel, paletteChoice });
+    if (!project || linkTo !== project.id) await createProject({ name, format, folderLabel, paletteChoice, projectId: linkTo || undefined });
     else await updateProject({ name, format, folderLabel, paletteChoice });
   };
-  const dirty = !project || project.name !== name || project.format !== format || project.folderLabel !== folderLabel || project.paletteChoice !== paletteChoice;
+  const dirty = !project || linkTo !== project.id || project.name !== name || project.game.format !== format || project.game.folderLabel !== folderLabel || project.game.paletteChoice !== paletteChoice;
 
   return (
     <div className="grid gap-6 p-5 md:grid-cols-2">
       <section className="space-y-4">
         <Step n={1} title="Game">
+          {others.length > 0 && (
+            <Field label="Project">
+              <select value={linkTo} onChange={(e) => pick(e.target.value)} className="w-full rounded-md bg-panel-sunken px-2 py-1.5 text-sm text-ink">
+                <option value="">New project</option>
+                {others.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}{p.game ? " · game linked" : ` · ${p.slots.length} planned`}</option>
+                ))}
+              </select>
+            </Field>
+          )}
           <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Bap" className="w-full rounded-md bg-panel-sunken px-2 py-1.5 text-sm text-ink" /></Field>
           <Field label="Output">
             <div className="grid grid-cols-2 gap-1">
@@ -236,8 +271,8 @@ function ConnectTab() {
             </div>
           </Field>
           <div className="flex gap-2">
-            <button disabled={!dirty || !name.trim()} onClick={() => void save()} className="rounded-md bg-[#ffb38a] px-3 py-1.5 text-xs font-medium text-black disabled:opacity-40">{project ? "Save" : "Create project"}</button>
-            {project && <button onClick={() => void disconnect()} className="rounded-md px-3 py-1.5 text-xs text-ink-dim hover:text-red-300">Remove project</button>}
+            <button disabled={!dirty || !name.trim()} onClick={() => void save()} className="rounded-md bg-[#ffb38a] px-3 py-1.5 text-xs font-medium text-black disabled:opacity-40">{project && linkTo === project.id ? "Save" : linkTo ? "Link game to project" : "Create project"}</button>
+            {project && <button onClick={() => void disconnect()} className="rounded-md px-3 py-1.5 text-xs text-ink-dim hover:text-red-300" title="The project and its sprites stay; only the game link is removed">Disconnect game</button>}
           </div>
         </Step>
 
@@ -245,7 +280,7 @@ function ConnectTab() {
           <Step n={2} title="Link the folder">
             {canLinkFolders() ? (
               <button onClick={() => void linkFolder()} className="flex items-center gap-2 rounded-md bg-panel-sunken px-3 py-1.5 text-xs text-ink hover:bg-panel-raised">
-                <FolderOpen size={14} /> {folder ? `Linked: ${folder.name}` : `Choose ${project.folderLabel}`}
+                <FolderOpen size={14} /> {folder ? `Linked: ${folder.name}` : `Choose ${project.game.folderLabel}`}
               </button>
             ) : (
               <p className="text-[11px] text-ink-faint">This browser can&apos;t link folders. Load the handshake by hand below; exports download as a zip.</p>
@@ -273,7 +308,7 @@ function ConnectTab() {
             <div className="space-y-2 rounded-lg border border-panel-border p-3">
               <div className="flex items-center gap-2">
                 <ConnectionPill />
-                {project.handshake && <span className="text-[11px] text-ink-faint">{project.handshake.sprites.length} sprites from {project.handshake.game.name}</span>}
+                {handshake && <span className="text-[11px] text-ink-faint">{handshake.sprites.length} sprites from {handshake.game.name}</span>}
               </div>
               <div className="flex flex-wrap gap-2">
                 {folder && <button onClick={() => void checkHandshake()} className="flex items-center gap-1 rounded-md bg-panel-sunken px-2 py-1 text-xs text-ink hover:bg-panel-raised"><RefreshCw size={12} /> Check for {HANDSHAKE_FILE}</button>}
@@ -306,6 +341,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function ExportTab() {
   const project = useGame((s) => s.project)!;
+  const handshake = useGame((s) => s.handshake);
   const folder = useGame((s) => s.folder);
   const exporting = useGame((s) => s.exporting);
   const problems = useGame((s) => s.exportProblems);
@@ -314,24 +350,24 @@ function ExportTab() {
   const heartbeatAt = useGame((s) => s.heartbeatAt);
   const exportToGame = useGame((s) => s.exportToGame);
   const updateProject = useGame((s) => s.updateProject);
-  const outgoing = project.slots.filter((s) => exportableStatus(s.status) && s.spec.type !== "code");
-  const kept = project.slots.filter((s) => s.status === "inGameCode" || s.spec.type === "code").length;
-  const drafts = project.slots.filter((s) => s.status === "draft").length;
+  const outgoing = project.slots.filter((s) => exportableStatus(s.status) && slotSpec(s).type !== "code");
+  const kept = project.slots.filter((s) => s.status === "in-game-code" || slotSpec(s).type === "code").length;
+  const drafts = project.slots.filter((s) => s.status === "in-progress" || s.status === "planned").length;
   return (
     <div className="grid gap-6 p-5 md:grid-cols-2">
       <section className="space-y-3">
-        <p className="text-sm font-medium text-ink">Send art to {project.handshake?.game.name}</p>
+        <p className="text-sm font-medium text-ink">Send art to {handshake?.game.name}</p>
         <ul className="space-y-1">
           {outgoing.map((s) => (
             <li key={s.name} className="flex items-center gap-2 rounded-md bg-panel-sunken px-2 py-1.5 text-xs">
               <span className="font-mono text-ink">{s.name}</span>
-              <TypeBadge type={s.spec.type} />
+              <TypeBadge type={slotSpec(s).type} />
               <span className="ml-auto"><StatusChip status={s.status} /></span>
             </li>
           ))}
           {outgoing.length === 0 && <li className="text-xs text-ink-dim">No sprites are Ready yet.</li>}
         </ul>
-        <p className="text-[11px] text-ink-faint">{kept} kept in game code · {drafts} draft{drafts === 1 ? "" : "s"} (not sent)</p>
+        <p className="text-[11px] text-ink-faint">{kept} kept in game code · {drafts} in progress or planned (not sent)</p>
         <button disabled={exporting || outgoing.length === 0} onClick={() => void exportToGame()} className="flex items-center gap-2 rounded-md bg-[#ffb38a] px-3 py-1.5 text-xs font-medium text-black disabled:opacity-40">
           <Send size={14} /> {exporting ? "Exporting…" : folder ? `Export to ${folder.name}` : "Download export (.zip)"} <span className="font-mono opacity-60">⌘E</span>
         </button>
@@ -347,10 +383,10 @@ function ExportTab() {
       <section className="space-y-3">
         <p className="text-sm font-medium text-ink">Files written</p>
         <ul className="space-y-1 font-mono text-[11px] text-ink-dim">
-          <li>{project.folderLabel}/{ART_SWIFT_FILE} <span className="text-ink-faint">· compiled into the app</span></li>
-          <li>{project.folderLabel}/{ART_JSON_FILE} <span className="text-ink-faint">· read live by DEBUG builds</span></li>
-          <li>{project.folderLabel}/{MANIFEST_FILE} <span className="text-ink-faint">· names, fingerprints, overrides</span></li>
-          {outgoing.map((s) => <li key={s.name}>{project.folderLabel}/Source/{sourceFileName(s.name)}</li>)}
+          <li>{project.game.folderLabel}/{ART_SWIFT_FILE} <span className="text-ink-faint">· compiled into the app</span></li>
+          <li>{project.game.folderLabel}/{ART_JSON_FILE} <span className="text-ink-faint">· read live by DEBUG builds</span></li>
+          <li>{project.game.folderLabel}/{MANIFEST_FILE} <span className="text-ink-faint">· names, fingerprints, overrides</span></li>
+          {outgoing.map((s) => <li key={s.name}>{project.game.folderLabel}/Source/{sourceFileName(s.name)}</li>)}
         </ul>
         <p className="text-[11px] text-ink-faint">All files or none. After writing, Ready sprites become Exported.</p>
         <div className="rounded-lg border border-panel-border p-3">
@@ -359,11 +395,11 @@ function ExportTab() {
             <span className="text-ink">{isWatching(heartbeatAt) ? "Simulator watching" : "No Simulator watching"}</span>
           </div>
           <label className="mt-2 flex gap-2 text-xs text-ink-dim">
-            <input type="checkbox" checked={project.exportOnSave} onChange={(e) => void updateProject({ exportOnSave: e.target.checked })} />
+            <input type="checkbox" checked={project.game.exportOnSave} onChange={(e) => void updateProject({ exportOnSave: e.target.checked })} />
             Export on every save while the Simulator is watching
           </label>
         </div>
-        {project.lastExport && <p className="text-[11px] text-ink-faint">Last export {new Date(project.lastExport.at).toLocaleString()} · {project.lastExport.files.length} files</p>}
+        {project.game.lastExport && <p className="text-[11px] text-ink-faint">Last export {new Date(project.game.lastExport.at).toLocaleString()} · {project.game.lastExport.files.length} files</p>}
       </section>
     </div>
   );

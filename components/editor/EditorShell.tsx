@@ -20,6 +20,7 @@ import { OriOpsHandoff } from "./OriOpsHandoff";
 import { GamePanel } from "@/components/game/GamePanel";
 import { GameSpritePanel } from "@/components/game/GameSpritePanel";
 import { useGame } from "@/state/game-store";
+import { getActiveProjectId } from "@/state/projects";
 import { takeHomeIntent } from "@/state/home-intent";
 import { PixelOptionsBar } from "./PixelOptionsBar";
 
@@ -105,9 +106,18 @@ export function EditorShell() {
       case "tab":
         editor.switchTab(intent.id);
         break;
-      case "game":
-        useGame.getState().openPanel();
+      case "game": {
+        // Home may have picked a different project; switch to it before opening the panel.
+        const game = useGame.getState();
+        const wanted = getActiveProjectId();
+        const ready = game.loaded ? Promise.resolve() : game.load();
+        void ready.then(async () => {
+          const g = useGame.getState();
+          if (wanted && g.project?.id !== wanted) await g.selectProject(wanted);
+          useGame.getState().openPanel();
+        });
         break;
+      }
     }
   }, [attachCount]);
 
@@ -133,7 +143,7 @@ export function EditorShell() {
         // ⌘E: send Ready sprites to the connected game, else the image export.
         e.preventDefault();
         const game = useGame.getState();
-        if (game.project?.handshake) {
+        if (game.project && game.handshake) {
           void game.exportToGame().then((ok) => {
             if (!ok) game.openPanel("export");
           });

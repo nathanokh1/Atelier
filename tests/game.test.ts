@@ -20,7 +20,8 @@ import {
   generateArtJson,
   generateSwift,
   mergeSlots,
-  parseHandshake,
+  readHandshake,
+  slotSpec,
   quantize,
   renderNineSlice,
   rlePack,
@@ -97,19 +98,20 @@ const handshake: Handshake = {
 };
 
 test("a handshake creates slots with the right types", () => {
-  const parsed = parseHandshake(JSON.stringify(handshake));
+  const parsed = readHandshake(JSON.stringify(handshake));
   const slots = mergeSlots([], parsed);
-  assert.deepEqual(slots.map((s) => [s.name, s.spec.type, s.status]), [
-    ["paddle", "nineSlice", "inGameCode"],
-    ["brick.tough", "states", "inGameCode"],
-    ["pill.shell.good", "fixed", "inGameCode"],
-    ["pill.icon.slow", "parts", "inGameCode"],
-    ["coin", "frames", "inGameCode"],
-    ["danger.line", "code", "inGameCode"],
+  assert.deepEqual(slots.map((s) => [s.name, slotSpec(s).type, s.status, s.plan]), [
+    ["paddle", "nineSlice", "in-game-code", "keep"],
+    ["brick.tough", "states", "in-game-code", "keep"],
+    ["pill.shell.good", "fixed", "in-game-code", "keep"],
+    ["pill.icon.slow", "parts", "in-game-code", "keep"],
+    ["coin", "frames", "in-game-code", "keep"],
+    ["danger.line", "code", "in-game-code", "keep"],
   ]);
-  assert.deepEqual(slots[0].spec.widths, [22, 32, 48]);
-  assert.ok(slots[0].spec.slice, "9-Slice gets a starting slice");
-  assert.equal(slots[1].spec.states?.length, 3);
+  assert.deepEqual(slots[0].spec!.widths, [22, 32, 48]);
+  assert.ok(slots[0].spec!.slice, "9-Slice gets a starting slice");
+  assert.equal(slots[1].spec!.states?.length, 3);
+  assert.ok(slots.every((s) => s.id), "every slot gets an id");
 
   // Re-reading keeps status and document.
   const again = mergeSlots([{ ...slots[0], status: "ready", docId: "d1" }], parsed);
@@ -118,12 +120,12 @@ test("a handshake creates slots with the right types", () => {
 });
 
 test("bad handshakes fail with a readable message", () => {
-  assert.throws(() => parseHandshake("{"), HandshakeError);
-  assert.throws(() => parseHandshake(JSON.stringify({ ...handshake, version: 2 })), /version 2/);
+  assert.throws(() => readHandshake("{"), HandshakeError);
+  assert.throws(() => readHandshake(JSON.stringify({ ...handshake, version: 2 })), /version 2/);
   const badType = { ...handshake, sprites: [{ name: "x", type: "blob", width: 1, height: 1 }] };
-  assert.throws(() => parseHandshake(JSON.stringify(badType)), /unknown type/);
+  assert.throws(() => readHandshake(JSON.stringify(badType)), /unknown type/);
   const badShare = { ...handshake, sprites: [{ name: "p", type: "parts", width: 1, height: 1, parts: [{ name: "a", shared: "nope" }] }] };
-  assert.throws(() => parseHandshake(JSON.stringify(badShare)), /unknown sprite "nope"/);
+  assert.throws(() => readHandshake(JSON.stringify(badShare)), /unknown sprite "nope"/);
 });
 
 test("the paddle previews at 22, 32 and 48 with its caps intact", () => {
@@ -144,7 +146,7 @@ test("the paddle previews at 22, 32 and 48 with its caps intact", () => {
 
 test("buildArtSprite follows each type", () => {
   const slots = mergeSlots([], handshake);
-  const spec = (n: string) => slots.find((s) => s.name === n)!.spec;
+  const spec = (n: string) => slotSpec(slots.find((s) => s.name === n)!);
 
   const paddleSpec = { ...spec("paddle"), slice: { x: 3, y: 0, width: 6, height: 3 } };
   const paddle = buildArtSprite(sprite(12, 3, [{ name: "Sprite", frames: [image(12, 3, () => "#ff0000")] }]), paddleSpec, PALETTE, read);
@@ -206,7 +208,7 @@ test("export writes the Swift file, the json, the manifest and sources, determin
 
   const after = statusesAfterExport(slots, batch.fingerprints);
   assert.equal(after.find((s) => s.name === "paddle")!.status, "exported");
-  assert.equal(after.find((s) => s.name === "brick.tough")!.status, "inGameCode");
+  assert.equal(after.find((s) => s.name === "brick.tough")!.status, "in-game-code");
   const paddle = after.find((s) => s.name === "paddle")!;
   assert.equal(statusForFingerprint(paddle, batch.fingerprints.paddle), "exported");
   assert.equal(statusForFingerprint(paddle, "deadbeef"), "changed");
@@ -269,11 +271,11 @@ test("ATELIER.md names the folder and the live preview variable", () => {
 test("a slot's document starts from the coded art, shaped by its type", async () => {
   const { starterLayers } = await import("../core/game");
   const slots = mergeSlots([], handshake);
-  const pill = starterLayers(slots[3].spec, handshake.sprites[3], handshake.sprites);
+  const pill = starterLayers(slotSpec(slots[3]), handshake.sprites[3], handshake.sprites);
   assert.deepEqual(pill.layers.map((l) => [l.name, !!l.locked]), [["shell", true], ["icon", false]]);
   assert.equal(pill.layers[0].frames[0].data[1], 255, "shared shell pixels come from pill.shell.good");
-  const brick = starterLayers(slots[1].spec);
+  const brick = starterLayers(slotSpec(slots[1]));
   assert.equal(brick.durations.length, 3, "one cel per state");
-  const fixed = starterLayers(slots[2].spec, handshake.sprites[2]);
+  const fixed = starterLayers(slotSpec(slots[2]), handshake.sprites[2]);
   assert.equal(fixed.layers[0].frames[0].data[1], 255);
 });

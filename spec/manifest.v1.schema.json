@@ -1,30 +1,78 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://atelier.dev/spec/manifest.v1.schema.json",
-  "title": "atelier-manifest",
+  "title": "atelier-manifest.json",
+  "description": "What Atelier wrote into the game folder on the last export (core/game/types.ts ArtManifest).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "name", "sprites"],
+  "required": [
+    "format",
+    "version",
+    "game",
+    "generator",
+    "exportedAt",
+    "sprites",
+    "overrides"
+  ],
   "properties": {
-    "version": { "const": 1 },
-    "name": { "type": "string", "minLength": 1 },
-    "palette": { "type": "array", "items": { "type": "string" } },
-    "overrides": { "type": "array", "items": { "type": "string" } },
+    "format": {
+      "const": "atelier-manifest"
+    },
+    "version": {
+      "const": 1
+    },
+    "game": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generator": {
+      "type": "string"
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
     "sprites": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "category", "width", "height", "file"],
+        "required": [
+          "name",
+          "type",
+          "fingerprint",
+          "source"
+        ],
         "properties": {
-          "name": { "type": "string" },
-          "category": { "type": "string" },
-          "width": { "type": "integer" },
-          "height": { "type": "integer" },
-          "file": { "type": "string" },
-          "sequence": { "enum": ["still", "animation", "upgrade", "state"] },
-          "status": { "enum": ["in-game-code", "planned", "in-progress", "ready", "exported", "changed"] }
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "enum": [
+              "fixed",
+              "frames",
+              "nineSlice",
+              "states",
+              "parts",
+              "code"
+            ]
+          },
+          "fingerprint": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          }
         }
+      }
+    },
+    "overrides": {
+      "type": "array",
+      "items": {
+        "type": "string"
       }
     }
   }

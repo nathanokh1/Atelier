@@ -6,7 +6,7 @@ import { importSpriteSheet, sharedStrings, worksheetToRows } from "@/core/game/s
 import JSZip from "jszip";
 import { addTake, takesForSlot, type ArchiveTake } from "./archive";
 import { PixelBox } from "./PixelBox";
-import { addSlot, createGameProject, rememberPalette, saveSlotPixels, setActiveTake, stampPrompt, updateSlotPrompt, type SpriteProject } from "./projects";
+import { addSlot, createGameProject, rememberPalette, saveSlotPixels, setActiveTake, stampPrompt, updateSlotPrompt, type SpriteProject } from "@/state/projects";
 import { addSpend, aiConnected, capStatus, isOpenAiKey, loadAi } from "./ai-settings";
 import { SetupAi } from "./SetupAi";
 
@@ -260,9 +260,6 @@ export function GenerateFlow({
       createGameProject({
         name: "Untitled game",
         blurb: "Generated set",
-        connected: false,
-        format: "swift",
-        linkedFolder: "",
         palette: [],
         brief: description,
         slots: asSlots.map((slot) => ({ ...slot, id: crypto.randomUUID() })),
@@ -323,9 +320,6 @@ export function GenerateFlow({
       createGameProject({
         name: "Untitled game",
         blurb: "",
-        connected: false,
-        format: "swift",
-        linkedFolder: "",
         palette,
         brief: description,
         slots,

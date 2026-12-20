@@ -17,8 +17,9 @@ export function TypeBadge({ type, className }: { type: SpriteType; className?: s
 }
 
 const STATUS_STYLE: Record<SlotStatus, string> = {
-  inGameCode: "bg-zinc-600/30 text-zinc-300",
-  draft: "bg-panel-raised text-ink-dim",
+  "in-game-code": "bg-zinc-600/30 text-zinc-300",
+  planned: "bg-panel-raised text-ink-faint",
+  "in-progress": "bg-panel-raised text-ink-dim",
   ready: "bg-[#3a2a20] text-[#ffb38a]",
   exported: "bg-emerald-500/15 text-[#6fd39a]",
   changed: "bg-yellow-500/15 text-[#ffd36b]",
