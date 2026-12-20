@@ -5,6 +5,7 @@ import {
   DocumentMeta,
   Frame,
   FrameTag,
+  Sequence,
   identityTransform,
   Layer,
   LayerGraphEvent,
@@ -28,6 +29,10 @@ function blankSource(width: number, height: number): RasterSource {
     return { width: w, height: h, bitmap: canvas };
   }
   return { width: w, height: h, bitmap: { kind: "pixels", data: new Uint8ClampedArray(w * h * 4) } };
+}
+
+function cloneSequences(list: readonly Sequence[]): Sequence[] {
+  return list.map((s) => ({ ...s, steps: s.steps.map((step) => ({ ...step, layerIds: [...step.layerIds] })) }));
 }
 
 function nextId(prefix = "layer"): string {
@@ -56,6 +61,7 @@ export class LayerGraph {
   private palette: Palette | null = null;
   private pixel: PixelSettings | null = null;
   private tags: FrameTag[] = [];
+  private sequences: Sequence[] = [];
   /** Blank bitmaps shown for empty cels; leaving one unpainted keeps the cel empty. */
   private placeholders = new WeakSet<object>();
 
@@ -465,6 +471,25 @@ export class LayerGraph {
     else this.emit({ type: "frame-changed", frameId: this.activeFrameId });
   }
 
+  /** Upgrade and State sequences. Steps list layer ids; ids of deleted layers are dropped on read. */
+  getSequences(): Sequence[] {
+    const alive = new Set(this.layers.map((l) => l.id));
+    return cloneSequences(this.sequences).map((s) => ({
+      ...s,
+      steps: s.steps.map((step) => ({ ...step, layerIds: step.layerIds.filter((id) => alive.has(id)) })),
+    }));
+  }
+
+  /** Every stored sequence as saved, including ids of layers deleted since (undo brings them back). */
+  getStoredSequences(): Sequence[] {
+    return cloneSequences(this.sequences);
+  }
+
+  setSequences(sequences: Sequence[]): void {
+    this.sequences = cloneSequences(sequences);
+    this.emit({ type: "frame-changed", frameId: this.activeFrameId });
+  }
+
   /** Tags whose frames both still exist, in frame order. */
   getTags(): FrameTag[] {
     const at = (id: string) => this.frames.findIndex((f) => f.id === id);
@@ -513,6 +538,7 @@ export class LayerGraph {
       palette?: Palette | null;
       pixel?: PixelSettings | null;
       tags?: FrameTag[];
+      sequences?: Sequence[];
     },
   ): void {
     this.layers = layers;
@@ -522,6 +548,7 @@ export class LayerGraph {
     this.palette = model?.palette ?? null;
     this.pixel = model?.pixel ?? null;
     this.tags = (model?.tags ?? []).map((t) => ({ ...t }));
+    this.sequences = cloneSequences(model?.sequences ?? []);
     if (model?.frames && model.frames.length > 0 && model.cels) {
       this.frames = model.frames.map((f) => ({ ...f }));
       this.cels = model.cels.map((c) => ({ ...c }));

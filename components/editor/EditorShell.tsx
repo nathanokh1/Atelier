@@ -20,6 +20,8 @@ import { OriOpsHandoff } from "./OriOpsHandoff";
 import { useRouter } from "next/navigation";
 import { SpriteSidebar } from "@/components/studio/SpriteSidebar";
 import { Timeline } from "@/components/studio/Timeline";
+import { SequencesView } from "@/components/studio/SequencesView";
+import { useSpriteView } from "@/state/sprite-view-store";
 import { useTimeline } from "@/state/timeline-store";
 import { useSpriteColors } from "@/state/sprite-colors";
 import { useGame } from "@/state/game-store";
@@ -37,6 +39,7 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
   const sprite = variant === "sprite";
   const router = useRouter();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const spriteView = useSpriteView((s) => s.view);
   const ready = useEditor((s) => s.ready);
   useEffect(() => {
     if (!ready || sprite) return;
@@ -324,7 +327,18 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
     return (
       <div className="flex h-full min-h-0 flex-col overflow-hidden bg-panel-sunken text-ink">
         <TopBar variant="sprite" onOpenSettings={() => setSettingsOpen(true)} />
-        <TabBar kind="sprite" onNew={() => router.push(studioPath(projectId ?? SANDBOX_ID, "library"))} newLabel="New sprite (opens the Library)" />
+        <div className="flex items-stretch border-b border-panel-border bg-panel">
+          <div className="min-w-0 flex-1 [&>*]:border-b-0">
+            <TabBar kind="sprite" onNew={() => router.push(studioPath(projectId ?? SANDBOX_ID, "library"))} newLabel="New sprite (opens the Library)" />
+          </div>
+          <SpriteViewSwitch />
+        </div>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+        {spriteView === "sequences" && (
+          <div className="absolute inset-0 z-40">
+            <SequencesView projectId={projectId ?? SANDBOX_ID} />
+          </div>
+        )}
         <PixelOptionsBar docked />
         <div className="flex min-h-0 flex-1">
           <Toolbar />
@@ -336,6 +350,7 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
         </div>
         <div className="shrink-0">
           <Timeline />
+        </div>
         </div>
         <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </div>
@@ -396,4 +411,26 @@ function onTimelineKey(e: KeyboardEvent): boolean {
     return true;
   }
   return false;
+}
+
+/** Canvas | Sequences (NOK-194): which view of the sprite fills the editor. */
+function SpriteViewSwitch() {
+  const view = useSpriteView((s) => s.view);
+  const setView = useSpriteView((s) => s.setView);
+  const btn = (id: "canvas" | "sequences", label: string) => (
+    <button
+      type="button"
+      aria-pressed={view === id}
+      onClick={() => setView(id)}
+      className={`px-3 text-xs ${view === id ? "bg-accent/20 text-ink" : "text-ink-dim hover:text-ink"}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="my-1 mr-2 flex overflow-hidden rounded-md border border-panel-border" role="group" aria-label="Sprite view">
+      {btn("canvas", "Canvas")}
+      {btn("sequences", "Sequences")}
+    </div>
+  );
 }
