@@ -135,6 +135,26 @@ export interface FrameTag {
   direction: TagDirection;
 }
 
+/** Upgrade: ordered steps that build on each other. State: named looks that swap in (TAXONOMY: Sequences). */
+export type SequenceKind = "upgrade" | "state";
+
+/** One slot in a Sequence: a saved list of visible layers (DECISIONS §2). */
+export interface SequenceStep {
+  id: string;
+  name: string;
+  /** Layers shown for this step, bottom to top as in the document. */
+  layerIds: string[];
+  /** The step this one was built from (Build on this / Branch from parent). */
+  parentId?: string | null;
+}
+
+export interface Sequence {
+  id: string;
+  kind: SequenceKind;
+  name: string;
+  steps: SequenceStep[];
+}
+
 /** Another cel whose pixels this one displays and edits. */
 export interface CelLink {
   layerId: string;

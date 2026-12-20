@@ -1,5 +1,8 @@
 import {
   AddFrameCommand,
+  AddLayerWithCelsCommand,
+  CompositeCommand,
+  SetSequencesCommand,
   DeleteFrameCommand,
   DuplicateFrameCommand,
   SetCelLinkCommand,
@@ -83,6 +86,9 @@ import { SetGameMetaCommand } from "./commands";
 import { compositeFrame } from "./game/pixels";
 import type { Cel, DocumentMeta, Frame, FrameTag, Layer } from "./layer-graph";
 import { onionNeighbors } from "./file-io/timeline";
+import { buildOnStep, duplicateStep, newSequence as makeSequence } from "./file-io/sequences";
+import { createImage } from "./file-io/pixel-ops";
+import type { Sequence, SequenceKind } from "./layer-graph";
 import type { PixelImage } from "./file-io/pixel-ops";
 import { PointerSample, ToolContext, ToolId, ToolManager, WandStyle } from "./tools";
 
@@ -1535,6 +1541,72 @@ export class EditorEngine {
 
   setTags(tags: FrameTag[], label?: string): void {
     this.bus.dispatch(new SetTagsCommand(tags, label));
+  }
+
+  // ---- Sequences (NOK-194) ---------------------------------------------------
+
+  /** Raster layers bottom to top: the base of a new sequence. */
+  private rasterLayerIds(): string[] {
+    return this.graph.getLayersBottomUp().filter((l) => l.type === "raster").map((l) => l.id);
+  }
+
+  /** New Upgrade or State sequence whose first step shows every layer there is now. */
+  addSequence(kind: SequenceKind, name?: string): string | null {
+    if (this.graph.getKind() !== "sprite") return null;
+    const list = this.graph.getStoredSequences();
+    const fallback = kind === "upgrade" ? "Upgrades" : "States";
+    const seqName = name?.trim() || (list.some((x) => x.name === fallback) ? `${fallback} ${list.length + 1}` : fallback);
+    const created = makeSequence(kind, seqName, this.rasterLayerIds());
+    this.bus.dispatch(new SetSequencesCommand([...list, created], kind === "upgrade" ? "New upgrade sequence" : "New state sequence"));
+    return created.id;
+  }
+
+  setSequences(next: Sequence[], label: string): void {
+    this.bus.dispatch(new SetSequencesCommand(next, label));
+  }
+
+  /** Build on this: a new empty layer, and a step that is the parent's layers plus it. Returns the layer id. */
+  buildOnStep(sequenceId: string, parentId: string): string | null {
+    const { width, height } = this.graph.getCanvasSize();
+    const sequence = this.graph.getStoredSequences().find((x) => x.id === sequenceId);
+    if (!sequence) return null;
+    const layer = this.graph.createRasterLayer("layer", writePixelSource(createImage(width, height)), { x: 0, y: 0 });
+    const next = buildOnStep(this.graph.getStoredSequences(), sequenceId, parentId, layer.id);
+    if (!next) return null;
+    layer.name = `${next.step.name} layer`;
+    this.bus.dispatch(new CompositeCommand([new AddLayerCommand(layer), new SetSequencesCommand(next.sequences)], `Build on ${sequence.steps.find((x) => x.id === parentId)?.name ?? "step"}`));
+    return layer.id;
+  }
+
+  /** Duplicate: a new layer with a copy of the parent step's pixels on every frame; the new step shows only it. */
+  duplicateStep(sequenceId: string, parentId: string): string | null {
+    const { width, height } = this.graph.getCanvasSize();
+    const sequence = this.graph.getStoredSequences().find((x) => x.id === sequenceId);
+    const parent = this.graph.getSequences().find((x) => x.id === sequenceId)?.steps.find((x) => x.id === parentId);
+    if (!sequence || !parent) return null;
+    const cels = new Map<string, Cel["source"]>();
+    for (const frame of this.graph.getFrames()) cels.set(frame.id, writePixelSource(this.readFramePixels(frame.id, parent.layerIds)));
+    const active = cels.get(this.graph.getActiveFrameId()) ?? writePixelSource(createImage(width, height));
+    const layer = this.graph.createRasterLayer(`${parent.name} copy`, active!, { x: 0, y: 0 });
+    const next = duplicateStep(this.graph.getStoredSequences(), sequenceId, parentId, layer.id);
+    if (!next) return null;
+    this.bus.dispatch(new CompositeCommand([new AddLayerWithCelsCommand(layer, cels), new SetSequencesCommand(next.sequences)], `Duplicate ${parent.name}`));
+    return layer.id;
+  }
+
+  /** Open a step in the workspace: show its layers, hide the rest (one undo step). */
+  showStepLayers(layerIds: string[]): void {
+    const show = new Set(layerIds);
+    const raster = this.graph.getLayers().filter((l) => l.type === "raster");
+    const on = raster.filter((l) => show.has(l.id) && !l.visible).map((l) => l.id);
+    const off = raster.filter((l) => !show.has(l.id) && l.visible).map((l) => l.id);
+    const cmds = [
+      ...(on.length ? [new SetLayersPropsCommand(on, { visible: true }, "Show step")] : []),
+      ...(off.length ? [new SetLayersPropsCommand(off, { visible: false }, "Show step")] : []),
+    ];
+    if (cmds.length) this.bus.dispatch(new CompositeCommand(cmds, "Show step layers"));
+    const top = [...layerIds].reverse().find((id) => this.graph.getLayer(id));
+    if (top) this.setActiveLayer(top);
   }
 
   private onionOn = false;

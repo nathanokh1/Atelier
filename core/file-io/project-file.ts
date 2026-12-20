@@ -8,6 +8,7 @@ import {
   DocumentMeta,
   Frame,
   FrameTag,
+  Sequence,
   Layer,
   LayerGraph,
   LayerType,
@@ -146,6 +147,8 @@ interface AtelierManifest {
   game?: DocumentMeta["game"];
   /** Animation Tags (NOK-192). Optional so older v3 files still load. */
   tags?: FrameTag[];
+  /** Upgrade and State sequences (NOK-194). Optional so older v3 files still load. */
+  sequences?: Sequence[];
 }
 
 async function bitmapToBlob(
@@ -259,6 +262,7 @@ export async function saveProject(graph: LayerGraph, codec: RasterCodec = browse
     pixel: graph.getPixelSettings(),
     ...(meta.game ? { game: meta.game } : {}),
     ...(graph.getTags().length ? { tags: graph.getTags() } : {}),
+    ...(graph.getSequences().length ? { sequences: graph.getSequences() } : {}),
   };
   zip.file("manifest.json", JSON.stringify(manifest, null, 2));
   const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
@@ -503,6 +507,7 @@ async function loadAtelier(
     palette: manifest.palette ?? null,
     pixel: manifest.pixel ?? null,
     tags: Array.isArray(manifest.tags) ? manifest.tags.filter(isFrameTag) : [],
+    sequences: Array.isArray(manifest.sequences) ? manifest.sequences.filter(isSequence) : [],
   });
   if (manifest.activeLayerId) graph.setActiveLayer(manifest.activeLayerId);
 }
@@ -516,5 +521,20 @@ function isFrameTag(t: unknown): t is FrameTag {
     typeof o.fromFrameId === "string" &&
     typeof o.toFrameId === "string" &&
     (o.direction === "forward" || o.direction === "reverse" || o.direction === "pingpong")
+  );
+}
+
+function isSequence(v: unknown): v is Sequence {
+  if (!v || typeof v !== "object") return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.id === "string" &&
+    typeof o.name === "string" &&
+    (o.kind === "upgrade" || o.kind === "state") &&
+    Array.isArray(o.steps) &&
+    o.steps.every((st) => {
+      const x = st as Record<string, unknown>;
+      return !!x && typeof x.id === "string" && typeof x.name === "string" && Array.isArray(x.layerIds) && x.layerIds.every((id) => typeof id === "string");
+    })
   );
 }

@@ -9,3 +9,4 @@ export * from "./pixel-ops";
 export * from "./pixel-view";
 export * from "./auto-layers";
 export * from "./timeline";
+export * from "./sequences";
