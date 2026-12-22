@@ -35,3 +35,7 @@ Design tokens used across the mockups (match today's app):
 Fonts: Inter (UI), JetBrains Mono (numbers, paths, code).
 
 Sample art (knight, Bap bricks, paddle) is placeholder pixel art for the mockups only.
+
+## Swift round trip (Dec 5)
+
+`swift-round-trip_NOK-310_NOK-197_NOK-165_NOK-311/` holds the Bap ⇄ Atelier mockups: round-trip flow, sprite types, type-aware editors, Export to Bap with live preview, coded vs Atelier sprites, the developer step and the Library. Each file name starts with its Linear card(s); its README has the build order.
