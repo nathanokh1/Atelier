@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { agentUrl } from "@/core/desktop";
 import Link from "next/link";
 import { loadProjects, type SpriteProject } from "@/state/projects";
 import { studioPath } from "@/state/studio";
 
-const AGENT = "http://127.0.0.1:4319";
 
 interface Permissions {
   createSlots: boolean;
@@ -42,7 +42,7 @@ export function ConnectionsPanel() {
 
   const refresh = async () => {
     try {
-      const healthRes = await fetch(`${AGENT}/health`);
+      const healthRes = await fetch(`${agentUrl()}/health`);
       if (!healthRes.ok) {
         setRunning(false);
         return;
@@ -52,7 +52,7 @@ export function ConnectionsPanel() {
       setEnabled(health.enabled);
       setToken(health.token);
       setPermissions(health.permissions);
-      const reviewRes = await fetch(`${AGENT}/review`);
+      const reviewRes = await fetch(`${agentUrl()}/review`);
       const review = (await reviewRes.json()) as { inbox: ReviewItem[] };
       setInbox(review.inbox ?? []);
     } catch {
@@ -72,7 +72,7 @@ export function ConnectionsPanel() {
     for (let i = 0; i < 8; i++) {
       await new Promise((resolve) => setTimeout(resolve, 400));
       try {
-        const res = await fetch(`${AGENT}/health`);
+        const res = await fetch(`${agentUrl()}/health`);
         if (res.ok) {
           setMessage("");
           await refresh();
@@ -86,7 +86,7 @@ export function ConnectionsPanel() {
   };
 
   const control = async (patch: { enabled?: boolean; permissions?: Partial<Permissions> }) => {
-    await fetch(`${AGENT}/control`, {
+    await fetch(`${agentUrl()}/control`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(patch),
@@ -109,7 +109,7 @@ export function ConnectionsPanel() {
           )}
         </div>
         <p className="mt-2 text-sm text-ink-dim">Grok Build, Claude Code, the Claude desktop app, and the ChatGPT desktop app can ask Atelier for sprites while you work in a game. The websites for Claude and ChatGPT cannot see this computer. Atelier has to be open here so the projects stay in sync.</p>
-        <p className="mt-2 text-sm text-ink-dim">The server listens on this computer only, at <span className="font-mono">127.0.0.1:4319</span>. It cannot export, and it cannot change a sprite marked Ready.</p>
+        <p className="mt-2 text-sm text-ink-dim">The server listens on this computer only, at <span className="font-mono">{agentUrl().replace("http://", "")}</span>. It cannot export, and it cannot change a sprite marked Ready.</p>
         {message && <p className="mt-2 text-sm text-amber-200">{message}</p>}
         <fieldset className="mt-4 space-y-2 text-sm">
           <legend className="text-xs text-ink-faint">What agents may do</legend>
@@ -157,7 +157,7 @@ export function ConnectionsPanel() {
 }
 
 function setupSnippet(client: "grok" | "claude-code" | "claude" | "chatgpt", token: string): string {
-  const url = `http://127.0.0.1:4319/mcp`;
+  const url = `${agentUrl()}/mcp`;
   if (client === "claude-code") {
     return `claude mcp add --transport http atelier ${url} --header "Authorization: Bearer ${token}"`;
   }

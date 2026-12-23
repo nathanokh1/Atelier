@@ -8,6 +8,8 @@
     "agent": "tsx server/agent/index.ts",
     "mac": "bash scripts/mac.sh",
     "build": "next build",
+    "desktop": "npm --prefix desktop start",
+    "desktop:install": "bash desktop/install.sh",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",

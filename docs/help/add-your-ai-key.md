@@ -34,7 +34,7 @@ Type the most you want to spend in a month, in dollars. Atelier stops drawing wh
 
 ## Good to know
 
-- The key is saved in this browser, for this address only. The local app and the live site each need it once. See [Local app or live site?](/help/local-or-live)
+- The key is saved in this browser, for this address only. The local app and the live site each need it once. See [Mac app, local app or live site?](/help/local-or-live)
 - You can add an OpenAI key too. With both on, each draws every draft and you pick one, so you pay for two.
 - **Remove** deletes the key from this browser. To cancel the key itself, delete it in the Claude console.
 
@@ -43,4 +43,4 @@ Type the most you want to spend in a month, in dollars. Atelier stops drawing wh
 - **"That key does not look like an Anthropic key"**: copy it again, including the `sk-ant-` part.
 - **"The key was rejected"**: the key was deleted, or the account needs billing set up.
 - **"Could not reach Anthropic"**: check your internet connection.
-- **The key is gone after an update**: you're probably at a different address or in a different browser. See [Local app or live site?](/help/local-or-live)
+- **The key is gone after an update**: you're probably at a different address or in a different browser. See [Mac app, local app or live site?](/help/local-or-live)

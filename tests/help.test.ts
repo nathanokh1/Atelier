@@ -50,6 +50,7 @@ test("search puts the right article first", () => {
   assert.equal(first("keyboard shortcuts"), "shortcuts");
   assert.equal(first("9-slice"), "sprite-types");
   assert.equal(first("bap"), "connect-a-real-game");
+  assert.equal(first("mac app"), "mac-app");
   assert.equal(first("localhost"), "local-or-live");
   assert.equal(first("key gone"), "local-or-live");
   assert.deepEqual(searchArticles(entries, "zebra unicycle"), []);

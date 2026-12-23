@@ -1,3 +1,5 @@
+import { desktop } from "@/core/desktop";
+
 const KEY = "atelier-ai";
 
 export type AiProvider = "anthropic" | "openai";
@@ -40,6 +42,8 @@ export function loadAi(): AiSettings {
     return {
       ...EMPTY,
       ...parsed,
+      // The desktop app keeps keys in the system keychain, not in the page's storage.
+      ...desktop()?.keys.load(),
       // OpenAI used to start unticked. With no key saved that was the default, not a choice.
       useOpenai: parsed.bothDefault || parsed.openaiKey ? parsed.useOpenai ?? true : true,
       bothDefault: true,
@@ -53,7 +57,10 @@ export function loadAi(): AiSettings {
 
 export function saveAi(next: AiSettings): void {
   const current = monthKey();
-  localStorage.setItem(KEY, JSON.stringify({ ...next, spentMonth: next.spentMonth || current }));
+  const app = desktop();
+  app?.keys.save({ anthropicKey: next.anthropicKey, openaiKey: next.openaiKey });
+  const stored = app ? { ...next, anthropicKey: "", openaiKey: "" } : next;
+  localStorage.setItem(KEY, JSON.stringify({ ...stored, spentMonth: next.spentMonth || current }));
 }
 
 export function isOpenAiKey(key: string): boolean {

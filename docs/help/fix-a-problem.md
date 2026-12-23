@@ -2,7 +2,7 @@
 title: Fix a problem
 summary: Common problems and what to do.
 section: Reference
-order: 5
+order: 6
 minutes: 2
 tags: help, error, broken, troubleshooting, not working, bug, stuck, missing
 ---

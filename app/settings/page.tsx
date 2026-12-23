@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { PlaceNote } from "@/components/help/PlaceNote";
 import Link from "next/link";
+import { desktop } from "@/core/desktop";
 import { ConnectionsPanel } from "@/components/home/ConnectionsPanel";
 import { addSpend, capStatus, loadAi, maskKey, saveAi, type AiSettings } from "@/components/home/ai-settings";
 
@@ -45,7 +46,7 @@ export default function SettingsPage() {
       setSettings({ ...withSpend, ...next, spentCents: withSpend.spentCents, spentMonth: withSpend.spentMonth });
       if (provider === "anthropic") setAnthropicDraft("");
       else setOpenaiDraft("");
-      setMessage("Key saved in this browser.");
+      setMessage(desktop() ? "Key saved on this computer." : "Key saved in this browser.");
     } catch {
       setMessage(provider === "openai" ? "Could not reach OpenAI." : "Could not reach Anthropic.");
     } finally {
@@ -142,7 +143,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="rounded-2xl border border-panel-border bg-panel p-4 text-sm text-ink-dim">
                   <h2 className="font-semibold text-ink">Where your key is kept</h2>
-                  <p className="mt-2">Saved in this browser only. Each draw sends the key for each provider in use and does not store it on an Atelier server.</p>
+                  <p className="mt-2">{desktop() ? "Encrypted on this computer, locked by the system keychain. Updates keep it." : "Saved in this browser only."} Each draw sends the key for each provider in use and does not store it on an Atelier server.</p>
                   <PlaceNote />
                 </div>
               </section>

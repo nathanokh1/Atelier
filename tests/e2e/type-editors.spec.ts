@@ -19,10 +19,8 @@ async function seed(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Create" }).click();
   await page.waitForURL(/\/studio\/[^/]+$/, { timeout: 120_000 });
   const path = new URL(page.url()).pathname;
-  await page.getByRole("button", { name: "Connect a game" }).click();
-  await page.getByRole("button", { name: "Link game to project" }).click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByText("Load handshake file").click();
+  await page.getByRole("button", { name: "Load a handshake file instead" }).click();
   await (await chooser).setFiles(FIXTURE);
   await expect(page.getByText(/sprites from/).first()).toBeVisible();
   return path;

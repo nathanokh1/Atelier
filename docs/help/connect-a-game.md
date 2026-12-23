@@ -10,21 +10,15 @@ A game describes its art in one file, `atelier-handshake.json`. Atelier reads it
 
 **First:** [download the demo game's handshake](/learn/demo-game/atelier-handshake.json).
 
-## 1. Make a project and click Connect a game
+## 1. Make a project
 
-![The Connect a game button on Overview](/learn/shots/connect-start.jpg)
+On the **Studio** page, type a name and click **Create**.
 
-## 2. Click Link game to project
+## 2. Load the demo
 
-Leave **Swift code** and **Art/Atelier** as they are.
+Click **Load a handshake file instead** and pick the file you downloaded.
 
-![The Link game to project button](/learn/shots/connect-link.jpg)
-
-## 3. Load the handshake
-
-Click **Load handshake file…** and pick the file you downloaded.
-
-![The Load handshake file button](/learn/shots/connect-load.jpg)
+![The Load a handshake file instead button](/learn/shots/connect-load.jpg)
 
 ## Check it worked
 

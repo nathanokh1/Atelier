@@ -23,7 +23,7 @@ export const SECTIONS = ["Start here", "Connect a game", "Make art", "Send it to
 
 /** The article behind the "?" on each Studio page. */
 export const SCREEN_ARTICLES = {
-  overview: "connect-a-game",
+  overview: "connect-a-real-game",
   library: "use-the-library",
   plan: "plan-a-project",
   sprite: "draw-a-sprite",

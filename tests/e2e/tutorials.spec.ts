@@ -50,10 +50,8 @@ async function newProject(page: Page, name = "Brick Pop"): Promise<string> {
 
 async function connectDemo(page: Page): Promise<string> {
   const project = await newProject(page);
-  await page.getByRole("button", { name: "Connect a game" }).click();
-  await page.getByRole("button", { name: "Link game to project" }).click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByText("Load handshake file").click();
+  await page.getByRole("button", { name: "Load a handshake file instead" }).click();
   await (await chooser).setFiles(DEMO);
   await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible();
   return project;
@@ -107,25 +105,27 @@ async function fakeAi(page: Page, withKey: boolean) {
   });
 }
 
-/** showDirectoryPicker answers with a private folder that already holds the demo handshake. */
+/** showDirectoryPicker answers with a private game folder that has the demo handshake in Art/Atelier. */
 async function fakeFolder(page: Page) {
   await page.addInitScript(() => {
     (window as unknown as Record<string, unknown>).showDirectoryPicker = async () =>
-      (await navigator.storage.getDirectory()).getDirectoryHandle("Atelier", { create: true });
+      (await navigator.storage.getDirectory()).getDirectoryHandle("my-game", { create: true });
   });
   await page.goto("/home");
   await writeInFolder(page, "atelier-handshake.json", readFileSync(DEMO, "utf8"));
 }
 const writeInFolder = (page: Page, name: string, text: string) =>
   page.evaluate(async ([n, t]) => {
-    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("Atelier", { create: true });
+    let dir = await navigator.storage.getDirectory();
+    for (const part of ["my-game", "Art", "Atelier"]) dir = await dir.getDirectoryHandle(part, { create: true });
     const w = await (await dir.getFileHandle(n, { create: true })).createWritable();
     await w.write(t);
     await w.close();
   }, [name, text]);
 const filesInFolder = (page: Page) =>
   page.evaluate(async () => {
-    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("Atelier");
+    let dir = await navigator.storage.getDirectory();
+    for (const part of ["my-game", "Art", "Atelier"]) dir = await dir.getDirectoryHandle(part);
     const out: string[] = [];
     for await (const name of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) out.push(name);
     return out.sort();
@@ -182,13 +182,10 @@ test("plan-a-project", async ({ page }) => {
 
 test("connect-a-game", async ({ page }) => {
   await newProject(page);
-  await shot(page, "connect-start", page.getByRole("button", { name: "Connect a game" }));
-  await page.getByRole("button", { name: "Connect a game" }).click();
-  await shot(page, "connect-link", page.getByRole("button", { name: "Link game to project" }));
-  await page.getByRole("button", { name: "Link game to project" }).click();
-  await shot(page, "connect-load", page.getByText("Load handshake file"));
+  const load = page.getByRole("button", { name: "Load a handshake file instead" });
+  await shot(page, "connect-load", load);
   const chooser = page.waitForEvent("filechooser");
-  await page.getByText("Load handshake file").click();
+  await load.click();
   await (await chooser).setFiles(DEMO);
   await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible();
   await shot(page, "connect-done", page.getByText("7 sprites from Brick Pop"));
@@ -197,13 +194,12 @@ test("connect-a-game", async ({ page }) => {
 test("connect-a-real-game", async ({ page }) => {
   await fakeFolder(page);
   await newProject(page, "My Game");
-  await page.getByRole("button", { name: "Connect a game" }).click();
-  await page.getByRole("button", { name: "Link game to project" }).click();
-  await shot(page, "folder-developer", page.getByRole("button", { name: "Copy ATELIER.md" }));
-  await shot(page, "folder-choose", page.getByRole("button", { name: "Choose Art/Atelier" }));
-  await page.getByRole("button", { name: "Choose Art/Atelier" }).click();
+  const choose = page.getByRole("button", { name: "Choose game folder" });
+  await shot(page, "folder-choose", choose);
+  await choose.click();
+  await expect(page.getByRole("status", { name: "Connecting your game" })).toBeVisible();
   await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible();
-  await shot(page, "folder-linked", page.getByText("7 sprites from Brick Pop"));
+  await shot(page, "folder-linked", page.getByRole("region", { name: "Your game" }).getByRole("list").first());
 });
 
 test("use-the-library", async ({ page }) => {
@@ -324,9 +320,7 @@ test("export-to-a-game", async ({ page }) => {
 test("live-preview", async ({ page }) => {
   await fakeFolder(page);
   const project = await newProject(page, "My Game");
-  await page.getByRole("button", { name: "Connect a game" }).click();
-  await page.getByRole("button", { name: "Link game to project" }).click();
-  await page.getByRole("button", { name: "Choose Art/Atelier" }).click();
+  await page.getByRole("button", { name: "Choose game folder" }).click();
   await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible();
   await page.goto(`${project}/library`);
   await page.getByLabel("Draw paddle", { exact: true }).click();

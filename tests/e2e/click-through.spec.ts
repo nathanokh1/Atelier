@@ -30,7 +30,7 @@ const EXCEPTIONS: { name: string | RegExp; reason: string }[] = [
   { name: "Remove project", reason: "Opens an inline confirmation; the confirm button would delete the seeded project. Covered by the Overview's own check." },
   { name: /^Archive /, reason: "Hides the sprite for the rest of the run; Library archive/restore is checked on its own below." },
   { name: "Open file", reason: "Opens the OS file picker, which a headless browser can't show. Same picker as Load handshake file." },
-  { name: /^Choose /, reason: "Link folder opens the OS folder picker (showDirectoryPicker), which a headless browser can't show. Seeded with Load handshake file instead." },
+  { name: /^Choose /, reason: "Link folder opens the OS folder picker (showDirectoryPicker), which a headless browser can't show. Seeded with a handshake file instead. The folder flow has its own tests in connect-game.spec.ts." },
 ];
 
 type Target = { key: string; name: string; index: number };
@@ -65,10 +65,8 @@ async function seed(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Create" }).click();
   await page.waitForURL(/\/studio\/[^/]+$/, { timeout: 120_000 });
   const projectPath = new URL(page.url()).pathname;
-  await page.getByRole("button", { name: "Connect a game" }).click();
-  await page.getByRole("button", { name: "Link game to project" }).click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByText("Load handshake file").click();
+  await page.getByRole("button", { name: "Load a handshake file instead" }).click();
   await (await chooser).setFiles(FIXTURE);
   await expect(page.getByText(/sprites from/).first()).toBeVisible();
   // Open one sprite so the editor has a tab, and make it Ready so Export has something to send.
