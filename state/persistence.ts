@@ -13,9 +13,21 @@ const DB_VERSION = 1;
 
 const SESSION_KEY = "session";
 const DOC_PREFIX = "doc:";
+const THUMB_PREFIX = "thumb:";
+
+/** One open tab. Everything past the name is for Home's Recent and is missing on older records. */
+export interface SessionDoc {
+  id: string;
+  name: string;
+  kind?: "photo" | "sprite";
+  width?: number;
+  height?: number;
+  projectId?: string;
+  slot?: string;
+}
 
 export interface SessionRecord {
-  docs: { id: string; name: string }[];
+  docs: SessionDoc[];
   activeDocId: string | null;
   savedAt: number;
 }
@@ -102,9 +114,27 @@ export async function loadDocBlob(id: string): Promise<Blob | undefined> {
   }
 }
 
+/** A small picture of an open tab, as a data URL, for Home's Recent. */
+export async function saveDocThumb(id: string, url: string): Promise<void> {
+  try {
+    await idbSet(THUMB_PREFIX + id, url);
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadDocThumb(id: string): Promise<string | undefined> {
+  try {
+    return await idbGet<string>(THUMB_PREFIX + id);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function deleteDocBlob(id: string): Promise<void> {
   try {
     await idbDelete(DOC_PREFIX + id);
+    await idbDelete(THUMB_PREFIX + id);
   } catch {
     // ignore
   }

@@ -805,7 +805,8 @@ export class Renderer {
     return { x: p.x, y: p.y };
   }
 
-  async extractCanvas(): Promise<HTMLCanvasElement> {
+  /** The flattened document. A `resolution` under 1 renders it smaller, for thumbnails. */
+  async extractCanvas(resolution = 1): Promise<HTMLCanvasElement> {
     if (!this.app || !this.graph) throw new Error("Renderer not ready");
     const size = this.graph.getCanvasSize();
     const prevView = { ...this.view };
@@ -824,7 +825,7 @@ export class Renderer {
     const result = this.app.renderer.extract.canvas({
       target: this.docLayers,
       frame,
-      resolution: 1,
+      resolution,
     }) as HTMLCanvasElement;
 
     this.overlay.visible = overlayVisible;

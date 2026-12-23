@@ -65,7 +65,8 @@ item, and fails on a page error, a 404, or a control that does nothing. Controls
 skip are listed in that file with a reason. Screenshots land in `TestResults/studio/`.
 It starts `next dev` on port 3100, or reuses a server already there (faster:
 `npm run build && npx next start -p 3100`). It uses your installed Chrome, or run
-`npx playwright install chromium` once.
+`npx playwright install chromium` once. Pages run side by side, six at a time;
+set `E2E_WORKERS` to change that.
 
 ## Using the editor
 

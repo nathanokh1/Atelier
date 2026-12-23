@@ -1,5 +1,8 @@
 const KEY = "atelier-ai";
 
+export type AiProvider = "anthropic" | "openai";
+export const PROVIDER_NAMES: Record<AiProvider, string> = { anthropic: "Claude", openai: "OpenAI" };
+
 export interface AiSettings {
   anthropicKey: string;
   openaiKey: string;
@@ -11,20 +14,21 @@ export interface AiSettings {
   /** Cents spent in the current month, estimated from token counts. */
   spentCents: number;
   spentMonth: string;
-  sideBySide: boolean;
+  /** Set once the "both on by default" change has been applied to saved settings (NOK-397). */
+  bothDefault?: boolean;
 }
 
 const EMPTY: AiSettings = {
   anthropicKey: "",
   openaiKey: "",
   useAnthropic: true,
-  useOpenai: false,
+  useOpenai: true,
   model: "sonnet",
   monthlyCap: 10,
   warnAt: 80,
   spentCents: 0,
   spentMonth: monthKey(),
-  sideBySide: true,
+  bothDefault: true,
 };
 
 export function loadAi(): AiSettings {
@@ -36,6 +40,9 @@ export function loadAi(): AiSettings {
     return {
       ...EMPTY,
       ...parsed,
+      // OpenAI used to start unticked. With no key saved that was the default, not a choice.
+      useOpenai: parsed.bothDefault || parsed.openaiKey ? parsed.useOpenai ?? true : true,
+      bothDefault: true,
       spentCents: parsed.spentMonth === current ? parsed.spentCents || 0 : 0,
       spentMonth: current,
     };
@@ -53,10 +60,16 @@ export function isOpenAiKey(key: string): boolean {
   return key.startsWith("sk-") && !key.startsWith("sk-ant-");
 }
 
+/** The providers that draw: ticked, with a key saved. Two of them means two drafts to pick from. */
+export function activeProviders(settings: AiSettings = loadAi()): AiProvider[] {
+  const out: AiProvider[] = [];
+  if (settings.useAnthropic && settings.anthropicKey.startsWith("sk-ant-")) out.push("anthropic");
+  if (settings.useOpenai && isOpenAiKey(settings.openaiKey)) out.push("openai");
+  return out;
+}
+
 export function aiConnected(settings: AiSettings = loadAi()): boolean {
-  const claude = settings.useAnthropic && settings.anthropicKey.startsWith("sk-ant-");
-  const openai = settings.useOpenai && isOpenAiKey(settings.openaiKey);
-  return claude || openai;
+  return activeProviders(settings).length > 0;
 }
 
 export function maskKey(key: string): string {

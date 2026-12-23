@@ -10,6 +10,7 @@ import {
   loadGameArt,
   loadSession,
   saveDocBlob,
+  saveDocThumb,
   saveGameArt,
   saveGamePreview,
   saveSession,
@@ -397,10 +398,22 @@ export const useEditor = create<EditorState>((set, get) => {
 
   const persistSession = async () => {
     await saveSession({
-      docs: [...docEntries.values()].map((d) => ({ id: d.id, name: d.name })),
+      docs: [...docEntries.values()].map((d) => {
+        const { width, height } = d.engine.graph.getCanvasSize();
+        const game = gameOf(d.engine);
+        return { id: d.id, name: d.name, kind: d.engine.graph.getKind() === "sprite" ? ("sprite" as const) : ("photo" as const), width, height, projectId: game?.projectId, slot: game?.slot };
+      }),
       activeDocId: get().activeDocId,
       savedAt: Date.now(),
     });
+  };
+
+  /** Refresh the tab's picture on Home. A photo draws through the renderer, so only while it's on screen. */
+  const saveThumb = async (id: string) => {
+    const engine = docEntries.get(id)?.engine;
+    if (!engine || (engine.graph.getKind() !== "sprite" && get().activeDocId !== id)) return;
+    const url = await engine.thumbnail().catch(() => null);
+    if (url && docEntries.has(id)) await saveDocThumb(id, url);
   };
 
   const scheduleAutosave = (id: string) => {
@@ -417,6 +430,7 @@ export const useEditor = create<EditorState>((set, get) => {
             const blob = await entry.engine.serialize();
             await saveDocBlob(id, blob);
             await persistSession();
+            await saveThumb(id);
             const game = gameOf(entry.engine);
             if (game) {
               await storeGameArt(entry.engine, blob);

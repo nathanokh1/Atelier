@@ -7,7 +7,8 @@ import JSZip from "jszip";
 import { addTake, takesForSlot, type ArchiveTake } from "./archive";
 import { PixelBox } from "./PixelBox";
 import { addSlot, createGameProject, rememberPalette, saveSlotPixels, setActiveTake, stampPrompt, updateSlotPrompt, type SpriteProject } from "@/state/projects";
-import { addSpend, aiConnected, capStatus, isOpenAiKey, loadAi } from "./ai-settings";
+import { PROVIDER_NAMES, activeProviders, aiConnected, capStatus, loadAi, type AiProvider } from "./ai-settings";
+import { DraftChoices, PixelPreview } from "./DraftChoices";
 import { SetupAi } from "./SetupAi";
 import { drawCents, drawSprite, rowsToGrid } from "./ai-draw";
 import { addToInbox, removeFromInbox } from "@/state/review-inbox";
@@ -42,6 +43,7 @@ interface PlanRow {
 
 interface Drawn {
   row: PlanRow;
+  provider: AiProvider;
   rows?: string[];
   palette?: string[];
   error?: string;
@@ -97,6 +99,7 @@ export function GenerateFlow({
   const allSizes = sizeChoices.every((size) => sizes.some((item) => item.width === size.width && item.height === size.height));
   const included = rows.filter((row) => row.include);
   const names = useMemo(() => new Set((project?.slots ?? []).map((slot) => slot.name)), [project]);
+  const both = new Set(drawn.map((item) => item.provider)).size > 1;
   const allOn = rows.length > 0 && rows.every((row) => row.include);
 
   useEffect(() => {
@@ -188,9 +191,8 @@ export function GenerateFlow({
       return;
     }
     const ai = loadAi();
-    const claude = ai.useAnthropic && ai.anthropicKey.startsWith("sk-ant-");
-    const openai = ai.useOpenai && isOpenAiKey(ai.openaiKey);
-    if (!claude && !openai) {
+    const providers = activeProviders(ai);
+    if (!providers.length) {
       setNeedKey(true);
       return;
     }
@@ -200,53 +202,56 @@ export function GenerateFlow({
     }
     setError("");
     setStep("review");
-    const next: Drawn[] = chosen.map((row) => ({ row, kept: false, skipped: false }));
+    // One card per provider, next to each other: with both on you pick one of the two.
+    const next: Drawn[] = chosen.flatMap((row) => providers.map((provider) => ({ row, provider, kept: false, skipped: false })));
     setDrawn(next);
     for (let i = 0; i < chosen.length; i++) {
       setBusy(`Drawing ${i + 1} of ${chosen.length}`);
-      const result = await requestGrid(chosen[i]);
-      let takeId = "";
-      let inboxId = "";
-      if (result.rows && result.palette) {
-        const row = chosen[i];
-        const grid = rowsToGrid(result.rows);
-        const take = addTake({
-          projectId: project?.id ?? "",
-          projectName: project?.name ?? "",
-          slotId: row.slotId ?? "",
-          slotName: row.name,
-          category: row.category,
-          width: row.width,
-          height: row.height,
-          prompt: row.prompt,
-          palette: result.palette,
-          grid,
-        });
-        takeId = take.id;
-        if (row.slotId) setTakes(takesForSlot(row.slotId));
-        // Every result waits on the project's Review page until it is kept or skipped (NOK-395).
-        if (project) {
-          inboxId = addToInbox({
-            source: "Generate",
-            projectId: project.id,
-            slotId: row.slotId,
-            name: row.name,
+      await Promise.all(providers.map(async (provider, p) => {
+        const result = await requestGrid(chosen[i], provider);
+        let takeId = "";
+        let inboxId = "";
+        if (result.rows && result.palette) {
+          const row = chosen[i];
+          const grid = rowsToGrid(result.rows);
+          const take = addTake({
+            projectId: project?.id ?? "",
+            projectName: project?.name ?? "",
+            slotId: row.slotId ?? "",
+            slotName: row.name,
             category: row.category,
             width: row.width,
             height: row.height,
-            sequence: row.sequence,
             prompt: row.prompt,
             palette: result.palette,
             grid,
-          }).id;
+          });
+          takeId = take.id;
+          if (row.slotId) setTakes(takesForSlot(row.slotId));
+          // Every result waits on the project's Review page until it is kept or skipped (NOK-395).
+          if (project) {
+            inboxId = addToInbox({
+              source: providers.length > 1 ? `Generate · ${PROVIDER_NAMES[provider]}` : "Generate",
+              projectId: project.id,
+              slotId: row.slotId,
+              name: row.name,
+              category: row.category,
+              width: row.width,
+              height: row.height,
+              sequence: row.sequence,
+              prompt: row.prompt,
+              palette: result.palette,
+              grid,
+            }).id;
+          }
         }
-      }
-      setDrawn((current) => current.map((item, index) => index === i ? { ...item, ...result, takeId, inboxId } : item));
-      if (result.inputTokens != null || result.outputTokens != null) {
-        setSessionCents((value) => value + (result.cents ?? 0));
-        setSessionIn((value) => value + (result.inputTokens ?? 0));
-        setSessionOut((value) => value + (result.outputTokens ?? 0));
-      }
+        setDrawn((current) => current.map((item, index) => index === i * providers.length + p ? { ...item, ...result, takeId, inboxId } : item));
+        if (result.inputTokens != null || result.outputTokens != null) {
+          setSessionCents((value) => value + (result.cents ?? 0));
+          setSessionIn((value) => value + (result.inputTokens ?? 0));
+          setSessionOut((value) => value + (result.outputTokens ?? 0));
+        }
+      }));
     }
     setBusy("");
   };
@@ -501,7 +506,7 @@ export function GenerateFlow({
       )}
       {step === "review" && start && (
         <OneDraw
-          item={drawn[0]}
+          items={drawn}
           busy={busy}
           adjust={adjust}
           setAdjust={setAdjust}
@@ -511,11 +516,10 @@ export function GenerateFlow({
           takes={takes}
           picked={picked}
           onPick={useTake}
-          onKeep={() => {
-            const item = drawn.find((entry) => entry.rows && entry.palette);
-            if (item?.takeId && project && item.row.slotId) setActiveTake(project.id, item.row.slotId, item.takeId);
-            if (item?.takeId) setPicked(item.takeId);
-            if (item) keepChosen([{ ...item, kept: true }]);
+          onKeep={(item) => {
+            if (item.takeId && project && item.row.slotId) setActiveTake(project.id, item.row.slotId, item.takeId);
+            if (item.takeId) setPicked(item.takeId);
+            keepChosen(drawn.map((entry) => ({ ...entry, kept: entry === item, skipped: entry !== item })));
           }}
           onSkip={skipOne}
           onRedraw={redrawOne}
@@ -523,18 +527,18 @@ export function GenerateFlow({
       )}
       {step === "review" && !start && (
         <>
-          <p className="text-sm text-ink-dim">{busy || "Tick Keep on the ones you want. They land in the project as In progress."}</p>
+          <p className="text-sm text-ink-dim">{busy || (both ? "Keep one of each pair. The other is skipped. Kept sprites land in the project as In progress." : "Tick Keep on the ones you want. They land in the project as In progress.")}</p>
           <CostLine cents={sessionCents} input={sessionIn} output={sessionOut} />
           <div className="grid max-h-72 gap-3 overflow-auto sm:grid-cols-2">
             {drawn.map((item, index) => (
-              <article key={`${item.row.name}-${index}`} className={`rounded-xl border border-panel-border p-3 ${item.skipped ? "opacity-50" : ""}`}>
-                <div className="text-sm font-semibold">{item.row.name}</div>
-                <PixelPreview palette={item.palette} rows={item.rows} loading={Boolean(busy) && !item.rows && !item.error} />
+              <article key={`${item.row.name}-${item.provider}-${index}`} className={`rounded-xl border border-panel-border p-3 ${item.skipped ? "opacity-50" : ""}`}>
+                <div className="text-sm font-semibold">{item.row.name}{both && <span className="font-normal text-ink-faint"> · {PROVIDER_NAMES[item.provider]}</span>}</div>
+                {!item.error && <PixelPreview palette={item.palette} rows={item.rows} />}
                 {item.error && <p className="text-xs text-red-300">{item.error}</p>}
                 {item.skipped && <p className="mt-1 text-xs text-ink-faint">Skipped</p>}
                 {item.inputTokens != null && <p className="mt-1 text-[11px] text-ink-faint">{item.inputTokens} in / {item.outputTokens ?? 0} out · {money(item.cents ?? 0)}</p>}
                 <div className="mt-2 flex gap-2">
-                  <button type="button" className="rounded bg-[#ffb38a] px-2 py-1 text-xs font-semibold text-black" onClick={() => setDrawn(drawn.map((entry, i) => i === index ? { ...entry, kept: true, skipped: false } : entry))}>Keep</button>
+                  <button type="button" className="rounded bg-[#ffb38a] px-2 py-1 text-xs font-semibold text-black" onClick={() => setDrawn(drawn.map((entry, i) => i === index ? { ...entry, kept: true, skipped: false } : entry.row === item.row ? { ...entry, kept: false, skipped: true } : entry))}>Keep</button>
                   <button type="button" className="rounded border border-panel-border px-2 py-1 text-xs" onClick={() => setDrawn(drawn.map((entry, i) => i === index ? { ...entry, skipped: true, kept: false } : entry))}>Skip</button>
                 </div>
               </article>
@@ -583,7 +587,7 @@ function FilmStrip({ takes, picked, onPick }: { takes: ArchiveTake[]; picked: st
 }
 
 function OneDraw({
-  item,
+  items,
   busy,
   adjust,
   setAdjust,
@@ -597,7 +601,7 @@ function OneDraw({
   onSkip,
   onRedraw,
 }: {
-  item?: Drawn;
+  items: Drawn[];
   busy: string;
   adjust: string;
   setAdjust: (value: string) => void;
@@ -607,24 +611,29 @@ function OneDraw({
   takes: ArchiveTake[];
   picked: string;
   onPick: (take: ArchiveTake) => void;
-  onKeep: () => void;
+  onKeep: (item: Drawn) => void;
   onSkip: () => void;
   onRedraw: () => void;
 }) {
-  const waiting = Boolean(busy) && !item?.rows && !item?.error;
-  const estimate = guessCents(item?.row.prompt ?? "", loadAi().model);
+  // Remembered by take, so a new draw starts unpicked. A single draft needs no picking.
+  const [pick, setPick] = useState("");
+  const item = items[0];
+  const chosen = items.length > 1 ? items.find((entry) => entry.takeId && entry.takeId === pick) : item;
+  const waiting = Boolean(busy) && items.some((entry) => !entry.rows && !entry.error);
+  const estimate = items.reduce((sum, entry) => sum + guessCents(entry.row.prompt, entry.provider === "openai" ? "openai" : loadAi().model), 0);
+  const spent = items.filter((entry) => entry.inputTokens != null);
+  const total = (key: "inputTokens" | "outputTokens" | "cents") => spent.reduce((sum, entry) => sum + (entry[key] ?? 0), 0);
   return (
     <>
       <div className="flex items-center gap-3">
         <div className="text-sm font-semibold">{item?.row.name ?? "Sprite"}</div>
         {waiting && <span aria-label="Drawing" className="h-4 w-4 animate-spin rounded-full border-2 border-panel-border border-t-[#ffb38a]" />}
-        <span className="ml-auto text-xs text-ink-dim">{waiting ? busy : "Keep the one you want, or draw another."}</span>
+        <span className="ml-auto text-xs text-ink-dim">{waiting ? busy : items.length > 1 ? "Pick one, then keep it." : "Keep the one you want, or draw another."}</span>
       </div>
-      <PixelPreview palette={item?.palette} rows={item?.rows} loading={waiting} />
+      <DraftChoices choices={items} picked={items.length > 1 ? chosen?.provider ?? null : null} onPick={(provider) => setPick(items.find((entry) => entry.provider === provider)?.takeId ?? "")} />
       {takes.length > 1 && <FilmStrip takes={takes} picked={picked} onPick={onPick} />}
-      {item?.error && <p className="text-sm text-red-300">{item.error}</p>}
       <p className="text-xs text-ink-dim">
-        {waiting ? `Estimate this draw ${money(estimate)}. ` : item?.inputTokens != null ? `This draw ${item.inputTokens} in / ${item.outputTokens ?? 0} out · ${money(item.cents ?? 0)}. ` : ""}
+        {waiting ? `Estimate this draw ${money(estimate)}. ` : spent.length ? `This draw ${total("inputTokens")} in / ${total("outputTokens")} out · ${money(total("cents"))}. ` : ""}
         Session {money(sessionCents)} · {sessionIn} in / {sessionOut} out
       </p>
       <label className="text-xs text-ink-faint">Adjust
@@ -634,7 +643,7 @@ function OneDraw({
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="text-sm text-ink-dim" disabled={waiting} onClick={onSkip}>Skip</button>
         <button type="button" className="rounded-lg border border-panel-border px-3 py-2 text-sm" disabled={waiting} onClick={onRedraw}>Regenerate</button>
-        <button type="button" className="rounded-lg bg-[#ffb38a] px-3 py-2 text-sm font-semibold text-black disabled:opacity-40" disabled={waiting || !item?.rows} onClick={onKeep}>Keep this sprite</button>
+        <button type="button" className="rounded-lg bg-[#ffb38a] px-3 py-2 text-sm font-semibold text-black disabled:opacity-40" disabled={!chosen?.rows} onClick={() => chosen && onKeep(chosen)}>Keep this sprite</button>
       </div>
     </>
   );
@@ -642,32 +651,6 @@ function OneDraw({
 
 function CostLine({ cents, input, output }: { cents: number; input: number; output: number }) {
   return <p className="text-xs text-ink-dim">Session {money(cents)} · {input} in / {output} out</p>;
-}
-
-function PixelPreview({ palette, rows, loading }: { palette?: string[]; rows?: string[]; loading?: boolean }) {
-  if (loading || !palette || !rows?.length) {
-    return (
-      <div className="flex h-24 items-center justify-center" aria-label="Drawing">
-        <span className="h-6 w-6 animate-spin rounded-full border-2 border-panel-border border-t-[#ffb38a]" />
-      </div>
-    );
-  }
-  const height = rows.length;
-  const width = rows[0]?.length ?? 1;
-  const scale = 96 / Math.max(width, height);
-  const boxW = Math.max(24, Math.round(width * scale));
-  const boxH = Math.max(24, Math.round(height * scale));
-  return (
-    <div className="flex justify-center">
-      <svg aria-label="Draft preview" viewBox={`0 0 ${width} ${height}`} width={boxW} height={boxH} className="rounded border border-panel-border bg-[repeating-conic-gradient(#222_0%_25%,#2a2a2a_0%_50%)] bg-[length:8px_8px]">
-        {rows.flatMap((row, y) => [...row].map((ch, x) => {
-          const n = Number.parseInt(ch, 16);
-          const fill = palette[n] ?? "transparent";
-          return <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={fill} />;
-        }))}
-      </svg>
-    </div>
-  );
 }
 
 function namesFrom(description: string): string[] {
@@ -687,11 +670,11 @@ function money(cents: number): string {
   return dollars < 0.01 ? `${dollars.toFixed(4)}` : `${dollars.toFixed(2)}`;
 }
 
-function guessCents(prompt: string, model: "haiku" | "sonnet"): number {
+function guessCents(prompt: string, model: "haiku" | "sonnet" | "openai"): number {
   return drawCents(model, Math.ceil((prompt.length + 400) / 4), 180);
 }
 
-async function requestGrid(row: PlanRow): Promise<Pick<Drawn, "rows" | "palette" | "error" | "inputTokens" | "outputTokens" | "cents">> {
-  const { needKey: _needKey, ...result } = await drawSprite(row);
+async function requestGrid(row: PlanRow, provider: AiProvider): Promise<Pick<Drawn, "rows" | "palette" | "error" | "inputTokens" | "outputTokens" | "cents">> {
+  const { needKey: _needKey, ...result } = await drawSprite(row, provider);
   return result;
 }

@@ -1420,6 +1420,24 @@ export class EditorEngine {
     downloadBlob(blob, `${name}.atelier`);
   }
 
+  /**
+   * A small picture of the document as a data URL. A sprite's first frame at
+   * its real size; a photo scaled to fit `max`, which needs the renderer, so
+   * null when this document isn't the one on screen.
+   */
+  async thumbnail(max = 320): Promise<string | null> {
+    if (this.graph.getKind() === "sprite") {
+      const first = this.graph.getFrames()[0];
+      return first ? pixelImageUrl(this.readFramePixels(first.id)) : null;
+    }
+    if (!this.renderer) return null;
+    const { width, height } = this.graph.getCanvasSize();
+    const canvas = await this.renderer.extractCanvas(Math.min(1, max / Math.max(width, height)));
+    // The background color is drawn behind the layers, not as one.
+    const bg = this.graph.getMeta().background ?? "transparent";
+    return (bg === "transparent" ? canvas : fillBackground(canvas, bg)).toDataURL("image/webp", 0.8);
+  }
+
   /** Serialize the document to an `.atelier` Blob (for autosave — no download). */
   async serialize(): Promise<Blob> {
     return saveProject(this.graph);
@@ -1681,4 +1699,12 @@ export class EditorEngine {
     this.renderer?.destroy();
     this.renderer = null;
   }
+}
+
+function pixelImageUrl(image: PixelImage): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0);
+  return canvas.toDataURL("image/png");
 }
