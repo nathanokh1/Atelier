@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "The agent server stays on this computer." }, { status: 403 });
   }
   try {
-    const health = await fetch("http://127.0.0.1:4319/health");
+    const health = await fetch(`http://127.0.0.1:${process.env.ATELIER_AGENT_PORT ?? 4319}/health`);
     if (health.ok) return NextResponse.json({ ok: true, already: true });
   } catch {
     /* Start it below. */

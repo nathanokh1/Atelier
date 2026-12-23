@@ -1,0 +1,165 @@
+/**
+ * The desktop app itself (NOK-170): the real Electron shell and built-in
+ * servers, with a throwaway data folder and a pretend keychain.
+ *   npm --prefix desktop run build && npm --prefix desktop test
+ * ATELIER_APP=/path/to/Atelier.app/Contents/MacOS/Atelier tests a packed app.
+ */
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { _electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { KeyStore } from "../src/keys";
+
+const root = path.resolve(__dirname, "..");
+const PORT = "4390";
+// Never the real ones: an open copy of Atelier shares its projects with whatever is there.
+const AGENT_PORT = "4391";
+const AGENT = `http://127.0.0.1:${AGENT_PORT}`;
+let dir = "";
+let app: ElectronApplication | undefined;
+
+async function open(): Promise<Page> {
+  const packed = process.env.ATELIER_APP;
+  app = await _electron.launch({
+    ...(packed ? { executablePath: packed, args: [] } : { args: [root] }),
+    env: { ...(process.env as Record<string, string>), ATELIER_DATA_DIR: dir, ATELIER_PORT: PORT, ATELIER_AGENT_PORT: AGENT_PORT },
+  });
+  const page = await app.firstWindow();
+  await page.waitForURL("**/home");
+  return page;
+}
+const close = async () => { await app?.close(); app = undefined; };
+
+test.beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), "atelier-desktop-")); });
+test.afterEach(async () => {
+  await close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const files = (at = dir): string[] => readdirSync(at, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(path.join(at, f.name)) : f.isFile() ? [path.join(at, f.name)] : []));
+
+test("the key survives a restart and is never on disk in plain text", async () => {
+  let page = await open();
+  await page.route("**/api/ai-test", (route) => route.fulfill({ json: { ok: true, inputTokens: 1, outputTokens: 1 } }));
+  await page.goto(`http://127.0.0.1:${PORT}/settings`);
+  await expect(page.getByText("locked by the system keychain")).toBeVisible();
+  await page.getByLabel("Anthropic API key").fill("sk-ant-desktop-example");
+  await page.getByRole("button", { name: "Test and save" }).first().click();
+  await expect(page.getByText("Key saved on this computer.")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("atelier-ai"))).not.toContain("sk-ant-desktop-example");
+  await close();
+  for (const file of files()) expect(readFileSync(file).includes("sk-ant-desktop-example"), file).toBe(false);
+  expect(statSync(path.join(dir, "ai-keys.bin")).mode & 0o077).toBe(0);
+
+  page = await open();
+  await page.goto(`http://127.0.0.1:${PORT}/settings`);
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Remove" }).first().click();
+  await expect(page.getByText("Connected", { exact: true })).toHaveCount(0);
+  expect(files().some((f) => f.endsWith("ai-keys.bin"))).toBe(false);
+});
+
+test("a sprite drawn in the app is still there after a restart", async () => {
+  let page = await open();
+  await page.getByRole("button", { name: /^Sprite/ }).click();
+  await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("gem");
+  await page.getByRole("dialog").getByRole("button", { name: "Item", exact: true }).click();
+  await page.getByRole("button", { name: "Create sprite" }).click();
+  await page.waitForURL("**/sprite/gem");
+  await page.waitForTimeout(1500);
+  const box = (await page.locator("main canvas.touch-none").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+  await page.waitForTimeout(2500); // autosave
+  await close();
+  page = await open();
+  await expect(page.getByRole("button", { name: /gem/ }).first()).toBeVisible();
+});
+
+test("the photo editor opens, and pages load their pictures and fonts", async () => {
+  const page = await open();
+  const failed: string[] = [];
+  page.on("response", (r) => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
+  await page.getByRole("button", { name: /^Photo/ }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.locator("canvas.touch-none")).toBeVisible();
+  await page.goto(`http://127.0.0.1:${PORT}/help/animate`);
+  await expect(page.getByRole("heading", { level: 1, name: "Animate a sprite" })).toBeVisible();
+  await expect.poll(() => page.locator("article img").first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  expect(failed).toEqual([]);
+});
+
+test("the agent server starts by itself and Settings shows it running", async () => {
+  const page = await open();
+  await page.goto(`http://127.0.0.1:${PORT}/settings?section=connections`);
+  await expect(page.getByText("Running", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("pre")).toContainText(`${AGENT}/mcp`);
+  await close();
+  await expect.poll(() => fetch(`${AGENT}/health`).then(() => "up", () => "down")).toBe("down");
+});
+
+test("the app never talks to a browser copy's agent server", async () => {
+  const page = await open();
+  const calls = new Set<string>();
+  page.on("request", (r) => calls.add(new URL(r.url()).host));
+  for (const to of ["/home", "/settings?section=connections", "/studio"]) {
+    await page.goto(`http://127.0.0.1:${PORT}${to}`);
+    await page.waitForTimeout(1500);
+  }
+  expect([...calls].sort()).toEqual([`127.0.0.1:${PORT}`, `127.0.0.1:${AGENT_PORT}`]);
+});
+
+test("help opens in the app, websites open in the browser", async () => {
+  const page = await open();
+  await app!.evaluate(({ shell }) => {
+    const g = globalThis as unknown as { opened: string[] };
+    g.opened = [];
+    shell.openExternal = async (url: string) => { g.opened.push(url); };
+  });
+  await page.goto(`http://127.0.0.1:${PORT}/settings`);
+  const help = app!.waitForEvent("window");
+  await page.getByRole("link", { name: "Help with this page" }).click();
+  await expect((await help).getByRole("heading", { level: 1, name: "Add your Anthropic key" })).toBeVisible();
+  await page.getByRole("link", { name: "Claude API keys" }).click();
+  await expect.poll(() => app!.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual(["https://console.anthropic.com/settings/keys"]);
+  expect(app!.windows()).toHaveLength(2);
+});
+
+test("the window comes back the size it was", async () => {
+  await open();
+  await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 60, y: 60, width: 1000, height: 700 }));
+  await close();
+  await open();
+  expect(await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds())).toMatchObject({ width: 1000, height: 700 });
+});
+
+test("game folders can be linked", async () => {
+  // The Mac's own folder window needs a person, so linking itself is a hands-on test.
+  const page = await open();
+  expect(await page.evaluate(() => typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker)).toBe("function");
+});
+
+test("it refuses to show another program's page on its port", async () => {
+  test.skip(!!process.env.ATELIER_APP, "the packed app shows a real error box, which waits for a click");
+  const other = createServer((_req, res) => res.end("not Atelier")).listen(Number(PORT), "127.0.0.1");
+  await new Promise((r) => other.once("listening", r));
+  try {
+    app = await _electron.launch({ args: ["-r", path.join(__dirname, "quiet-dialogs.cjs"), root], env: { ...(process.env as Record<string, string>), ATELIER_DATA_DIR: dir, ATELIER_PORT: PORT, ATELIER_AGENT_PORT: AGENT_PORT } });
+    await app.waitForEvent("close", { timeout: 15_000 });
+    app = undefined;
+  } finally {
+    other.close();
+  }
+});
+
+test("a refused keychain never wipes the saved keys", () => {
+  const file = path.join(dir, "k.bin");
+  const good = { encryptString: (t: string) => Buffer.from(t).map((b) => b ^ 7) as Buffer, decryptString: (d: Buffer) => Buffer.from(d.map((b) => b ^ 7)).toString() };
+  const refused = { ...good, decryptString: () => { throw new Error("denied"); } };
+  new KeyStore(file, good).save({ anthropicKey: "sk-ant-a", openaiKey: "" });
+  const locked = new KeyStore(file, refused);
+  expect(locked.load().anthropicKey).toBe("");
+  locked.save({ anthropicKey: "", openaiKey: "" });
+  expect(new KeyStore(file, good).load().anthropicKey).toBe("sk-ant-a");
+});

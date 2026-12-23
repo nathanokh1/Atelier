@@ -5,6 +5,9 @@ node_modules/
 
 # Next.js
 /.next/
+/.next-desktop/
+/desktop/dist/
+/desktop/release/
 /out/
 /build
 next-env.d.ts

@@ -2,7 +2,7 @@
 title: What the words mean
 summary: Handshake, slot, cel and the rest, in plain words.
 section: Reference
-order: 6
+order: 7
 minutes: 1
 tags: glossary, words, terms, definition, meaning, handshake, cel, slot, manifest
 ---

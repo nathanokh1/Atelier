@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { agentUrl } from "@/core/desktop";
 import Link from "next/link";
 import type { SlotSequence } from "@/core/game";
 import { PixelBox } from "@/components/home/PixelBox";
@@ -8,7 +9,6 @@ import { getProject } from "@/state/projects";
 import { keepInLibrary, loadInbox, onInboxChange, removeFromInbox, type InboxItem } from "@/state/review-inbox";
 import { studioPath } from "@/state/studio";
 
-const AGENT = "http://127.0.0.1:4319";
 
 /** What the agent server holds for review (server/agent/store.ts ReviewItem). */
 interface AgentItem {
@@ -65,7 +65,7 @@ export function ReviewView({ projectId }: { projectId: string }) {
     let stop = false;
     const poll = async () => {
       try {
-        const res = await fetch(`${AGENT}/review`);
+        const res = await fetch(`${agentUrl()}/review`);
         if (!res.ok || stop) return;
         const data = (await res.json()) as { inbox?: AgentItem[] };
         setAgentOn(true);
@@ -100,7 +100,7 @@ export function ReviewView({ projectId }: { projectId: string }) {
     if (card.from === "local") removeFromInbox(card.item.id);
     else {
       try {
-        await fetch(`${AGENT}/review/take`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: card.item.id }) });
+        await fetch(`${agentUrl()}/review/take`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: card.item.id }) });
       } catch {
         setError("The agent server stopped. Start it again in Settings › Connections.");
       }

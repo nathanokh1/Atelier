@@ -11,7 +11,7 @@ Atelier saves as you draw, **in this browser on this computer**. There's no acco
 ## What that means
 
 - Work you do in Chrome isn't in Safari, or in another Chrome profile.
-- `localhost:3000` and the public website keep separate work. See [Local app or live site?](/help/local-or-live)
+- `localhost:3000` and the public website keep separate work. See [Mac app, local app or live site?](/help/local-or-live)
 - Clearing the browser's site data deletes your projects.
 
 ## Keep a copy

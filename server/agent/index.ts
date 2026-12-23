@@ -25,7 +25,7 @@ import {
   type AgentKeys,
 } from "./store";
 
-const PORT = 4319;
+const PORT = Number(process.env.ATELIER_AGENT_PORT ?? 4319);
 
 function text(value: unknown, isError = false) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value) }], isError };

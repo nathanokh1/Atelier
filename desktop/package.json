@@ -1,0 +1,70 @@
+{
+  "name": "atelier-desktop",
+  "productName": "Atelier",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Atelier as a desktop app",
+  "author": "Atelier",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "npm run build && electron .",
+    "test": "playwright test -c tests/playwright.config.ts",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder",
+    "install-app": "bash install.sh"
+  },
+  "build": {
+    "appId": "com.oindustries.atelier",
+    "productName": "Atelier",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/main.cjs",
+      "dist/preload.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist/web",
+        "to": "web",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "dist/web/node_modules",
+        "to": "web/node_modules",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "dist/agent.cjs",
+        "to": "agent.cjs"
+      }
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.graphics-design",
+      "type": "development",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "publish": null
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

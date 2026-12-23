@@ -1,22 +1,22 @@
 "use client";
 
 import { useEffect } from "react";
+import { agentUrl } from "@/core/desktop";
 import { capStatus, loadAi } from "./ai-settings";
 import { loadProjects, saveProjects, type SpriteProject } from "@/state/projects";
 
-const AGENT = "http://127.0.0.1:4319";
 
 export function AgentBridge() {
   useEffect(() => {
     let stop = false;
     const tick = async () => {
       try {
-        const healthRes = await fetch(`${AGENT}/health`);
+        const healthRes = await fetch(`${agentUrl()}/health`);
         if (!healthRes.ok) return;
         const health = (await healthRes.json()) as { permissions?: { atelierDraw?: boolean } };
         const ai = loadAi();
         const sendKey = Boolean(health.permissions?.atelierDraw);
-        const res = await fetch(`${AGENT}/sync`, {
+        const res = await fetch(`${agentUrl()}/sync`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
