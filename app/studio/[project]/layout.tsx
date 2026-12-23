@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { ChevronRight, Download, Eye, FileText, Gamepad2, Grid3x3, LayoutDashboard, Pencil, Settings } from "lucide-react";
+import { ChevronRight, CircleHelp, Download, Eye, FileText, Gamepad2, Grid3x3, LayoutDashboard, Pencil, Settings } from "lucide-react";
 import { ensureProjectsMigrated, getProject, loadProjects, onProjectsChange, setActiveProjectId, type SpriteProject } from "@/state/projects";
+import { articleForScreen } from "@/core/help/articles";
 import { useGame } from "@/state/game-store";
 import { ensureSandbox, SANDBOX_ID, studioPath } from "@/state/studio";
 import { StudioSwitch } from "@/components/studio/StudioSwitch";
@@ -111,6 +112,7 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
         </nav>
         <div className="ml-auto flex items-center gap-3">
           <StudioSwitch current="studio" />
+          <Link href={`/help/${articleForScreen(activePage)}`} target="_blank" aria-label="Help with this page" title="Help with this page" className="text-ink-dim hover:text-ink"><CircleHelp size={18} /></Link>
           <Link href="/settings" aria-label="Settings" title="Settings" className="text-ink-dim hover:text-ink"><Settings size={18} /></Link>
         </div>
       </header>
