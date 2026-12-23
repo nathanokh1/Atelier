@@ -2,7 +2,7 @@
  * Works out what a picked folder is: finds the game's handshake anywhere in the
  * project, and says what kind of game it is when there is none yet.
  */
-import { ART_SWIFT_FILE, HANDSHAKE_FILE } from "@/core/game";
+import { HANDSHAKE_FILE } from "@/core/game";
 import { readFolderFile } from "./game-folder";
 
 type Dir = FileSystemDirectoryHandle;
@@ -71,11 +71,4 @@ export async function scanGame(root: Dir): Promise<GameScan> {
   const order: GameKind[] = ["swift", "unity", "godot", "unreal", "web"];
   const git = await readFolderFile(root, ".git/config");
   return { art, kind: order.find((k) => kinds.has(k)) ?? "unknown", repo: git ? repoFromGitConfig(git.text) : null };
-}
-
-/** What to paste into an AI that can open the game's folder. */
-export function setupPrompt(game: string, folder: string): string {
-  return `Connect ${game} to Atelier. Read ${folder}/ATELIER.md and do every step in it, on a new git branch.
-
-Then run the step that writes ${folder}/${HANDSHAKE_FILE}, add ${folder}/${ART_SWIFT_FILE} to the app target, and check that the game still builds and looks the same as before. Tell me what you changed and anything I need to do by hand.`;
 }

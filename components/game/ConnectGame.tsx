@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, FolderOpen, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
+import { Check, Copy, FolderOpen, Loader2, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
 import { loadAi } from "@/components/home/ai-settings";
 import { cn } from "@/components/ui/cn";
+import { desktop } from "@/core/desktop";
 import { HANDSHAKE_FILE } from "@/core/game";
 import { canLinkFolders, droppedFolder } from "@/state/game-folder";
 import type { GameKind } from "@/state/game-finder";
-import { CONNECT_STEPS, isWatching, useGame, type Connecting } from "@/state/game-store";
+import { CONNECT_STEPS, isWatching, useGame, type Connecting, type SetupRun } from "@/state/game-store";
 import { getProject, onProjectsChange } from "@/state/projects";
 import { studioPath } from "@/state/studio";
 import { ConnectionPill } from "./ConnectionPill";
@@ -112,7 +113,11 @@ const KIND_LABEL: Record<GameKind, string> = { swift: "a Swift game", unity: "a 
 
 /** The folder is a game Atelier has never met: hand the setup to an AI and wait for it. */
 function Setup({ state }: { state: Connecting }) {
-  const { recheckSetup, prepareSetup, cancelConnect } = useGame.getState();
+  const { recheckSetup, prepareSetup, cancelConnect, runSetup } = useGame.getState();
+  const run = useGame((s) => s.setupRun);
+  const report = useGame((s) => s.setupReport);
+  const [canRun, setCanRun] = useState(false);
+  useEffect(() => { void desktop()?.setup.available().then(setCanRun); }, []);
   const [copied, setCopied] = useState<"claude" | "other" | null>(null);
   const [error, setError] = useState("");
   const swift = state.kind === "swift";
@@ -134,15 +139,24 @@ function Setup({ state }: { state: Connecting }) {
       setError((err as Error).message);
     }
   };
+  if (run) return <ClaudeAtWork run={run} name={state.root?.name ?? "your game"} />;
   return (
     <div className="mx-auto max-w-xl space-y-4 py-4">
       <div>
         <p className="text-lg font-semibold text-ink">{swift ? `${state.root?.name} needs a one-time setup` : `Atelier can't connect ${state.root?.name} yet`}</p>
         <p className="mt-1 text-sm text-ink-dim">
           This looks like {KIND_LABEL[state.kind ?? "unknown"]}{state.repo ? ` (${state.repo} on GitHub)` : ""}.{" "}
-          {swift ? "Your AI can teach it to use Atelier's art. You only do this once per game." : "Only Swift games can connect so far. If this is the wrong folder, choose your game's main folder."}
+          {swift ? "An AI can teach it to use Atelier's art. You only do this once per game." : "Only Swift games can connect so far. If this is the wrong folder, choose your game's main folder."}
         </p>
       </div>
+      {report && !report.ok && <Notice text={report.message} />}
+      {swift && canRun && (
+        <>
+          <button type="button" onClick={() => void runSetup()} className={PRIMARY}><Sparkles size={16} /> {report ? "Try again with Claude Code" : "Set it up with Claude Code"}</button>
+          <p className="text-xs text-ink-faint">Works on a separate branch of your game and uses your Claude plan. Atelier asks before it starts.</p>
+          <p className="border-t border-panel-border pt-4 text-sm font-medium text-ink">Or use another AI</p>
+        </>
+      )}
       {swift && (
         <>
           <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-dim">
@@ -150,7 +164,7 @@ function Setup({ state }: { state: Connecting }) {
             <li>Open your AI in the game&apos;s folder and paste.</li>
           </ol>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void copy("claude")} className={PRIMARY}><Copy size={15} /> {copied === "claude" ? "Copied. Paste it into Claude Code" : "Copy for Claude Code"}</button>
+            <button type="button" onClick={() => void copy("claude")} className={canRun ? SECONDARY : PRIMARY}><Copy size={15} /> {copied === "claude" ? "Copied. Paste it into Claude Code" : "Copy for Claude Code"}</button>
             <button type="button" onClick={() => void copy("other")} className={SECONDARY}><Copy size={13} /> {copied === "other" ? "Copied. Paste it into your AI" : "Copy for another AI"}</button>
           </div>
           <p role="status" className="flex items-center gap-2 text-sm text-ink-dim"><Loader2 size={15} className="animate-spin text-[#ffb38a]" /> Watching the folder. Atelier connects by itself when your AI is done.</p>
@@ -158,6 +172,49 @@ function Setup({ state }: { state: Connecting }) {
       )}
       {error && <p role="alert" className="text-sm text-amber-300">{error}</p>}
       <button type="button" onClick={cancelConnect} className={SECONDARY}>Choose a different folder</button>
+    </div>
+  );
+}
+
+/** An AI's own words: line breaks kept, its Markdown marks dropped. */
+function Notice({ text, good }: { text: string; good?: boolean }) {
+  return (
+    <div role={good ? "status" : "alert"} className={cn("flex items-start gap-2 rounded-lg border p-3 text-sm", good ? "border-emerald-500/30 bg-emerald-500/10 text-ink" : "border-amber-500/30 bg-amber-500/10 text-amber-200")}>
+      {good ? <Check size={16} className="mt-0.5 shrink-0 text-[#6fd39a]" /> : <TriangleAlert size={16} className="mt-0.5 shrink-0" />}
+      <p className="min-w-0 whitespace-pre-wrap break-words">{text.replace(/\*\*|`/g, "")}</p>
+    </div>
+  );
+}
+
+function ClaudeAtWork({ run, name }: { run: SetupRun; name: string }) {
+  const [now, setNow] = useState(Date.now());
+  const [stopping, setStopping] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - run.startedAt) / 1000));
+  const recent = run.lines.slice(-6);
+  return (
+    <div className="mx-auto max-w-md py-6" role="status" aria-label="Claude Code is setting up your game">
+      <div className="mb-4 flex items-baseline gap-3">
+        <p className="text-lg font-semibold text-ink">Claude is setting up {name}…</p>
+        <span className="ml-auto font-mono text-xs text-ink-faint">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
+      </div>
+      <ol className="min-h-[11rem] space-y-2.5">
+        {recent.map((line, i) => {
+          const latest = i === recent.length - 1;
+          return (
+            <li key={run.lines.length - recent.length + i} className={cn("flex animate-fade-in items-center gap-3 text-sm", latest ? "text-ink" : "text-ink-faint")}>
+              <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full", latest ? "text-[#ffb38a]" : "bg-emerald-500/20 text-[#6fd39a]")}>{latest ? <Loader2 size={16} className="animate-spin" /> : <Check size={13} />}</span>
+              {line}
+            </li>
+          );
+        })}
+        {!recent.length && <li className="flex items-center gap-3 text-sm text-ink-dim"><Loader2 size={16} className="animate-spin text-[#ffb38a]" /> Waiting for your OK</li>}
+      </ol>
+      <p className="mt-4 text-xs text-ink-faint">This can take several minutes. You can use the rest of Atelier while it works.</p>
+      {recent.length > 0 && <button type="button" disabled={stopping} onClick={() => { setStopping(true); desktop()?.setup.stop(); }} className={cn(SECONDARY, "mt-3")}>{stopping ? "Stopping…" : "Stop"}</button>}
     </div>
   );
 }
@@ -180,6 +237,7 @@ function Connected({ projectId }: { projectId: string }) {
   const writable = useGame((s) => s.folderWritable);
   const watching = useGame((s) => isWatching(s.heartbeatAt));
   const error = useGame((s) => s.connectionError);
+  const report = useGame((s) => (s.setupReport?.projectId === projectId && s.setupReport.ok ? s.setupReport : null));
   const { connectGame, checkHandshake, disconnect } = useGame.getState();
   const [ai, setAi] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -199,6 +257,12 @@ function Connected({ projectId }: { projectId: string }) {
         <ConnectionPill />
         <Link href={studioPath(projectId, "library")} className={cn(PRIMARY, "ml-auto")}>Open the Library</Link>
       </div>
+      {report && (
+        <div className="mt-3 space-y-2">
+          <Notice good text={`${report.message}\n\nThe changes are on a branch called "${report.branch}"${report.from ? `. Your "${report.from}" branch is as it was. Merge them when you're happy with it` : ""}.`} />
+          <button type="button" onClick={() => useGame.setState({ setupReport: null })} className="text-xs text-ink-dim underline hover:text-ink">Got it</button>
+        </div>
+      )}
       <ul className="mt-3 divide-y divide-panel-border border-y border-panel-border">
         <Row ok={Boolean(folder && writable)} label="Folder">
           {folder ? (

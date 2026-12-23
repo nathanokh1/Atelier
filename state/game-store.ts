@@ -16,6 +16,7 @@ import {
   buildArtSprite,
   buildExportBatch,
   developerInstructions,
+  setupPrompt,
   exportableStatus,
   mergeSlots,
   paletteToRgba32,
@@ -25,6 +26,7 @@ import {
   statusForFingerprint,
   statusesAfterExport,
 } from "@/core/game";
+import { desktop, type SetupResult } from "@/core/desktop";
 import { newGameLink, type GameLink, type SpriteProject } from "@/core/project/model";
 import { gameArtSnapshot, openGameDocs, sharedArtFor, setGameSaveListener, useEditor } from "./editor-store";
 import { loadGameValue, saveGameValue } from "./persistence";
@@ -39,7 +41,7 @@ import {
   setActiveProjectId,
 } from "./projects";
 import { canLinkFolders, downloadBatch, ensureWritable, hasWritePermission, pickGameFolder, readFolderFile, writeBatch, writeFile } from "./game-folder";
-import { scanGame, setupPrompt, type GameKind } from "./game-finder";
+import { scanGame, type GameKind } from "./game-finder";
 
 /** The project the game panel works on: a project from the one store, with its game link. */
 export type GameProject = SpriteProject & { game: GameLink };
@@ -65,8 +67,18 @@ export interface Connecting {
   repo?: string | null;
 }
 
+/** Claude Code at work on a game (desktop app only). */
+export interface SetupRun {
+  startedAt: number;
+  /** What it has done, newest last. */
+  lines: string[];
+}
+
 interface GameState {
   loaded: boolean;
+  setupRun: SetupRun | null;
+  /** How the last setup ended, until it is dismissed. */
+  setupReport: (SetupResult & { projectId: string }) | null;
   connecting: Connecting | null;
   project: GameProject | null;
   /** The game's handshake for the active project (stored next to it). */
@@ -95,6 +107,8 @@ interface GameState {
   recheckSetup: () => Promise<void>;
   /** Put ATELIER.md in the game, and return what to paste into an AI. */
   prepareSetup: (withInstructions: boolean) => Promise<string>;
+  /** Let Claude Code do the setup. The desktop app asks the user first. */
+  runSetup: () => Promise<void>;
   cancelConnect: () => void;
   checkHandshake: () => Promise<void>;
   loadHandshakeText: (text: string) => Promise<void>;
@@ -217,6 +231,8 @@ export const useGame = create<GameState>((set, get) => {
   return {
     loaded: false,
     connecting: null,
+    setupRun: null,
+    setupReport: null,
     project: null,
     handshake: null,
     folder: null,
@@ -286,7 +302,8 @@ export const useGame = create<GameState>((set, get) => {
 
     recheckSetup: async () => {
       const now = get().connecting;
-      if (now?.phase !== "setup" || !now.root) return;
+      // Claude is still checking its work after the file appears, so let it finish.
+      if (now?.phase !== "setup" || !now.root || get().setupRun) return;
       const [art] = (await scanGame(now.root)).art;
       const file = art && (await readFolderFile(art.dir, HANDSHAKE_FILE));
       if (!file) return;
@@ -312,7 +329,28 @@ export const useGame = create<GameState>((set, get) => {
       return setupPrompt(game, folder) + (withInstructions ? `\n\nIf you can't open that file, here it is:\n\n${md}` : "");
     },
 
-    cancelConnect: () => set({ connecting: null }),
+    runSetup: async () => {
+      const now = get().connecting;
+      const app = desktop();
+      if (!now?.root || !app || get().setupRun) return;
+      const project = getProject(now.projectId);
+      set({ setupRun: { startedAt: Date.now(), lines: [] }, setupReport: null });
+      const off = app.setup.onProgress((line) => {
+        const run = get().setupRun;
+        if (run && run.lines.at(-1) !== line) set({ setupRun: { ...run, lines: [...run.lines, line] } });
+      });
+      try {
+        await hasWritePermission(now.root); // lets the app note which folder this is
+        const result = await app.setup.start(now.root.name, project?.name ?? now.root.name, project?.game?.folderLabel ?? "Art/Atelier");
+        set({ setupRun: null, setupReport: result.cancelled ? null : { ...result, projectId: now.projectId } });
+        if (result.ok) await connectFrom(now.projectId, now.root);
+      } finally {
+        off();
+        set({ setupRun: null });
+      }
+    },
+
+    cancelConnect: () => set({ connecting: null, setupReport: null }),
 
     checkHandshake: async () => {
       const { folder, project } = get();

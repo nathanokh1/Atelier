@@ -4,7 +4,8 @@
  *   npm --prefix desktop run build && npm --prefix desktop test
  * ATELIER_APP=/path/to/Atelier.app/Contents/MacOS/Atelier tests a packed app.
  */
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -19,11 +20,11 @@ const AGENT = `http://127.0.0.1:${AGENT_PORT}`;
 let dir = "";
 let app: ElectronApplication | undefined;
 
-async function open(): Promise<Page> {
+async function open(extra: Record<string, string> = {}): Promise<Page> {
   const packed = process.env.ATELIER_APP;
   app = await _electron.launch({
     ...(packed ? { executablePath: packed, args: [] } : { args: [root] }),
-    env: { ...(process.env as Record<string, string>), ATELIER_DATA_DIR: dir, ATELIER_PORT: PORT, ATELIER_AGENT_PORT: AGENT_PORT },
+    env: { ...(process.env as Record<string, string>), ATELIER_DATA_DIR: dir, ATELIER_PORT: PORT, ATELIER_AGENT_PORT: AGENT_PORT, ...extra },
   });
   const page = await app.firstWindow();
   await page.waitForURL("**/home");
@@ -177,7 +178,88 @@ test("a real game folder connects, and Atelier can still save there after a rest
   await page.getByRole("button", { name: /^Export 1 sprite/ }).click();
   await expect.poll(() => existsSync(path.join(game, "Art/Atelier/AtelierArt.swift"))).toBe(true);
   expect(readFileSync(path.join(game, "Art/Atelier/AtelierArt.swift"), "utf8")).toContain("paddle");
+  await close(); // the export may still be writing its last file
   rmSync(home, { recursive: true, force: true });
+});
+
+/** A Swift game in Git that has never met Atelier, dropped on a new project. */
+async function dropNewGame(mode: string, answer: number) {
+  const home = mkdtempSync(path.join(root, "../TestResults/game-"));
+  const game = path.join(home, "new-game");
+  mkdirSync(path.join(game, "New.xcodeproj"), { recursive: true });
+  writeFileSync(path.join(game, "New.xcodeproj/project.pbxproj"), "x");
+  writeFileSync(path.join(game, "Game.swift"), "// game\n");
+  const git = (...args: string[]) => execFileSync("git", ["-C", game, ...args], { encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "test@example.com");
+  git("config", "user.name", "Test");
+  git("add", "-A");
+  git("commit", "-qm", "start");
+  const page = await open({ ATELIER_CLAUDE: path.join(root, "tests/fake-claude.cjs"), FAKE_CLAUDE: mode });
+  await app!.evaluate(({ dialog }, response) => {
+    const g = globalThis as unknown as { said: string[] };
+    g.said = [];
+    dialog.showMessageBox = (async (o: { message: string; detail: string }) => { g.said.push(`${o.message} ${o.detail}`); return { response, checkboxChecked: false }; }) as never;
+  }, answer);
+  const said = () => app!.evaluate(() => (globalThis as unknown as { said: string[] }).said);
+  await page.goto(`http://127.0.0.1:${PORT}/studio`);
+  await page.getByLabel("New project name").fill("New Game");
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByText("Connect your game")).toBeVisible();
+  const box = (await page.getByText("Connect your game").boundingBox())!;
+  const cdp = await app!.context().newCDPSession(page);
+  for (const type of ["dragEnter", "dragOver", "drop"] as const) await cdp.send("Input.dispatchDragEvent", { type, x: box.x + 20, y: box.y + 10, data: { items: [], files: [game], dragOperationsMask: 1 } });
+  await expect(page.getByText("new-game needs a one-time setup")).toBeVisible();
+  return { page, game, git, said, start: page.getByRole("button", { name: /with Claude Code$/ }), done: () => rmSync(home, { recursive: true, force: true }) };
+}
+
+test("Claude Code sets a game up on its own branch, and Atelier connects when it finishes", async () => {
+  const { page, game, git, said, start, done } = await dropNewGame("done", 0);
+  // Work in progress is never mixed with Claude's.
+  writeFileSync(path.join(game, "Game.swift"), "// half done\n");
+  await start.click();
+  await expect(page.getByRole("alert").filter({ hasText: "aren't committed" })).toBeVisible();
+  expect(await said()).toEqual([]);
+  git("checkout", "--", ".");
+
+  await start.click();
+  await expect(page.getByText("Changing Game.swift")).toBeVisible();
+  await expect(page.getByText("Running your game's tests")).toBeVisible();
+  await expect.poll(() => existsSync(path.join(game, "Art/Atelier/atelier-handshake.json"))).toBe(true);
+  await page.waitForTimeout(3200);
+  await expect(page.getByText("Claude is setting up new-game…")).toBeVisible();
+  await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("I added AtelierKit and the tests passed.")).toBeVisible();
+  expect((await said())[0]).toContain(game);
+
+  expect(git("branch", "--show-current")).toBe("atelier-setup");
+  expect(git("status", "--porcelain")).toBe("");
+  expect(git("show", "main:Game.swift")).toBe("// game");
+  expect(git("show", "HEAD:Game.swift")).toContain("uses Atelier");
+  done();
+});
+
+test("Claude Code: saying no changes nothing, Stop stops it, and signed out says so", async () => {
+  let t = await dropNewGame("slow", 1);
+  await t.start.click();
+  await expect.poll(async () => (await t.said()).length).toBe(1);
+  await expect(t.start).toBeVisible();
+  expect(t.git("branch", "--show-current")).toBe("main");
+  expect(t.git("status", "--porcelain")).toBe("");
+  await app!.evaluate(({ dialog }) => { dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as never; });
+  await t.start.click();
+  await expect(t.page.getByText("Running your game's tests")).toBeVisible();
+  await t.page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(t.page.getByRole("alert").filter({ hasText: 'on the "atelier-setup" branch' })).toBeVisible();
+  await expect(t.page.getByRole("button", { name: "Try again with Claude Code" })).toBeVisible();
+  expect(t.git("show", "main:Game.swift")).toBe("// game");
+  t.done();
+  await close();
+
+  t = await dropNewGame("signed-out", 0);
+  await t.start.click();
+  await expect(t.page.getByRole("alert").filter({ hasText: "isn't signed in" })).toBeVisible();
+  t.done();
 });
 
 test("it refuses to show another program's page on its port", async () => {

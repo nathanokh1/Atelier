@@ -4,12 +4,29 @@ export interface DesktopKeys {
   openaiKey: string;
 }
 
+export interface SetupResult {
+  ok: boolean;
+  /** Said no in the confirmation: nothing happened. */
+  cancelled?: boolean;
+  message: string;
+  /** The branch the changes are on, and the one the game was on before. */
+  branch?: string;
+  from?: string;
+}
+
 export interface DesktopBridge {
   platform: string;
   /** The app's own agent server, apart from the one a browser copy uses. */
   agentUrl: string;
   /** Kept encrypted, with the encryption key in the system keychain. */
   keys: { load(): DesktopKeys; save(keys: DesktopKeys): void };
+  /** Claude Code, setting up a game by itself. Takes the name of a folder the page was given, never a path. */
+  setup: {
+    available(): Promise<boolean>;
+    start(folderName: string, game: string, artFolder: string): Promise<SetupResult>;
+    stop(): void;
+    onProgress(listener: (line: string) => void): () => void;
+  };
 }
 
 export function desktop(): DesktopBridge | undefined {

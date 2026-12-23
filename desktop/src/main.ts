@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import path from "node:path";
 import { app, BrowserWindow, Menu, dialog, ipcMain, safeStorage, screen, session, shell, utilityProcess, type IpcMainEvent, type MenuItemConstructorOptions, type UtilityProcess } from "electron";
+import { ClaudeSetup, findClaude } from "./claude-setup";
 import { KeyStore } from "./keys";
 
 const PORT = Number(process.env.ATELIER_PORT ?? 4320);
@@ -167,6 +168,32 @@ function wireKeys(): void {
   });
 }
 
+/** Folders the user gave the page, by name. Pages never see or send a path. */
+const folders = new Map<string, string>();
+
+const setup = new ClaudeSetup(async (dir, branch) => {
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    buttons: ["Set It Up", "Cancel"],
+    defaultId: 0,
+    cancelId: 1,
+    message: `Let Claude Code set up "${path.basename(dir)}"?`,
+    detail: `Folder: ${dir}\n\nClaude will change this game's code so it can use art from Atelier, and will build and test the game. The changes go on a new branch called "${branch}", so your current one stays as it is.\n\nThis uses your Claude plan and can take several minutes.`,
+  });
+  return response === 0;
+});
+
+function wireSetup(): void {
+  const trusted = (event: { senderFrame: { url: string } | null }) => isOurs(event.senderFrame?.url ?? "");
+  ipcMain.handle("setup:available", (event) => trusted(event) && findClaude() !== null);
+  ipcMain.handle("setup:start", async (event, name: unknown, game: unknown, art: unknown) => {
+    const dir = folders.get(String(name));
+    if (!trusted(event) || !dir) return { ok: false, message: "Choose the game's folder again." };
+    return setup.start(dir, String(game).slice(0, 80), String(art), (line) => { if (!event.sender.isDestroyed()) event.sender.send("setup:progress", line); });
+  });
+  ipcMain.on("setup:stop", (event) => { if (trusted(event)) setup.stop(); });
+}
+
 function wirePermissions(): void {
   const allowed = new Set(["fileSystem", "clipboard-read", "clipboard-sanitized-write", "fullscreen", "persistent-storage"]);
   session.defaultSession.setPermissionRequestHandler((contents, permission, done) => done(allowed.has(permission) && isOurs(contents.getURL())));
@@ -175,7 +202,12 @@ function wirePermissions(): void {
     done("deny");
     void dialog.showMessageBox({ type: "info", message: `Atelier can't use "${path.basename(details.path)}"`, detail: "That's a system folder or holds too much of your computer. Choose your game's own folder instead." });
   });
-  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin) => allowed.has(permission) && isOurs(origin));
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin, details) => {
+    const ok = allowed.has(permission) && isOurs(origin);
+    const seen = details as { filePath?: string; isDirectory?: boolean };
+    if (ok && permission === "fileSystem" && seen.isDirectory && seen.filePath) folders.set(path.basename(seen.filePath), seen.filePath);
+    return ok;
+  });
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -187,10 +219,11 @@ if (!app.requestSingleInstanceLock()) {
     win?.focus();
   });
   app.on("before-quit", () => { quitting = true; });
-  app.on("will-quit", () => { web?.kill(); agent?.kill(); });
+  app.on("will-quit", () => { setup.stop(); web?.kill(); agent?.kill(); });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
   void app.whenReady().then(async () => {
     wireKeys();
+    wireSetup();
     wirePermissions();
     buildMenu();
     try {

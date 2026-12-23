@@ -9,5 +9,15 @@ const bridge: DesktopBridge = {
     load: () => ipcRenderer.sendSync("keys:load"),
     save: ({ anthropicKey, openaiKey }) => ipcRenderer.sendSync("keys:save", { anthropicKey, openaiKey }),
   },
+  setup: {
+    available: () => ipcRenderer.invoke("setup:available"),
+    start: (folderName, game, artFolder) => ipcRenderer.invoke("setup:start", folderName, game, artFolder),
+    stop: () => ipcRenderer.send("setup:stop"),
+    onProgress: (listener) => {
+      const on = (_event: unknown, line: string) => listener(line);
+      ipcRenderer.on("setup:progress", on);
+      return () => ipcRenderer.off("setup:progress", on);
+    },
+  },
 };
 contextBridge.exposeInMainWorld("atelierDesktop", bridge);

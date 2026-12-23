@@ -4,7 +4,7 @@ summary: Choose your game's folder once. Atelier finds the art and sets up the r
 section: Connect a game
 order: 2
 minutes: 3
-tags: bap, folder, xcode, github, repo, setup, ATELIER.md, atelierkit, swift, chrome, permission, link
+tags: bap, folder, xcode, github, repo, setup, ATELIER.md, atelierkit, claude code, branch, swift, chrome, permission, link
 ---
 You need the Mac app, Chrome or Edge, and a Swift game.
 
@@ -30,7 +30,18 @@ You see a green **Connected**, and a line for each thing that's hooked up.
 
 ## If it says "needs a one-time setup"
 
-The game hasn't met Atelier before. Your AI can do the setup:
+The game hasn't met Atelier before. You do this once per game.
+
+**In the Mac app,** click **Set it up with Claude Code**. You need Claude Code installed and signed in.
+
+- Your game has to be in Git, with nothing uncommitted.
+- Atelier shows you the folder and asks before it starts.
+- Claude works on a new branch called `atelier-setup`, so your current branch stays as it is.
+- It takes several minutes and uses your Claude plan. You can press **Stop** at any time.
+
+When it's done, Atelier connects and tells you what changed. Merge the branch when you're happy with it.
+
+**In a browser, or with another AI:**
 
 1. Click **Copy for Claude Code**, or **Copy for another AI**.
 2. Open your AI in the game's folder and paste.
