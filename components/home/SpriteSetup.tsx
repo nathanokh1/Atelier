@@ -23,7 +23,7 @@ export function SpriteSetup({
   onCreate: (draft: { name: string; width: number; height: number; category: string; projectId?: string; palette?: string[]; grid?: number[][] }) => void;
   onSaved: () => void;
 }) {
-  const [tab, setTab] = useState<"blank" | "image" | "ai">(initialProjectId ? "blank" : "ai");
+  const [tab, setTab] = useState<"blank" | "image" | "ai">("blank");
   const [name, setName] = useState("ball");
   const [projectId, setProjectId] = useState(initialProjectId ?? projects[0]?.id ?? "");
   const [category, setCategory] = useState("Item");

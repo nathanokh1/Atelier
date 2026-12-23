@@ -6,8 +6,8 @@ import Link from "next/link";
 import { Gamepad2, Image as ImageIcon, LayoutGrid, Sparkles } from "lucide-react";
 import { loadSession, SessionRecord } from "@/state/persistence";
 import { setHomeIntent, type HomeIntent } from "@/state/home-intent";
+import { RecentCard } from "@/components/home/RecentCard";
 import { SpriteSetup } from "@/components/home/SpriteSetup";
-import { GenerateFlow } from "@/components/home/GenerateFlow";
 import { ConnectionStatus, FolderStatus, ProjectLinkDialog } from "@/components/home/ProjectLink";
 import { SpriteProject, createGameProject, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange } from "@/state/projects";
 import { createStudioSprite, studioPath } from "@/state/studio";
@@ -66,13 +66,10 @@ export default function StudioHomePage() {
         </section>
         <section>
           <h2 className="text-base font-semibold">Recent <span className="text-xs font-normal text-ink-faint">Autosaved in this browser</span></h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {recent?.docs.length ? recent.docs.map((doc) => (
-              <button key={doc.id} type="button" onClick={() => open({ kind: "tab", id: doc.id })} className="rounded-xl border border-panel-border bg-panel px-3 py-3 text-left">
-                <div className="font-medium">{doc.name}</div>
-                <div className="text-xs text-ink-faint">Saved in this browser</div>
-              </button>
-            )) : <p className="text-sm text-ink-dim">Nothing saved yet.</p>}
+              <RecentCard key={doc.id} doc={doc} projects={projects} onOpen={() => open({ kind: "tab", id: doc.id })} />
+            )) : <p className="col-span-full text-sm text-ink-dim">Nothing saved yet.</p>}
           </div>
         </section>
         <section>

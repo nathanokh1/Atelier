@@ -1,4 +1,4 @@
-import { addSpend, aiConnected, capStatus, loadAi, type AiSettings } from "./ai-settings";
+import { activeProviders, addSpend, capStatus, loadAi, type AiProvider, type AiSettings } from "./ai-settings";
 
 export interface DrawRequest {
   prompt: string;
@@ -34,14 +34,14 @@ export function drawCents(model: AiSettings["model"] | "openai", input: number, 
  * come from Settings > AI providers, the monthly cap is checked and spent
  * here, and the key goes only to Atelier's own /api/sprite-draft for this
  * request. Callers put the result on the Review page, never straight into
- * the Library.
+ * the Library. With two providers on, callers ask once per provider
+ * (activeProviders) at the same time, so neither waits for the other.
  */
-export async function drawSprite(req: DrawRequest): Promise<DrawResult> {
+export async function drawSprite(req: DrawRequest, use?: AiProvider): Promise<DrawResult> {
   const ai = loadAi();
-  if (!aiConnected(ai)) return { needKey: true, error: "Set up AI first." };
+  const provider = use ?? activeProviders(ai)[0];
+  if (!provider || !activeProviders(ai).includes(provider)) return { needKey: true, error: "Set up AI first." };
   if (capStatus(ai).blocked) return { error: "This month's AI cap is used. Raise it in Settings before drawing." };
-  const claude = ai.useAnthropic && ai.anthropicKey.startsWith("sk-ant-");
-  const provider = claude ? "anthropic" : "openai";
   const model = ai.model === "sonnet" ? "claude-sonnet-5-5" : "claude-haiku-4-5";
   try {
     const res = await fetch("/api/sprite-draft", {

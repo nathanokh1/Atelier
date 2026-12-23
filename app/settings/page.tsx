@@ -109,12 +109,12 @@ export default function SettingsPage() {
                       Use for AI
                     </label>
                   </div>
-                  <p className="mt-2 text-sm text-ink-dim">One saved provider is enough. When both are on, Generate uses Claude.</p>
+                  <p className="mt-2 text-sm text-ink-dim">One saved provider is enough. When both are on, both draw every draft side by side and you pick one. That costs two draws.</p>
                   <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-ink-dim">
                     <li>Open <a className="text-accent underline" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">OpenAI API keys</a> and sign in.</li>
                     <li>Create a secret key named Atelier and copy it. It starts with <span className="font-mono">sk-</span>.</li>
                     <li>Add billing on <a className="text-accent underline" href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noreferrer">OpenAI billing</a> if the platform asks.</li>
-                    <li>Paste the key below and press Test and save. Check Use for AI.</li>
+                    <li>Paste the key below and press Test and save. Leave Use for AI checked.</li>
                   </ol>
                   <p className="mt-3 font-mono text-sm">{settings.openaiKey ? maskKey(settings.openaiKey) : "No key saved"}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -140,7 +140,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="rounded-2xl border border-panel-border bg-panel p-4 text-sm text-ink-dim">
                   <h2 className="font-semibold text-ink">Where your key is kept</h2>
-                  <p className="mt-2">Saved in this browser only. Each draw sends the key for the provider in use and does not store it on an Atelier server.</p>
+                  <p className="mt-2">Saved in this browser only. Each draw sends the key for each provider in use and does not store it on an Atelier server.</p>
                 </div>
               </section>
             </div>
