@@ -1,12 +1,14 @@
 import type { PixelImage } from "../file-io/pixel-ops";
-import type { SliceRect } from "./types";
+import type { SliceMiddle, SliceRect } from "./types";
 
 /**
  * Stretch a 9-Slice image to `width` × `height`: corners stay as drawn, edges
  * repeat along one axis, the center repeats along both. Repeating (not
- * scaling) keeps pixel art crisp. AtelierKit uses the same rule.
+ * scaling) keeps pixel art crisp. AtelierKit uses the same rule. "stretch"
+ * spreads the middle's pixels over the space instead (nearest pixel); AtelierKit
+ * doesn't do that yet, so exports warn about it.
  */
-export function renderNineSlice(image: PixelImage, slice: SliceRect, width: number, height = image.height): PixelImage {
+export function renderNineSlice(image: PixelImage, slice: SliceRect, width: number, height = image.height, middle: SliceMiddle = "repeat"): PixelImage {
   const out = new Uint8ClampedArray(width * height * 4);
   const left = slice.x, right = image.width - slice.x - slice.width;
   const top = slice.y, bottom = image.height - slice.y - slice.height;
@@ -14,6 +16,7 @@ export function renderNineSlice(image: PixelImage, slice: SliceRect, width: numb
     if (t < start) return t;
     if (t >= size - end) return srcSize - (size - t);
     if (mid <= 0) return Math.min(srcSize - 1, start);
+    if (middle === "stretch") return start + Math.floor(((t - start) * mid) / (size - start - end));
     return start + ((t - start) % mid);
   };
   for (let y = 0; y < height; y++) {
@@ -28,4 +31,9 @@ export function renderNineSlice(image: PixelImage, slice: SliceRect, width: numb
     }
   }
   return { width, height, data: out };
+}
+
+/** Names for the widths a game asks for, next to the size it's drawn at. */
+export function widthLabel(width: number, drawn: number): string {
+  return width < drawn ? "Shrink" : width > drawn ? "Wide" : "Normal";
 }

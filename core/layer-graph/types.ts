@@ -107,6 +107,7 @@ export interface GameSpriteMetaData {
     height: number;
     widths?: number[];
     slice?: { x: number; y: number; width: number; height: number };
+    middle?: "repeat" | "stretch";
     states?: string[];
     parts?: { name: string; shared?: string }[];
     recolor?: string;

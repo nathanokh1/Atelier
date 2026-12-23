@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { AdjustmentOptions, BlendMode, EditorEngine, FilterKind, Renderer, ToolId } from "@/core";
 import { useSettings } from "./settings-store";
+import { loadHandshake } from "./projects";
 import {
   deleteDocBlob,
   loadDocBlob,
@@ -15,7 +16,8 @@ import {
 } from "./persistence";
 import { LayerGraph, loadProject } from "@/core";
 import type { DocumentMeta, Palette } from "@/core";
-import { HandshakeSprite, SlotSpec, starterLayers } from "@/core/game";
+import { HandshakeSprite, SharedArt, SlotSpec, compositeFrame, sharedPartImage, starterLayers } from "@/core/game";
+import { readPixelImage } from "@/core/tools/pixel-draw-tool";
 
 /** A single open document (tab). Engines are heavy/non-serializable, so they
  * live outside the reactive store; the store only mirrors id + name for the UI. */
@@ -78,6 +80,26 @@ export async function gameArtSnapshot(projectId: string, slot: string): Promise<
   const graph = new LayerGraph();
   await loadProject(blob, graph);
   return { graph, blob };
+}
+
+/**
+ * Current art for `slot`'s shared parts, in that sprite's own colors. Shared
+ * sprites never drawn in Atelier are left out: the game's coded pixels are
+ * already on the layer.
+ */
+export async function sharedArtFor(projectId: string, slot: string, spec: Pick<SlotSpec, "parts">): Promise<SharedArt> {
+  const out: SharedArt = new Map();
+  const parts = (spec.parts ?? []).filter((p) => p.shared);
+  if (!parts.length) return out;
+  const coded = (await loadHandshake(projectId))?.sprites ?? [];
+  for (const part of parts) {
+    const name = part.shared!;
+    const open = openGameDocs().find((d) => d.projectId === projectId && d.slot === name);
+    const graph = open ? open.engine.graph : (await gameArtSnapshot(projectId, name))?.graph;
+    const frame = graph?.getFrames()[0];
+    if (graph && frame) out.set(part.name, sharedPartImage(compositeFrame(graph, frame.id, readPixelImage), part, coded.find((s) => s.name === slot), coded));
+  }
+  return out;
 }
 
 function newId(): string {
@@ -414,6 +436,20 @@ export const useEditor = create<EditorState>((set, get) => {
     return id;
   };
 
+  /** A Parts sprite always shows the current art of the sprites it shares. */
+  const syncSharedParts = async (id: string) => {
+    const engine = docEntries.get(id)?.engine;
+    const game = engine && gameOf(engine);
+    if (!engine || !game?.spec.parts?.some((p) => p.shared)) return;
+    const art = await sharedArtFor(game.projectId, game.slot, game.spec).catch(() => null);
+    if (!art || docEntries.get(id)?.engine !== engine) return;
+    const parts = game.spec.parts.flatMap((p) => {
+      const image = p.shared ? art.get(p.name) : undefined;
+      return image ? [{ layer: p.name, image }] : [];
+    });
+    if (engine.updateSharedParts(parts)) scheduleAutosave(id);
+  };
+
   const activateDoc = (id: string) => {
     const entry = docEntries.get(id);
     const renderer = sharedRenderer;
@@ -455,6 +491,7 @@ export const useEditor = create<EditorState>((set, get) => {
     rebuildDocsView();
     get().refresh();
     get().setWorkspace(entry.engine.graph.getKind() === "sprite" ? "pixel" : "photo");
+    void syncSharedParts(id);
   };
 
   return {

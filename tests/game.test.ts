@@ -14,6 +14,11 @@ import {
   TRANSPARENT_INDEX,
   buildArtSprite,
   buildExportBatch,
+  SlotSpec,
+  sharedBy,
+  sharedPartImage,
+  spriteFingerprint,
+  widthLabel,
   bytesToBase64,
   codedParts,
   developerInstructions,
@@ -117,6 +122,8 @@ test("a handshake creates slots with the right types", () => {
   const again = mergeSlots([{ ...slots[0], status: "ready", docId: "d1" }], parsed);
   assert.equal(again[0].status, "ready");
   assert.equal(again[0].docId, "d1");
+  const stretched = mergeSlots([{ ...slots[0], spec: { ...slots[0].spec!, middle: "stretch" } }], parsed);
+  assert.equal(stretched[0].spec!.middle, "stretch", "a new handshake keeps the Middle choice");
 });
 
 test("bad handshakes fail with a readable message", () => {
@@ -142,6 +149,48 @@ test("the paddle previews at 22, 32 and 48 with its caps intact", () => {
     assert.deepEqual(at(w - 4), [0, 0, 255]);
     assert.deepEqual(at(w - 1), [255, 0, 0]);
   }
+});
+
+test("Middle: stretch spreads the middle, keeps the caps, and warns that the game still repeats", () => {
+  // 6 wide: 1 px caps, middle red red blue blue.
+  const row = ["#ffffff", "#ff0000", "#ff0000", "#0000ff", "#0000ff", "#ffffff"];
+  const img = image(6, 1, (x) => row[x]);
+  const slice = { x: 1, y: 0, width: 4, height: 1 };
+  const reds = (out: PixelImage) => Array.from({ length: out.width }, (_, x) => (out.data[x * 4] === 255 && out.data[x * 4 + 2] === 0 ? "r" : out.data[x * 4] === 0 ? "b" : "w")).join("");
+  assert.equal(reds(renderNineSlice(img, slice, 10)), "wrrbbrrbbw");
+  assert.equal(reds(renderNineSlice(img, slice, 10, 1, "stretch")), "wrrrrbbbbw");
+  assert.equal(reds(renderNineSlice(img, slice, 4, 1, "stretch")), "wrbw");
+  assert.deepEqual([22, 32, 48].map((w) => widthLabel(w, 32)), ["Shrink", "Normal", "Wide"]);
+
+  const doc = sprite(6, 1, [{ name: "Sprite", frames: [img] }]);
+  const base: SlotSpec = { type: "nineSlice", width: 6, height: 1, slice };
+  const repeat = buildArtSprite(doc, { ...base, middle: "repeat" }, PALETTE, read);
+  const plain = buildArtSprite(doc, base, PALETTE, read);
+  const stretch = buildArtSprite(doc, { ...base, middle: "stretch" }, PALETTE, read);
+  assert.equal(spriteFingerprint(repeat.sprite!, []), spriteFingerprint(plain.sprite!, []), "repeat keeps old fingerprints");
+  assert.notEqual(spriteFingerprint(stretch.sprite!, []), spriteFingerprint(plain.sprite!, []));
+  assert.match(stretch.warnings.join(), /AtelierKit still repeats/);
+  const swift = generateSwift({ format: "atelier-art", version: 1, game: "g", palette: [], sprites: { p: stretch.sprite! } });
+  assert.doesNotMatch(swift, /middle/, "AtelierKit has no such argument yet, so the game must still build");
+});
+
+test("editing a shared sprite changes every sprite that uses it", () => {
+  const slots = mergeSlots([], handshake);
+  assert.deepEqual(sharedBy(slots, "pill.shell.good"), ["pill.icon.slow"]);
+  assert.deepEqual(sharedBy(slots, "paddle"), []);
+  const old = image(4, 2, () => "#00ff00"), icon = image(4, 2, (x, y) => (x === 1 && y === 0 ? "#000000" : null));
+  const doc = sprite(4, 2, [{ name: "shell", frames: [old] }, { name: "icon", frames: [icon] }]);
+  const spec = slotSpec(slots.find((s) => s.name === "pill.icon.slow")!);
+  const art = buildArtSprite(doc, spec, PALETTE, read, new Map([["shell", image(4, 2, () => "#0000ff")]]));
+  assert.deepEqual(art.sprite?.parts?.[0].pixels, [8, 3], "the shared part is the edited shell");
+  assert.deepEqual(art.sprite?.frames[0].pixels, [1, 3, 1, 0, 6, 3], "and so is the combined sprite");
+
+  // This pill draws the green shell in red: an edit to the shape arrives in red, new colors as drawn.
+  const pill = { ...handshake.sprites[3], partImages: [{ name: "shell", rgba: bytesToBase64(image(4, 2, () => "#ff0000").data) }] };
+  const edited = image(4, 2, (x) => (x === 0 ? null : x === 1 ? "#ffffff" : "#00ff00"));
+  const mine = sharedPartImage(edited, pill.parts![0], pill, handshake.sprites);
+  assert.deepEqual([0, 1, 2].map((x) => [...mine.data.slice(x * 4, x * 4 + 4)]), [[0, 0, 0, 0], [255, 255, 255, 255], [255, 0, 0, 255]]);
+  assert.deepEqual(sharedPartImage(edited, pill.parts![0], handshake.sprites[3], handshake.sprites).data, edited.data, "no colors of its own: as drawn");
 });
 
 test("buildArtSprite follows each type", () => {

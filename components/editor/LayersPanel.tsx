@@ -29,6 +29,7 @@ import { Slider } from "@/components/ui/Slider";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/ContextMenu";
 import { cn } from "@/components/ui/cn";
+import { countSprites, useOpenShared, useSharedCount } from "@/components/game/TypeEditors";
 import { AdjustmentsPanel } from "./AdjustmentsPanel";
 import { AiToolsPanel } from "./AiToolsPanel";
 import { PalettePanel } from "./PalettePanel";
@@ -51,6 +52,13 @@ const BLEND_MODES: BlendMode[] = [
 ];
 
 /** "sprite": just the layer list and its buttons (the Sprite editor's sidebar supplies the rest). */
+/** Layers of a Parts sprite that come from another sprite: layer name to that sprite's name (NOK-310). */
+function useSharedLayers(on: boolean): Map<string, string> {
+  const engine = useEditor((s) => s.engine);
+  const parts = on ? engine?.graph.getMeta().game?.spec.parts ?? [] : [];
+  return new Map(parts.flatMap((p) => (p.shared ? [[p.name, p.shared] as const] : [])));
+}
+
 export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite" } = {}) {
   const sprite = variant === "sprite";
   const layers = useEditor((s) => s.layers);
@@ -76,9 +84,17 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
   const maskEditLayerId = useEditor((s) => s.maskEditLayerId);
   const copy = useEditor((s) => s.copy);
   const cut = useEditor((s) => s.cut);
+  const shared = useSharedLayers(sprite);
+  const [notice, setNotice] = useState<string | null>(null);
   const paste = useEditor((s) => s.paste);
 
   const [menu, setMenu] = useState<{ x: number; y: number; layerId: string } | null>(null);
+
+  // A shared layer has one source: unlocking it here would make a copy the next sync replaces.
+  const lockOrExplain = (layer: { id: string; name: string; locked: boolean }) => {
+    if (layer.locked && shared.has(layer.name)) setNotice((n) => (n === layer.name ? null : layer.name));
+    else toggleLock(layer.id);
+  };
 
   const openMenu = (e: React.MouseEvent, layerId: string) => {
     e.preventDefault();
@@ -126,7 +142,7 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
         ? [{ label: "Delete mask", separator: true, onClick: () => removeLayerMask() } as ContextMenuItem]
         : []),
       { label: layer.visible ? "Hide" : "Show", separator: true, onClick: () => toggleVisibility(layer.id) },
-      { label: layer.locked ? "Unlock" : "Lock", onClick: () => toggleLock(layer.id) },
+      { label: layer.locked ? "Unlock" : "Lock", onClick: () => lockOrExplain(layer) },
       { label: "Delete", icon: <Trash2 size={13} />, danger: true, separator: true, onClick: () => deleteLayer(layer.id) },
     ];
   };
@@ -419,7 +435,7 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      toggleLock(layer.id);
+                      lockOrExplain(layer);
                     }}
                     className={cn(
                       "text-ink-dim hover:text-ink",
@@ -475,6 +491,9 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
                     {layer.name}
                   </span>
                 )}
+                {shared.has(layer.name) && (
+                  <span className="shrink-0 rounded bg-[#3a2a20] px-1.5 py-0.5 text-[10px] text-[#ffb38a]" title={`Drawn once in ${shared.get(layer.name)}`}>shared</span>
+                )}
 
                 <button
                   onClick={(e) => {
@@ -490,6 +509,7 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
                   <Trash2 size={14} />
                 </button>
               </li>
+              {notice === layer.name && shared.has(layer.name) && <SharedNotice name={shared.get(layer.name)!} />}
               {dragId && dragId !== layer.id && dropIns === layers.length && index === layers.length - 1 && (
                 <div className="mx-1 mt-1 h-0.5 rounded-full bg-accent" />
               )}
@@ -501,6 +521,23 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
 
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} items={menuItems()} onClose={() => setMenu(null)} />
+      )}
+    </div>
+  );
+}
+
+/** Why a shared layer stays locked, and where to change it. */
+function SharedNotice({ name }: { name: string }) {
+  const projectId = useEditor((s) => s.engine?.graph.getMeta().game?.projectId ?? null);
+  const count = useSharedCount(name);
+  const openShared = useOpenShared();
+  return (
+    <div role="status" className="mx-1 mt-1 rounded-md bg-[#3a2a20] px-2 py-1.5 text-[11px] text-[#ffb38a]">
+      <p>Drawn once in {name}. Editing it changes {countSprites(count)}.</p>
+      {projectId && (
+        <button type="button" className="mt-1 rounded border border-[#ffb38a]/50 px-2 py-0.5 hover:brightness-125" onClick={() => openShared(projectId, name)}>
+          Edit {name}
+        </button>
       )}
     </div>
   );

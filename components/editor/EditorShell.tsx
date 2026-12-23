@@ -29,6 +29,7 @@ import { getActiveProjectId } from "@/state/projects";
 import { SANDBOX_ID, createStudioSprite, studioPath } from "@/state/studio";
 import { takeHomeIntent } from "@/state/home-intent";
 import { PixelOptionsBar } from "./PixelOptionsBar";
+import { SliceOverlay, SliceStrip, SpriteTypeBar, useFitWithStrips } from "@/components/game/TypeEditors";
 
 /**
  * The editor. "photo" is the photo editor at /editor (decision 26: photo only,
@@ -41,6 +42,8 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
   const [settingsOpen, setSettingsOpen] = useState(false);
   const spriteView = useSpriteView((s) => s.view);
   const ready = useEditor((s) => s.ready);
+  const canvasBox = useRef<HTMLDivElement>(null);
+  useFitWithStrips(canvasBox);
   useEffect(() => {
     if (!ready || sprite) return;
     const raw = sessionStorage.getItem("atelier-intent");
@@ -342,9 +345,14 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
         <PixelOptionsBar docked />
         <div className="flex min-h-0 flex-1">
           <Toolbar />
-          <main className="relative min-w-0 flex-1">
-            <CanvasViewport />
-            <OnboardingHints variant="sprite" />
+          <main className="flex min-w-0 flex-1 flex-col">
+            <SpriteTypeBar />
+            <div ref={canvasBox} className="relative min-h-0 flex-1">
+              <CanvasViewport />
+              <SliceOverlay />
+              <OnboardingHints variant="sprite" />
+            </div>
+            <SliceStrip />
           </main>
           <SpriteSidebar />
         </div>

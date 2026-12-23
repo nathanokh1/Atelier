@@ -36,6 +36,9 @@ export interface SliceRect {
   height: number;
 }
 
+/** How a 9-Slice middle fills extra width: repeat its pixels, or stretch them (nearest pixel). */
+export type SliceMiddle = "repeat" | "stretch";
+
 export interface SlotPart {
   name: string;
   /** Name of another slot whose pixels this part reuses (drawn once, locked here). */
@@ -57,6 +60,8 @@ export interface SlotSpec {
   widths?: number[];
   /** nineSlice: the stretchable center. */
   slice?: SliceRect;
+  /** nineSlice: how the middle fills. Missing means repeat. */
+  middle?: SliceMiddle;
   /** states: state names, in frame order. */
   states?: string[];
   /** parts: one layer per part, bottom to top. */
@@ -139,6 +144,8 @@ export interface ArtSprite {
   frames: ArtFrame[];
   tags?: ArtTag[];
   slice?: SliceRect;
+  /** Only written for stretch, so existing art keeps its fingerprint. */
+  middle?: "stretch";
   widths?: number[];
   states?: string[];
   parts?: ArtPart[];

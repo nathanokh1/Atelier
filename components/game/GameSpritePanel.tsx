@@ -9,36 +9,20 @@ import {
   SLOT_STATUS_LABEL,
   SPRITE_TYPE_HELP,
   SPRITE_TYPE_LABEL,
-  SliceRect,
   SlotSpec,
   hexToRgba32,
   indexesToRgba,
   quantize,
-  renderNineSlice,
+  sharedBy,
 } from "@/core/game";
 import { useEditor } from "@/state/editor-store";
 import { useGame } from "@/state/game-store";
 import { cn } from "@/components/ui/cn";
 import { PixelPreview, fitScale } from "./PixelPreview";
+import { useSliceDraft } from "@/state/slice-draft-store";
 import { StatusChip, TypeBadge } from "./badges";
-
-/** Re-render when the document changes (pixels, frames, meta). */
-function useGraphTick(engine: EditorEngine | null): number {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!engine) return;
-    let raf = 0;
-    const unsub = engine.graph.subscribe(() => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => setTick((t) => t + 1));
-    });
-    return () => {
-      cancelAnimationFrame(raf);
-      unsub();
-    };
-  }, [engine]);
-  return tick;
-}
+import { Guide, countSprites, moveGuide, showState, sliceOf, useOpenShared } from "./TypeEditors";
+import { useGraphTick } from "./useGraphTick";
 
 export function GameSpritePanel({ embedded = false }: { embedded?: boolean } = {}) {
   const engine = useEditor((s) => s.engine);
@@ -95,10 +79,10 @@ export function GameSpritePanel({ embedded = false }: { embedded?: boolean } = {
       )}
       {!slot && <p className="px-4 py-3 text-[11px] text-ink-faint">This sprite belongs to a game that isn&apos;t connected here. Statuses show once it is.</p>}
 
-      <div className="px-4 py-3">
+      <div data-type-editor className="px-4 py-3">
         {spec.type === "nineSlice" && <NineSliceEditor engine={engine} spec={spec} onChange={setSpec} />}
         {spec.type === "states" && <StatesEditor engine={engine} spec={spec} palette={handshake?.palette ?? null} />}
-        {spec.type === "parts" && <PartsEditor engine={engine} spec={spec} />}
+        {spec.type === "parts" && <PartsEditor engine={engine} spec={spec} projectId={game.projectId} />}
         {spec.type === "frames" && <FramesEditor engine={engine} />}
         {spec.type === "fixed" && <FixedPreview engine={engine} />}
       </div>
@@ -119,13 +103,12 @@ function FixedPreview({ engine }: { engine: EditorEngine }) {
 
 // ---- 9-Slice ---------------------------------------------------------------
 
-type Guide = "left" | "right" | "top" | "bottom";
-
 function NineSliceEditor({ engine, spec, onChange }: { engine: EditorEngine; spec: SlotSpec; onChange: (s: SlotSpec, label: string) => void }) {
   const img = frameImage(engine);
-  const committed: SliceRect = spec.slice ?? { x: 0, y: 0, width: spec.width, height: spec.height };
-  const [draft, setDraft] = useState<SliceRect | null>(null);
-  const slice = draft ?? committed;
+  // The draft is shared with the canvas lines and the width previews, so all three move together.
+  const draft = useSliceDraft((s) => s.slice);
+  const setDraft = useSliceDraft((s) => s.setSlice);
+  const slice = draft ?? sliceOf(spec);
   const drag = useRef<Guide | null>(null);
   const box = useRef<HTMLDivElement>(null);
   if (!img) return null;
@@ -135,13 +118,8 @@ function NineSliceEditor({ engine, spec, onChange }: { engine: EditorEngine; spe
   const move = (e: React.PointerEvent) => {
     if (!drag.current || !box.current) return;
     const r = box.current.getBoundingClientRect();
-    const px = Math.round((e.clientX - r.left) / scale), py = Math.round((e.clientY - r.top) / scale);
-    const e2 = { ...edges };
-    if (drag.current === "left") e2.left = Math.max(0, Math.min(px, e2.right - 1));
-    if (drag.current === "right") e2.right = Math.min(img.width, Math.max(px, e2.left + 1));
-    if (drag.current === "top") e2.top = Math.max(0, Math.min(py, e2.bottom - 1));
-    if (drag.current === "bottom") e2.bottom = Math.min(img.height, Math.max(py, e2.top + 1));
-    setDraft({ x: e2.left, y: e2.top, width: e2.right - e2.left, height: e2.bottom - e2.top });
+    const vertical = drag.current === "left" || drag.current === "right";
+    setDraft(moveGuide(slice, drag.current, (vertical ? e.clientX - r.left : e.clientY - r.top) / scale, img));
   };
   const end = () => {
     if (drag.current && draft) onChange({ ...spec, slice: draft }, "Move slice guide");
@@ -166,7 +144,6 @@ function NineSliceEditor({ engine, spec, onChange }: { engine: EditorEngine; spe
       </div>
     );
   };
-  const widths = spec.widths?.length ? spec.widths : [spec.width];
   return (
     <div className="space-y-3">
       <p className="text-xs font-medium text-ink">Slice</p>
@@ -177,18 +154,6 @@ function NineSliceEditor({ engine, spec, onChange }: { engine: EditorEngine; spe
       <p className="font-mono text-[11px] text-ink-faint">
         caps {slice.x} | {img.width - slice.x - slice.width} px · center {slice.width}×{slice.height} at {slice.x},{slice.y}
       </p>
-      <p className="pt-1 text-xs font-medium text-ink">Every width the game asks for</p>
-      <div className="space-y-2">
-        {widths.map((w) => {
-          const out = renderNineSlice(img, slice, w);
-          return (
-            <div key={w} className="flex items-center gap-2">
-              <span className="w-8 text-right font-mono text-[11px] text-ink-faint">{w}</span>
-              <PixelPreview image={out} scale={Math.max(1, Math.min(4, Math.floor(200 / w)))} />
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -225,7 +190,8 @@ function StatesEditor({ engine, spec, palette }: { engine: EditorEngine; spec: S
             <button
               key={name}
               disabled={!frame}
-              onClick={() => frame && engine.showFrame(frame.id)}
+              aria-pressed={frame?.id === active}
+              onClick={() => showState(engine, i)}
               className={cn("flex flex-col items-center gap-1 rounded-lg border p-2 text-[11px]", frame?.id === active ? "border-[#ffb38a] bg-[#3a2a20]" : "border-panel-border bg-panel-sunken hover:border-ink-faint", !frame && "opacity-50")}
             >
               {img ? <PixelPreview image={img} scale={fitScale(img.width, img.height, 100, 48)} /> : <span className="py-3 text-ink-faint">No cel</span>}
@@ -237,10 +203,7 @@ function StatesEditor({ engine, spec, palette }: { engine: EditorEngine; spec: S
       {missing > 0 && (
         <button
           className="flex items-center gap-1 rounded-md bg-panel-sunken px-2 py-1 text-xs text-ink-dim hover:text-ink"
-          onClick={() => {
-            engine.showFrame(engine.graph.getFrames()[engine.graph.getFrames().length - 1].id);
-            for (let i = 0; i < missing; i++) engine.addFrame();
-          }}
+          onClick={() => showState(engine, states.length - 1)}
         >
           <Plus size={12} /> Add {missing} missing cel{missing === 1 ? "" : "s"}
         </button>
@@ -264,7 +227,9 @@ function StatesEditor({ engine, spec, palette }: { engine: EditorEngine; spec: S
 
 // ---- Parts -----------------------------------------------------------------
 
-function PartsEditor({ engine, spec }: { engine: EditorEngine; spec: SlotSpec }) {
+function PartsEditor({ engine, spec, projectId }: { engine: EditorEngine; spec: SlotSpec; projectId: string }) {
+  const project = useGame((s) => s.project);
+  const openShared = useOpenShared();
   const parts = spec.parts ?? [];
   const layers = engine.graph.getLayersBottomUp().filter((l) => l.type === "raster");
   const frameId = engine.graph.getFrames()[0]?.id;
@@ -311,12 +276,20 @@ function PartsEditor({ engine, spec }: { engine: EditorEngine; spec: SlotSpec })
               >
                 <span className="font-mono text-ink">{p.name}</span>
                 {p.shared && (
-                  <span className="ml-auto flex items-center gap-1 text-[10px] text-ink-faint" title="Drawn once and shared; locked here">
-                    <Lock size={10} /> {p.shared}
+                  <span className="ml-auto flex items-center gap-1 text-[10px] text-ink-faint" title={`Drawn once in ${p.shared}; locked here`}>
+                    <Lock size={10} /> shared · locked
                   </span>
                 )}
                 {!layer && <span className="ml-auto text-[10px] text-amber-300">no layer</span>}
               </button>
+              {p.shared && project && (
+                <div className="mt-1 px-2 text-[11px] text-ink-faint">
+                  <p>Shared by {countSprites(sharedBy(project.slots, p.shared).length)}. Change it once and they all change.</p>
+                  <button type="button" onClick={() => openShared(projectId, p.shared!)} className="mt-1 rounded-md border border-panel-border bg-panel-sunken px-2 py-1 text-ink-dim hover:text-ink">
+                    Edit {p.shared}
+                  </button>
+                </div>
+              )}
             </li>
           );
         })}
