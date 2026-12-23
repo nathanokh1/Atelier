@@ -286,8 +286,9 @@ export class Renderer {
   fitToView(): void {
     if (!this.app || !this.graph) return;
     const { width: cw, height: ch } = this.graph.getCanvasSize();
-    const vw = this.app.renderer.width / (window.devicePixelRatio || 1);
-    const vh = this.app.renderer.height / (window.devicePixelRatio || 1);
+    // Pixi's screen is already in CSS pixels: dividing by devicePixelRatio
+    // again put the document in the top-left quarter on Retina screens.
+    const { width: vw, height: vh } = this.app.screen;
     const continuous = Math.min(vw / cw, vh / ch) * 0.9;
     const zoom = this.graph.getKind() === "sprite" ? fitSpriteZoom(continuous) : continuous;
     this.view = {

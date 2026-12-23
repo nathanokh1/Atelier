@@ -53,7 +53,7 @@ export default function StudioHomePage() {
           }}
         />
         <button type="button" className="text-sm text-ink-dim" onClick={() => openRef.current?.click()}>Open file</button>
-        <Link href="/help" className="text-sm text-ink-dim">Help</Link>
+        <Link href="/help" className="text-sm text-ink-dim">Learn</Link>
       </header>
       <main className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
         <section>

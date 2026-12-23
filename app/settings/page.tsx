@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PlaceNote } from "@/components/help/PlaceNote";
 import Link from "next/link";
 import { ConnectionsPanel } from "@/components/home/ConnectionsPanel";
 import { addSpend, capStatus, loadAi, maskKey, saveAi, type AiSettings } from "@/components/home/ai-settings";
@@ -63,6 +64,7 @@ export default function SettingsPage() {
       <header className="flex items-center gap-3 border-b border-panel-border bg-panel px-4 py-3">
         <Link href="/home" className="font-semibold">Atelier</Link>
         <span className="text-sm text-ink-faint">Settings</span>
+        <Link href={`/help/${section === "ai" ? "add-your-ai-key" : "connect-claude-code"}`} target="_blank" className="ml-auto text-sm text-ink-dim hover:text-ink">Help with this page</Link>
       </header>
       <div className="grid min-h-[calc(100dvh-52px)] md:grid-cols-[200px_1fr]">
         <aside className="border-r border-panel-border p-3 text-sm">
@@ -141,6 +143,7 @@ export default function SettingsPage() {
                 <div className="rounded-2xl border border-panel-border bg-panel p-4 text-sm text-ink-dim">
                   <h2 className="font-semibold text-ink">Where your key is kept</h2>
                   <p className="mt-2">Saved in this browser only. Each draw sends the key for each provider in use and does not store it on an Atelier server.</p>
+                  <PlaceNote />
                 </div>
               </section>
             </div>
