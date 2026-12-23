@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
-import { ConnectTab, ConnectionPill } from "@/components/game/GamePanel";
+import { ConnectGame } from "@/components/game/ConnectGame";
+import { ConnectionPill } from "@/components/game/ConnectionPill";
 import { useGame } from "@/state/game-store";
 import { getProject, onProjectsChange, removeProject, saveProject, statusLabel, type SpriteProject, type SlotStatus } from "@/state/projects";
 import { SANDBOX_ID, studioPath } from "@/state/studio";
@@ -13,15 +14,13 @@ const ORDER: SlotStatus[] = ["in-game-code", "planned", "in-progress", "ready", 
 
 /**
  * Overview (NOK-392): the project's front page. The project (name, base size,
- * categories, where its sprites are), then the game connection: output,
- * folder, palette, the developer step and live status. No game linked shows
- * one Connect a game button instead.
+ * categories, where its sprites are), then its game: one button to connect it,
+ * or what is connected.
  */
 export default function StudioOverviewPage() {
   const id = decodeURIComponent(useParams<{ project: string }>().project);
   const router = useRouter();
   const [project, setProject] = useState<SpriteProject | undefined>(() => getProject(id));
-  const [connecting, setConnecting] = useState(false);
   const [name, setName] = useState(project?.name ?? "");
   const [confirmRemove, setConfirmRemove] = useState(false);
   useEffect(() => {
@@ -31,7 +30,6 @@ export default function StudioOverviewPage() {
       if (p) setName(p.name);
     };
     read();
-    setConnecting(false);
     setConfirmRemove(false);
     return onProjectsChange(read);
   }, [id]);
@@ -79,7 +77,7 @@ export default function StudioOverviewPage() {
               />
             )}
             <p className="mt-1 px-1 text-sm text-ink-dim">
-              {sandbox ? "Sprites that belong to no game yet." : project.blurb || (project.game ? "Game art for a linked game." : "A sprite project with no game linked yet.")}
+              {sandbox ? "Sprites that belong to no game yet." : project.blurb || (project.game?.connected ? "Game art for a connected game." : "A sprite project with no game connected yet.")}
             </p>
             <dl className="mt-3 grid max-w-xl grid-cols-[8rem_1fr] gap-y-1 px-1 text-sm">
               <dt className="text-ink-faint">Base size</dt>
@@ -90,7 +88,7 @@ export default function StudioOverviewPage() {
                   <Link key={c} href={`${studioPath(id, "library")}?category=${encodeURIComponent(c)}`} className="rounded-full bg-panel-sunken px-2 py-0.5 text-xs text-ink-dim hover:text-ink">{c} {n}</Link>
                 )) : <span className="text-ink-dim">None yet</span>}
               </dd>
-              {project.game && (
+              {project.game?.connected && (
                 <>
                   <dt className="text-ink-faint">Game</dt>
                   <dd className="flex"><ConnectionPill /></dd>
@@ -131,17 +129,8 @@ export default function StudioOverviewPage() {
 
       {sandbox ? (
         <p className="text-sm text-ink-dim">To send sprites to a game, make a project for it on the <Link href="/studio?connect=1" className="text-accent underline">Studio page</Link>.</p>
-      ) : project.game || connecting ? (
-        <section className="rounded-xl border border-panel-border bg-panel">
-          <h2 className="border-b border-panel-border px-5 py-3 text-sm font-semibold">Game connection</h2>
-          <ConnectTab forProject={id} />
-        </section>
       ) : (
-        <section className="rounded-xl border border-dashed border-panel-border p-5">
-          <p className="text-sm text-ink">No game linked yet.</p>
-          <p className="mt-1 text-xs text-ink-dim">Link the game&apos;s folder so Atelier can read its sprites and send art back.</p>
-          <button type="button" onClick={() => setConnecting(true)} className="mt-3 rounded-lg bg-[#ffb38a] px-3 py-1.5 text-sm font-medium text-black">Connect a game</button>
-        </section>
+        <ConnectGame projectId={id} />
       )}
     </div>
   );

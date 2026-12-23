@@ -129,8 +129,8 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
               <option value="__new">New project…</option>
             </select>
           </label>
-          {project?.game && (
-            <p className="mb-2 flex items-center gap-1.5 text-[11px] text-ink-faint"><Gamepad2 size={12} className="text-[#ffb38a]" /> Game linked</p>
+          {project?.game?.connected && (
+            <p className="mb-2 flex items-center gap-1.5 text-[11px] text-ink-faint"><Gamepad2 size={12} className="text-[#ffb38a]" /> Game connected</p>
           )}
           {NAV.map(({ page, label, icon: Icon }) => {
             const on = activePage === page;

@@ -11,11 +11,11 @@ import {
   HEARTBEAT_FILE,
   Handshake,
   HandshakeError,
-  OutputFormat,
   SlotSpec,
   SlotStatus,
   buildArtSprite,
   buildExportBatch,
+  developerInstructions,
   exportableStatus,
   mergeSlots,
   paletteToRgba32,
@@ -29,7 +29,6 @@ import { newGameLink, type GameLink, type SpriteProject } from "@/core/project/m
 import { gameArtSnapshot, openGameDocs, sharedArtFor, setGameSaveListener, useEditor } from "./editor-store";
 import { loadGameValue, saveGameValue } from "./persistence";
 import {
-  createGameProject,
   ensureProjectsMigrated,
   getActiveProjectId,
   getProject,
@@ -39,7 +38,8 @@ import {
   saveProject,
   setActiveProjectId,
 } from "./projects";
-import { canLinkFolders, downloadBatch, ensureWritable, hasWritePermission, pickGameFolder, readFolderFile, writeBatch } from "./game-folder";
+import { canLinkFolders, downloadBatch, ensureWritable, hasWritePermission, pickGameFolder, readFolderFile, writeBatch, writeFile } from "./game-folder";
+import { scanGame, setupPrompt, type GameKind } from "./game-finder";
 
 /** The project the game panel works on: a project from the one store, with its game link. */
 export type GameProject = SpriteProject & { game: GameLink };
@@ -49,8 +49,25 @@ export interface ExportProblem {
   errors: string[];
 }
 
+export const CONNECT_STEPS = ["Finding your game's art", "Reading its sprites and colors", "Checking Atelier can save there", "Filling your Library"] as const;
+
+/** A connection in progress. Null when nothing is happening. */
+export interface Connecting {
+  projectId: string;
+  phase: "running" | "setup" | "failed";
+  /** Index into CONNECT_STEPS. */
+  step: number;
+  /** What each finished step found. */
+  notes: string[];
+  error?: string;
+  root?: FileSystemDirectoryHandle;
+  kind?: GameKind;
+  repo?: string | null;
+}
+
 interface GameState {
   loaded: boolean;
+  connecting: Connecting | null;
   project: GameProject | null;
   /** The game's handshake for the active project (stored next to it). */
   handshake: Handshake | null;
@@ -64,19 +81,21 @@ interface GameState {
   exportProblems: ExportProblem[];
   exportWarnings: string[];
   exportMessage: string | null;
-  panelOpen: boolean;
-  panelTab: "sprites" | "connect" | "export";
 
   load: () => Promise<void>;
-  openPanel: (tab?: GameState["panelTab"]) => void;
-  closePanel: () => void;
-  /** Link a game to a project: an existing one (projectId) or a new one. */
-  createProject: (opts: { name: string; format: OutputFormat; folderLabel: string; paletteChoice: "game" | "atelier"; projectId?: string }) => Promise<void>;
   /** Switch the game panel to another project that has a game linked. */
   selectProject: (projectId: string) => Promise<void>;
-  updateProject: (patch: { name?: string } & Partial<Pick<GameLink, "format" | "folderLabel" | "paletteChoice" | "exportOnSave">>) => Promise<void>;
+  updateProject: (patch: { name?: string } & Partial<Pick<GameLink, "exportOnSave">>) => Promise<void>;
   disconnect: () => Promise<void>;
-  linkFolder: () => Promise<void>;
+  /** Pick (or drop) a game's folder and do the rest. Must start from a click or a drop. */
+  connectGame: (projectId: string, dropped?: Promise<FileSystemDirectoryHandle | null>) => Promise<void>;
+  /** Connect from a handshake file alone, with no folder. */
+  connectFile: (projectId: string, text: string) => Promise<void>;
+  /** While a game is being set up by an AI: look for its handshake again. */
+  recheckSetup: () => Promise<void>;
+  /** Put ATELIER.md in the game, and return what to paste into an AI. */
+  prepareSetup: (withInstructions: boolean) => Promise<string>;
+  cancelConnect: () => void;
   checkHandshake: () => Promise<void>;
   loadHandshakeText: (text: string) => Promise<void>;
   openSlot: (name: string) => Promise<void>;
@@ -147,8 +166,57 @@ export const useGame = create<GameState>((set, get) => {
       if (folder && get().folderWritable) void get().checkHandshake();
   }
 
+  /** Every step does real work; the pause only keeps a fast one readable. */
+  const pace = () => new Promise((r) => setTimeout(r, 350));
+
+  async function connectFrom(projectId: string, root: FileSystemDirectoryHandle): Promise<void> {
+    const show = (patch: Partial<Connecting>) => set({ connecting: { projectId, phase: "running", step: 0, notes: [], ...get().connecting, root, ...patch } });
+    const fail = (error: string) => show({ phase: "failed", error });
+    set({ connecting: null });
+    show({});
+    try {
+      await Promise.all([get().load(), pace()]);
+      const scan = await scanGame(root);
+      const target = getProject(projectId);
+      if (!target) return set({ connecting: null });
+      if (!scan.art.length) return show({ phase: "setup", kind: scan.kind, repo: scan.repo });
+      if (scan.art.length > 1) return fail(`"${root.name}" holds more than one game (${scan.art.slice(0, 3).map((a) => a.path || root.name).join(", ")}). Choose one game's own folder.`);
+      const [art] = scan.art;
+      show({ step: 1, notes: [`Found in ${art.path || root.name}`] });
+
+      const file = await readFolderFile(art.dir, HANDSHAKE_FILE);
+      await pace();
+      if (!file) return fail(`${HANDSHAKE_FILE} could not be opened.`);
+      const handshake = readHandshake(file.text);
+      show({ step: 2, notes: [...get().connecting!.notes, `${handshake.sprites.length} sprites, ${handshake.palette.colors.length} colors`] });
+
+      const [writable] = await Promise.all([ensureWritable(art.dir).catch(() => false), pace()]);
+      show({ step: 3, notes: [...get().connecting!.notes, writable ? "It can" : "Not yet. You can allow it later"] });
+
+      // Nothing about the project changes until everything above has worked.
+      await saveGameValue(FOLDER_KEY + projectId, art.dir);
+      await adopt(projectId, { folderLabel: art.path || target.game?.folderLabel, repo: scan.repo ?? undefined }, art.dir, writable);
+      await get().loadHandshakeText(file.text);
+      await pace();
+      set({ connecting: null });
+    } catch (err) {
+      fail(err instanceof HandshakeError ? err.message : `Atelier couldn't read that folder: ${(err as Error).message}`);
+    }
+  }
+
+  /** Make this the project the game screens work on, with a game link. */
+  async function adopt(projectId: string, link: { folderLabel?: string; repo?: string }, folder: FileSystemDirectoryHandle | null, writable: boolean): Promise<void> {
+    const project = getProject(projectId)!;
+    const game = { ...(project.game ?? newGameLink()), repo: link.repo };
+    if (link.folderLabel) game.folderLabel = link.folderLabel;
+    setActiveProjectId(projectId);
+    set({ handshake: null, folder, folderWritable: writable, heartbeatAt: null, connectionError: null });
+    await persist({ ...project, game });
+  }
+
   return {
     loaded: false,
+    connecting: null,
     project: null,
     handshake: null,
     folder: null,
@@ -159,27 +227,11 @@ export const useGame = create<GameState>((set, get) => {
     exportProblems: [],
     exportWarnings: [],
     exportMessage: null,
-    panelOpen: false,
-    panelTab: "sprites",
 
     load: () => {
       if (get().loaded) return Promise.resolve();
       loading ??= loadOnce();
       return loading;
-    },
-
-    openPanel: (tab) => set({ panelOpen: true, panelTab: tab ?? (get().project ? "sprites" : "connect") }),
-    closePanel: () => set({ panelOpen: false }),
-
-    createProject: async ({ name, format, folderLabel, paletteChoice, projectId }) => {
-      const link = newGameLink({ format, folderLabel: folderLabel.trim() || "Art/Atelier", paletteChoice });
-      const existing = projectId ? getProject(projectId) : undefined;
-      const project = existing
-        ? ({ ...existing, name: name.trim() || existing.name, game: link } as GameProject)
-        : (createGameProject({ name: name.trim() || "Game", palette: [], slots: [], game: link }) as GameProject);
-      setActiveProjectId(project.id);
-      set({ handshake: null, folder: null, folderWritable: false, heartbeatAt: null, connectionError: null });
-      await persist(project);
     },
 
     selectProject: async (projectId) => {
@@ -204,18 +256,63 @@ export const useGame = create<GameState>((set, get) => {
       if (project) saveProject({ ...project, game: null });
     },
 
-    linkFolder: async () => {
-      const project = get().project;
-      if (!project) return;
+    connectGame: async (projectId, dropped) => {
+      let root: FileSystemDirectoryHandle | null;
       try {
-        const folder = await pickGameFolder();
-        await saveGameValue(FOLDER_KEY + project.id, folder);
-        set({ folder, folderWritable: true, connectionError: null });
-        await get().checkHandshake();
+        root = await (dropped ?? pickGameFolder());
       } catch (err) {
-        if ((err as Error).name !== "AbortError") set({ connectionError: (err as Error).message });
+        // Closing the folder window isn't an error. A refused drop is.
+        const closed = (err as Error).name === "AbortError";
+        if (!closed || dropped) set({ connecting: { projectId, phase: "failed", step: 0, notes: [], error: closed ? "Atelier isn't allowed to use that folder. Choose your game's own folder." : (err as Error).message } });
+        return;
       }
+      if (!root) return set({ connecting: { projectId, phase: "failed", step: 0, notes: [], error: "That wasn't a folder. Drop your game's whole folder here." } });
+      await connectFrom(projectId, root);
     },
+
+    connectFile: async (projectId, text) => {
+      try {
+        readHandshake(text);
+      } catch (err) {
+        set({ connecting: { projectId, phase: "failed", step: 1, notes: [], error: (err as Error).message } });
+        return;
+      }
+      await get().load();
+      await saveGameValue(FOLDER_KEY + projectId, null);
+      await adopt(projectId, {}, null, false);
+      await get().loadHandshakeText(text);
+      set({ connecting: null });
+    },
+
+    recheckSetup: async () => {
+      const now = get().connecting;
+      if (now?.phase !== "setup" || !now.root) return;
+      const [art] = (await scanGame(now.root)).art;
+      const file = art && (await readFolderFile(art.dir, HANDSHAKE_FILE));
+      if (!file) return;
+      try {
+        readHandshake(file.text);
+      } catch {
+        return; // still being written
+      }
+      if (get().connecting === now) await connectFrom(now.projectId, now.root);
+    },
+
+    prepareSetup: async (withInstructions) => {
+      const { root, projectId } = get().connecting!;
+      const project = getProject(projectId);
+      const game = project?.name ?? root!.name;
+      const folder = project?.game?.folderLabel ?? "Art/Atelier";
+      const md = developerInstructions({ game, folder });
+      const path = `${folder}/ATELIER.md`;
+      if (!(await readFolderFile(root!, path))) {
+        if (!(await ensureWritable(root!))) throw new Error("Atelier needs permission to add its instructions to that folder.");
+        await writeFile(root!, path, md);
+      }
+      return setupPrompt(game, folder) + (withInstructions ? `\n\nIf you can't open that file, here it is:\n\n${md}` : "");
+    },
+
+    cancelConnect: () => set({ connecting: null }),
 
     checkHandshake: async () => {
       const { folder, project } = get();
@@ -230,7 +327,7 @@ export const useGame = create<GameState>((set, get) => {
       }
       const file = await readFolderFile(folder, HANDSHAKE_FILE);
       if (!file) {
-        set({ connectionError: `No ${HANDSHAKE_FILE} in this folder yet. Finish the developer step, then check again.` });
+        set({ connectionError: `No ${HANDSHAKE_FILE} in this folder yet. Run the game's setup step again, then check again.` });
         return;
       }
       await get().loadHandshakeText(file.text);
@@ -278,7 +375,6 @@ export const useGame = create<GameState>((set, get) => {
             : s,
         ),
       );
-      set({ panelOpen: false });
     },
 
     setSlotStatus: async (name, status) => {

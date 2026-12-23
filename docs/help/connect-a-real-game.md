@@ -1,39 +1,44 @@
 ---
 title: Connect your own game's folder
-summary: Link the real folder so exports land in your game with no zip files.
+summary: Choose your game's folder once. Atelier finds the art and sets up the rest.
 section: Connect a game
 order: 2
-minutes: 6
-tags: bap, folder, xcode, developer step, ATELIER.md, atelierkit, swift, chrome, permission
+minutes: 3
+tags: bap, folder, xcode, github, repo, setup, ATELIER.md, atelierkit, swift, chrome, permission, link
 ---
-You need Chrome or Edge, and a Swift game. The game needs one developer step before Atelier can read its art.
+You need the Mac app, Chrome or Edge, and a Swift game.
 
-## 1. Do the developer step once
+## 1. Choose your game's folder
 
-On the project's **Overview**, click **Connect a game**, then **Link game to project**. Click **Copy ATELIER.md** and give it to whoever builds the game, or to their AI. It explains how to add AtelierKit and write `atelier-handshake.json`.
+On the project's **Overview**, click **Choose game folder**. Pick the game's main folder, the one with the whole project in it. You can also drag the folder onto the card.
 
-![The Copy ATELIER.md button](/learn/shots/folder-developer.jpg)
+![The Choose game folder button](/learn/shots/folder-choose.jpg)
 
-> Bap already has this step done, on its `nok-311-atelier-hook` branch.
+If your browser asks, let Atelier edit files in that folder. It only writes there when you export.
 
-## 2. Choose the folder
+> For Bap, pick the `bap` folder. Its setup is already done, on the `nok-311-atelier-hook` branch.
 
-Click **Choose Art/Atelier** and pick the `Art/Atelier` folder inside the game's own folder. In the Mac file picker you can press **⌘⇧G** and paste the path.
+## 2. Wait a moment
 
-![The Choose Art/Atelier button](/learn/shots/folder-choose.jpg)
-
-## 3. Allow editing
-
-Chrome asks if Atelier can edit files in that folder. Allow it, or exports can't be saved there.
+Atelier finds the game's art, reads its sprites and colors, and fills your Library.
 
 ## Check it worked
 
-You see **Connected**, the number of sprites, and **Linked** with the folder's name.
+You see a green **Connected**, and a line for each thing that's hooked up.
 
-![A linked folder](/learn/shots/folder-linked.jpg)
+![A connected game](/learn/shots/folder-linked.jpg)
+
+## If it says "needs a one-time setup"
+
+The game hasn't met Atelier before. Your AI can do the setup:
+
+1. Click **Copy for Claude Code**, or **Copy for another AI**.
+2. Open your AI in the game's folder and paste.
+3. Leave Atelier open. It connects by itself when your AI is done.
 
 ## If it doesn't work
 
-- **Not connected:** you may have picked the wrong folder. It must hold `atelier-handshake.json`. Click **Check for atelier-handshake.json** after fixing it.
-- **Read only until you allow writing:** Chrome forgets the permission after a restart. Export again and allow it.
-- **No Choose button:** this browser can't link folders. Use Chrome or Edge.
+- **More than one game:** you picked a folder that holds several games. Pick one game's own folder.
+- **Can't connect yet:** only Swift games can connect so far.
+- **Allow saving:** some browsers forget the permission after a restart. Click it to allow saving again.
+- **The game's art changed:** run the game's setup step again, then click **Check for new art**.

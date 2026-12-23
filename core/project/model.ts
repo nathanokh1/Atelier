@@ -21,6 +21,8 @@ export interface GameLink {
   exportOnSave: boolean;
   /** True once a handshake has been read for this project. */
   connected: boolean;
+  /** "owner/name" on GitHub, when the linked folder is a repo. */
+  repo?: string;
   lastExport: { at: string; files: string[] } | null;
 }
 

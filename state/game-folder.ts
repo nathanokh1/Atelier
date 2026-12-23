@@ -31,6 +31,13 @@ export async function pickGameFolder(): Promise<Dir> {
   return picker({ mode: "readwrite", id: "atelier-game" });
 }
 
+/** The folder in a drop, or null when something else was dropped. Call it before any await. */
+export async function droppedFolder(data: DataTransfer): Promise<Dir | null> {
+  const item = [...data.items].find((i) => i.kind === "file") as (DataTransferItem & { getAsFileSystemHandle?: () => Promise<FileSystemHandle | null> }) | undefined;
+  const handle = await item?.getAsFileSystemHandle?.();
+  return handle?.kind === "directory" ? (handle as Dir) : null;
+}
+
 /** Ask again for write access after a reload. Must run from a click. */
 export async function ensureWritable(dir: Dir): Promise<boolean> {
   const h = dir as unknown as PermissionHandle;
@@ -66,7 +73,7 @@ export async function readFolderFile(root: Dir, path: string): Promise<{ text: s
   }
 }
 
-async function writeFile(root: Dir, path: string, contents: string | Uint8Array): Promise<void> {
+export async function writeFile(root: Dir, path: string, contents: string | Uint8Array): Promise<void> {
   const { dirs, name } = split(path);
   const handle = await (await subdir(root, dirs, true)).getFileHandle(name, { create: true });
   const writable = await handle.createWritable();

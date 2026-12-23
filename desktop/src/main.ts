@@ -108,6 +108,8 @@ function openMain(): BrowserWindow {
   const win = new BrowserWindow({ ...bounds, minWidth: 900, minHeight: 600, backgroundColor: "#101216", title: "Atelier", show: false, webPreferences });
   if (maximized) win.maximize();
   if (fullscreen) win.setFullScreen(true);
+  // Pages set a title written for browser tabs.
+  win.on("page-title-updated", (event) => event.preventDefault());
   win.once("ready-to-show", () => win.show());
   win.on("close", () => writeFileSync(data("window.json"), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized(), fullscreen: win.isFullScreen() })));
   void win.loadURL(`${ORIGIN}/home`);
@@ -168,6 +170,11 @@ function wireKeys(): void {
 function wirePermissions(): void {
   const allowed = new Set(["fileSystem", "clipboard-read", "clipboard-sanitized-write", "fullscreen", "persistent-storage"]);
   session.defaultSession.setPermissionRequestHandler((contents, permission, done) => done(allowed.has(permission) && isOurs(contents.getURL())));
+  // Whole-computer folders such as the home folder can't be linked. Without this, choosing one does nothing at all.
+  session.defaultSession.on("file-system-access-restricted", (_event, details, done) => {
+    done("deny");
+    void dialog.showMessageBox({ type: "info", message: `Atelier can't use "${path.basename(details.path)}"`, detail: "That's a system folder or holds too much of your computer. Choose your game's own folder instead." });
+  });
   session.defaultSession.setPermissionCheckHandler((_contents, permission, origin) => allowed.has(permission) && isOurs(origin));
 }
 

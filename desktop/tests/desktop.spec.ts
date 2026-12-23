@@ -4,7 +4,7 @@
  *   npm --prefix desktop run build && npm --prefix desktop test
  * ATELIER_APP=/path/to/Atelier.app/Contents/MacOS/Atelier tests a packed app.
  */
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -134,10 +134,50 @@ test("the window comes back the size it was", async () => {
   expect(await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds())).toMatchObject({ width: 1000, height: 700 });
 });
 
-test("game folders can be linked", async () => {
-  // The Mac's own folder window needs a person, so linking itself is a hands-on test.
-  const page = await open();
-  expect(await page.evaluate(() => typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker)).toBe("function");
+test("a real game folder connects, and Atelier can still save there after a restart", async () => {
+  // Not in the temp folder: that's a system folder, which can't be linked.
+  const home = mkdtempSync(path.join(root, "../TestResults/game-"));
+  const game = path.join(home, "brick-pop");
+  mkdirSync(path.join(game, "Art/Atelier"), { recursive: true });
+  mkdirSync(path.join(game, "App.xcodeproj"));
+  copyFileSync(path.join(root, "../public/learn/demo-game/atelier-handshake.json"), path.join(game, "Art/Atelier/atelier-handshake.json"));
+  let page = await open();
+  await app!.evaluate(({ dialog }) => {
+    const g = globalThis as unknown as { said: string[] };
+    g.said = [];
+    dialog.showMessageBox = (async (o: { message: string }) => { g.said.push(o.message); return { response: 0, checkboxChecked: false }; }) as never;
+  });
+  await page.goto(`http://127.0.0.1:${PORT}/studio`);
+  await page.getByLabel("New project name").fill("Brick Pop");
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByText("Connect your game")).toBeVisible();
+  // The Mac's folder window needs a person. Dropping the folder gives the page the same thing.
+  const box = (await page.getByText("Connect your game").boundingBox())!;
+  const cdp = await app!.context().newCDPSession(page);
+  const drop = async (folder: string) => {
+    const data = { items: [], files: [folder], dragOperationsMask: 1 };
+    for (const type of ["dragEnter", "dragOver", "drop"] as const) await cdp.send("Input.dispatchDragEvent", { type, x: box.x + 20, y: box.y + 10, data });
+  };
+  await drop(dir);
+  await expect(page.getByRole("alert").filter({ hasText: "isn't allowed to use that folder" })).toBeVisible();
+  expect(await app!.evaluate(() => (globalThis as unknown as { said: string[] }).said[0])).toContain("Atelier can't use");
+  await drop(game);
+  await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Allow saving" })).toHaveCount(0);
+  const project = page.url();
+  await page.goto(`${project}/library`);
+  await page.getByLabel("Draw paddle", { exact: true }).click();
+  await page.getByRole("button", { name: "Mark Ready" }).click({ timeout: 30_000 });
+  await page.waitForTimeout(2500); // autosave
+  await close();
+
+  page = await open();
+  expect(await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle())).toBe("Atelier");
+  await page.goto(`${project}/export`);
+  await page.getByRole("button", { name: /^Export 1 sprite/ }).click();
+  await expect.poll(() => existsSync(path.join(game, "Art/Atelier/AtelierArt.swift"))).toBe(true);
+  expect(readFileSync(path.join(game, "Art/Atelier/AtelierArt.swift"), "utf8")).toContain("paddle");
+  rmSync(home, { recursive: true, force: true });
 });
 
 test("it refuses to show another program's page on its port", async () => {

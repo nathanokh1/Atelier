@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Send } from "lucide-react";
 import { ART_JSON_FILE, ART_SWIFT_FILE, MANIFEST_FILE, OUTPUT_FORMAT_LABEL, SLOT_STATUS_LABEL, SPRITE_TYPES, slotSpec, sourceFileName, type GameSlot, type SpriteType } from "@/core/game";
-import { ConnectionPill } from "@/components/game/GamePanel";
+import { ConnectionPill } from "@/components/game/ConnectionPill";
 import { TypeBadge } from "@/components/game/badges";
 import { cn } from "@/components/ui/cn";
 import { isWatching, useGame } from "@/state/game-store";
