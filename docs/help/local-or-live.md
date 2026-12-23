@@ -14,10 +14,16 @@ They're the same app at two addresses. Your browser keeps separate keys and proj
 | Runs on | Your computer | The internet |
 | Works when | You've started it | Always |
 | Version | The code in your Atelier folder | The latest version merged to `main` |
-| AI drawing | Yes | Yes |
 | Export to a game folder | Yes | Yes |
-| Claude Code and other agents | Yes | No |
+| AI drawing with your key (Draft and Generate) | Yes | Yes |
+| Who pays for it | Your Anthropic or OpenAI account | Your Anthropic or OpenAI account |
+| How your key gets there | Straight from your computer to Anthropic or OpenAI | Through the live site, which passes it on and doesn't save it |
+| Drawing with Claude Code or another agent | Yes, with no key saved in Atelier | No |
 | Best for | Making art for your game, trying new features | Using Atelier on any computer |
+
+## Why can't Claude Code draw on the live site?
+
+Claude Code talks to a small helper that runs on your computer, and the helper only answers the local app. Drawing with your own key doesn't need it, so that works in both.
 
 ## Which one am I on?
 
