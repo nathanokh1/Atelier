@@ -26,7 +26,7 @@ import {
   statusesAfterExport,
 } from "@/core/game";
 import { newGameLink, type GameLink, type SpriteProject } from "@/core/project/model";
-import { gameArtSnapshot, openGameDocs, setGameSaveListener, useEditor } from "./editor-store";
+import { gameArtSnapshot, openGameDocs, sharedArtFor, setGameSaveListener, useEditor } from "./editor-store";
 import { loadGameValue, saveGameValue } from "./persistence";
 import {
   createGameProject,
@@ -289,18 +289,20 @@ export const useGame = create<GameState>((set, get) => {
       await patchSlots((slots) => slots.map((s) => (s.name === name ? { ...s, spec } : s)));
     },
 
-    /** Recompute "Changed since export" for slots whose tab is open. */
+    /** Recompute "Changed since export" for open sprites, and for the ones that share a part with an open sprite. */
     refreshChanged: async () => {
       const { project, handshake } = get();
       if (!project || !handshake) return;
       const palette = paletteToRgba32(handshake.palette);
       const updates = new Map<string, SlotStatus>();
-      for (const doc of openGameDocs()) {
-        if (doc.projectId !== project.id) continue;
-        const slot = project.slots.find((s) => s.name === doc.slot);
-        if (!slot || !slot.exportedFingerprint) continue;
-        const spec = doc.engine.graph.getMeta().game?.spec ?? slotSpec(slot);
-        const built = buildArtSprite(doc.engine.graph, spec, handshake.palette, readPixelImage);
+      const open = new Map(openGameDocs().filter((d) => d.projectId === project.id).map((d) => [d.slot, d.engine.graph]));
+      for (const slot of project.slots) {
+        if (!slot.exportedFingerprint) continue;
+        const sharesOpen = slot.spec?.parts?.some((p) => p.shared && open.has(p.shared));
+        const graph = open.get(slot.name) ?? (sharesOpen ? (await gameArtSnapshot(project.id, slot.name))?.graph : undefined);
+        if (!graph) continue;
+        const spec = graph.getMeta().game?.spec ?? slotSpec(slot);
+        const built = buildArtSprite(graph, spec, handshake.palette, readPixelImage, await sharedArtFor(project.id, slot.name, spec));
         const next = statusForFingerprint(slot, built.sprite ? spriteFingerprint(built.sprite, palette) : null);
         if (next !== slot.status) updates.set(slot.name, next);
       }
@@ -328,7 +330,7 @@ export const useGame = create<GameState>((set, get) => {
             continue;
           }
           const spec = snap.graph.getMeta().game?.spec ?? slotSpec(slot);
-          const built = buildArtSprite(snap.graph, spec, handshake.palette, readPixelImage);
+          const built = buildArtSprite(snap.graph, spec, handshake.palette, readPixelImage, await sharedArtFor(project.id, slot.name, spec));
           warnings.push(...built.warnings.map((w) => `${slot.name}: ${w}`));
           if (!built.sprite) {
             problems.push({ slot: slot.name, errors: built.errors });

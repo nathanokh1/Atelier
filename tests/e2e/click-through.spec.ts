@@ -7,6 +7,10 @@
  *
  * Seeds a game project from a handshake: the private Bap fixture when it is on
  * disk (git-ignored, never committed), else the public example in spec/.
+ *
+ * Runs as one test per page, in parallel, each with its own browser and seeded
+ * project. Pages with many controls are split into parts by a hash of the
+ * control's key, so every control lands in exactly one part.
  */
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -31,25 +35,31 @@ const EXCEPTIONS: { name: string | RegExp; reason: string }[] = [
 
 type Target = { key: string; name: string; index: number };
 
-test.describe.configure({ mode: "serial" });
+test.describe.configure({ mode: "parallel" });
 
-test("every control on Home, the Studio and the Sprite editor does something", async ({ page }) => {
-  mkdirSync(SHOTS, { recursive: true });
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-  page.on("console", (m) => {
-    if (m.type() !== "error") return;
-    const text = m.text();
-    // Network noise from the sandbox (fonts, analytics) is not an app error.
-    if (/Failed to load resource|ERR_CONNECTION_REFUSED|ERR_TUNNEL|accounts\.google/.test(text)) return;
-    errors.push(`console: ${text}`);
-  });
-  let notFound = "";
-  page.on("response", (r) => {
-    if (r.request().resourceType() === "document" && r.status() === 404) notFound = r.url();
-  });
+const handshake = JSON.parse(readFileSync(FIXTURE, "utf8")) as { sprites: { name: string; type: string }[] };
+const spriteNames = handshake.sprites.map((s) => s.name);
+const drawable = handshake.sprites.find((s) => s.type !== "code")!.name;
+const editor = (name: string) => (project: string) => `${project}/sprite/${encodeURIComponent(name)}`;
 
-  // ---- Seed: a project with the game linked by its handshake --------------
+/** `within` limits a page to its type-aware controls (NOK-310): the rest of the editor is covered by sprite-editor. */
+const PAGES: { name: string; path: (project: string) => string; parts?: number; within?: string }[] = [
+  { name: "home", path: () => "/home", parts: 2 },
+  { name: "studio", path: () => "/studio" },
+  { name: "overview", path: (p) => p },
+  { name: "library", path: (p) => `${p}/library`, parts: 3 },
+  { name: "plan", path: (p) => `${p}/plan`, parts: 2 },
+  { name: "export", path: (p) => `${p}/export` },
+  { name: "review", path: (p) => `${p}/review` },
+  { name: "sprite-editor", path: editor(drawable), parts: 6 },
+  ...(["nineSlice", "states", "parts"] as const).flatMap((type) => {
+    const name = handshake.sprites.find((s) => s.type === type)?.name;
+    return name ? [{ name: `sprite-editor-${type}`, path: editor(name), within: "[data-type-editor]" }] : [];
+  }),
+];
+
+/** A project with the game linked by its handshake, and one sprite open and Ready. Returns its path. */
+async function seed(page: Page): Promise<string> {
   await page.goto("/studio");
   await page.getByLabel("New project name").fill("Clickthrough");
   await page.getByRole("button", { name: "Create" }).click();
@@ -61,52 +71,73 @@ test("every control on Home, the Studio and the Sprite editor does something", a
   await page.getByText("Load handshake file").click();
   await (await chooser).setFiles(FIXTURE);
   await expect(page.getByText(/sprites from/).first()).toBeVisible();
-  const handshake = JSON.parse(readFileSync(FIXTURE, "utf8")) as { sprites: { name: string; type: string }[] };
-  const spriteNames = handshake.sprites.map((s) => s.name);
-  const drawable = handshake.sprites.find((s) => s.type !== "code")!.name;
   // Open one sprite so the editor has a tab, and make it Ready so Export has something to send.
   await page.goto(`${projectPath}/library`);
   await page.getByLabel(`Plan for ${drawable}`, { exact: true }).selectOption("ready");
   await page.getByLabel(`Draw ${drawable}`, { exact: true }).click();
   await page.waitForURL(`**/sprite/${encodeURIComponent(drawable)}`);
   await page.waitForTimeout(2500);
+  return projectPath;
+}
 
-  const pages: { name: string; path: string }[] = [
-    { name: "home", path: "/home" },
-    { name: "studio", path: "/studio" },
-    { name: "overview", path: projectPath },
-    { name: "library", path: `${projectPath}/library` },
-    { name: "plan", path: `${projectPath}/plan` },
-    { name: "export", path: `${projectPath}/export` },
-    { name: "review", path: `${projectPath}/review` },
-    { name: "sprite-editor", path: `${projectPath}/sprite/${encodeURIComponent(drawable)}` },
-  ];
+function partOf(key: string, parts: number): number {
+  return createHash("sha1").update(key).digest().readUInt32BE(0) % parts;
+}
 
-  const failures: string[] = [];
-  for (const target of pages) {
-    await open(page, target.path);
-    await page.screenshot({ path: `${SHOTS}/${target.name}.png` });
-    const targets = await collect(page, spriteNames);
-    for (const t of targets) {
-      const skip = EXCEPTIONS.find((e) => (typeof e.name === "string" ? e.name === t.name : e.name.test(t.name)));
-      if (skip) continue;
-      errors.length = 0;
-      notFound = "";
-      const result = await clickAndJudge(page, t, spriteNames);
-      if (process.env.E2E_VERBOSE) console.log(`${target.name}: ${t.name} -> ${result}`);
-      if (result === "skipped") continue;
-      if (result === "current") continue;
-      if (result === "blocked") failures.push(`${target.name}: "${t.name}" is visible but can't be clicked (something covers it)`);
-      else if (notFound) failures.push(`${target.name}: "${t.name}" led to a 404 (${notFound})`);
-      else if (errors.length) failures.push(`${target.name}: "${t.name}" raised ${errors.join(" | ")}`);
-      else if (result === "nothing") failures.push(`${target.name}: "${t.name}" did nothing visible`);
-      // Start every click from the page as it loads, so one click can't hide the next control.
-      if (result !== "nothing") await open(page, target.path);
-    }
+for (const target of PAGES) {
+  const parts = target.parts ?? 1;
+  for (let part = 0; part < parts; part++) {
+    test(`every control on ${target.name} does something${parts > 1 ? ` (${part + 1}/${parts})` : ""}`, async ({ page }) => {
+      mkdirSync(SHOTS, { recursive: true });
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      page.on("console", (m) => {
+        if (m.type() !== "error") return;
+        const text = m.text();
+        // Network noise from the sandbox (fonts, analytics) is not an app error.
+        if (/Failed to load resource|ERR_CONNECTION_REFUSED|ERR_TUNNEL|accounts\.google/.test(text)) return;
+        errors.push(`console: ${text}`);
+      });
+      let notFound = "";
+      page.on("response", (r) => {
+        if (r.request().resourceType() === "document" && r.status() === 404) notFound = r.url();
+      });
+
+      const project = await seed(page);
+      const path = target.path(project);
+      // The project id is new in every test: leave it out so all parts agree on who takes which control.
+      const id = project.split("/").pop()!;
+      const failures: string[] = [];
+      await open(page, path);
+      if (part === 0) await page.screenshot({ path: `${SHOTS}/${target.name}.png` });
+      const all = await collect(page, spriteNames, target.within);
+      expect(all.length, `${target.name} has controls`).toBeGreaterThan(0);
+      const targets = all.filter((t) => partOf(t.key.split(id).join("<project>"), parts) === part);
+      console.log(`${target.name} ${part + 1}/${parts}: ${targets.length} of ${all.length} controls`);
+      for (const t of targets) {
+        const skip = EXCEPTIONS.find((e) => (typeof e.name === "string" ? e.name === t.name : e.name.test(t.name)));
+        if (skip) continue;
+        errors.length = 0;
+        notFound = "";
+        const result = await clickAndJudge(page, t, spriteNames);
+        if (process.env.E2E_VERBOSE) console.log(`${target.name}: ${t.name} -> ${result}`);
+        if (result === "skipped") continue;
+        if (result === "current") continue;
+        if (result === "blocked") failures.push(`${target.name}: "${t.name}" is visible but can't be clicked (something covers it)`);
+        else if (notFound) failures.push(`${target.name}: "${t.name}" led to a 404 (${notFound})`);
+        else if (errors.length) failures.push(`${target.name}: "${t.name}" raised ${errors.join(" | ")}`);
+        else if (result === "nothing") failures.push(`${target.name}: "${t.name}" did nothing visible`);
+        // Start every click from the page as it loads, so one click can't hide the next control.
+        if (result !== "nothing") await open(page, path);
+      }
+      expect(failures, failures.join("\n")).toEqual([]);
+    });
   }
+}
 
-  // Archive and restore, the one skipped Library action that changes state.
-  await open(page, `${projectPath}/library`);
+// The one skipped Library action that changes state.
+test("a sprite archives and restores from the Library", async ({ page }) => {
+  await open(page, `${await seed(page)}/library`);
   const before = await page.locator("main article").count();
   await page.getByLabel(`Archive ${drawable}`, { exact: true }).click();
   await expect(page.locator("main article")).toHaveCount(before - 1);
@@ -114,8 +145,6 @@ test("every control on Home, the Studio and the Sprite editor does something", a
   await page.getByRole("button", { name: `Restore ${drawable}`, exact: true }).click();
   await page.getByRole("button", { name: /^Archived/ }).click();
   await expect(page.locator("main article")).toHaveCount(before);
-
-  expect(failures, failures.join("\n")).toEqual([]);
 });
 
 async function open(page: Page, path: string) {
@@ -132,19 +161,19 @@ const CONTROLS = 'button, a[href], [role="tab"], [role="menuitem"]';
  * Keys are computed in the page in one pass; clicks find their control again
  * by key, so content that loads late can't shift a click onto another control.
  */
-async function collect(page: Page, spriteNames: string[]): Promise<Target[]> {
-  const rows = await page.evaluate(keysInPage, { selector: CONTROLS, spriteNames });
+async function collect(page: Page, spriteNames: string[], within = "body"): Promise<Target[]> {
+  const rows = await page.evaluate(keysInPage, { selector: CONTROLS, spriteNames, within });
   const seen = new Set<string>();
   const out: Target[] = [];
   for (const r of rows) {
-    if (!r.usable || seen.has(r.key)) continue;
+    if (!r.usable || !r.inside || seen.has(r.key)) continue;
     seen.add(r.key);
     out.push({ key: r.key, name: r.name, index: r.index });
   }
   return out;
 }
 
-function keysInPage({ selector, spriteNames }: { selector: string; spriteNames: string[] }) {
+function keysInPage({ selector, spriteNames, within = "body" }: { selector: string; spriteNames: string[]; within?: string }) {
   const fold = (s: string) => spriteNames.reduce((acc, name) => acc.split(name).join("<sprite>"), s).replace(/#[0-9a-f]{6}([0-9a-f]{2})?/gi, "<color>");
   return [...document.querySelectorAll<HTMLElement>(selector)].map((el, index) => {
     const rect = el.getBoundingClientRect();
@@ -155,7 +184,7 @@ function keysInPage({ selector, spriteNames }: { selector: string; spriteNames: 
     const name = (el.getAttribute("aria-label") ?? el.innerText ?? "").trim().replace(/\s+/g, " ");
     const role = el.getAttribute("role") ?? el.tagName.toLowerCase();
     const href = el instanceof HTMLAnchorElement ? fold(el.getAttribute("href") ?? "") : "";
-    return { index, usable, name: name || `(${role} #${index})`, key: `${role}|${fold(name)}|${href}` };
+    return { index, usable, inside: !!el.closest(within), name: name || `(${role} #${index})`, key: `${role}|${fold(name)}|${href}` };
   });
 }
 

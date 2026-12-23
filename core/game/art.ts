@@ -2,12 +2,20 @@ import type { LayerGraph } from "../layer-graph";
 import type { PixelImage } from "../file-io/pixel-ops";
 import { compositeFrame, fnv1a, hexToRgba32, PixelReader, quantize } from "./pixels";
 import { rlePack } from "./rle";
-import type { ArtFrame, ArtSprite, HandshakePalette, SlotSpec } from "./types";
+import type { ArtFrame, ArtSprite, GameSlot, HandshakePalette, SlotSpec } from "./types";
 
 export interface BuildResult {
   sprite: ArtSprite | null;
   errors: string[];
   warnings: string[];
+}
+
+/** Current art for a sprite's shared parts, by part name, already in this sprite's colors (see sharedPartImage). */
+export type SharedArt = Map<string, PixelImage>;
+
+/** The sprites that reuse `name` as a shared part. Editing it changes all of them. */
+export function sharedBy(slots: Pick<GameSlot, "name" | "spec" | "archived">[], name: string): string[] {
+  return slots.filter((s) => !s.archived && s.spec?.parts?.some((p) => p.shared === name)).map((s) => s.name);
 }
 
 export function paletteToRgba32(palette: HandshakePalette): number[] {
@@ -29,6 +37,7 @@ export function buildArtSprite(
   spec: SlotSpec,
   palette: HandshakePalette,
   read: PixelReader,
+  sharedArt: SharedArt = new Map(),
 ): BuildResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -67,6 +76,10 @@ export function buildArtSprite(
         errors.push("The 9-Slice center is outside the sprite");
       } else {
         sprite.slice = { ...slice };
+        if (spec.middle === "stretch") {
+          sprite.middle = "stretch";
+          warnings.push("Middle: stretch shows in Atelier only. AtelierKit still repeats the middle in the game");
+        }
       }
       if (spec.widths?.length) sprite.widths = [...spec.widths].sort((a, b) => a - b);
       break;
@@ -88,6 +101,12 @@ export function buildArtSprite(
       if (parts.length === 0) errors.push("A Parts sprite needs at least one part");
       const layers = graph.getLayersBottomUp().filter((l) => l.type === "raster");
       const frameId = frames[0].id;
+      const replace = new Map<string, PixelImage>();
+      for (const part of parts) {
+        const layer = layers.find((l) => l.name === part.name);
+        const image = part.shared ? sharedArt.get(part.name) : undefined;
+        if (layer && image && image.width === size.width && image.height === size.height) replace.set(layer.id, image);
+      }
       sprite.parts = [];
       for (const part of parts) {
         const layer = layers.find((l) => l.name === part.name);
@@ -95,7 +114,7 @@ export function buildArtSprite(
           errors.push(`No layer named "${part.name}" for that part`);
           continue;
         }
-        const image = compositeFrame(graph, frameId, read, [layer.id]);
+        const image = compositeFrame(graph, frameId, read, [layer.id], replace);
         sprite.parts.push({
           name: part.name,
           ...(part.shared ? { shared: part.shared } : {}),
@@ -103,7 +122,10 @@ export function buildArtSprite(
         });
       }
       // The whole sprite too, so a game can draw it without combining parts.
-      sprite.frames = [frameArt(frameId, frames[0].durationMs, "Combined")];
+      sprite.frames = [{
+        durationMs: frames[0].durationMs,
+        pixels: packImage(compositeFrame(graph, frameId, read, undefined, replace), colors, warnings, "Combined"),
+      }];
       break;
     }
   }
@@ -122,6 +144,7 @@ export function canonicalSprite(sprite: ArtSprite): ArtSprite {
   const out: ArtSprite = { type: sprite.type, width: sprite.width, height: sprite.height, frames: sprite.frames.map((f) => ({ durationMs: f.durationMs, pixels: [...f.pixels] })) };
   if (sprite.tags?.length) out.tags = sprite.tags.map((t) => ({ name: t.name, from: t.from, to: t.to }));
   if (sprite.slice) out.slice = { x: sprite.slice.x, y: sprite.slice.y, width: sprite.slice.width, height: sprite.slice.height };
+  if (sprite.middle === "stretch") out.middle = "stretch";
   if (sprite.widths?.length) out.widths = [...sprite.widths];
   if (sprite.states?.length) out.states = [...sprite.states];
   if (sprite.parts?.length) out.parts = sprite.parts.map((p) => ({ name: p.name, ...(p.shared ? { shared: p.shared } : {}), pixels: [...p.pixels] }));

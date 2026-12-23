@@ -117,13 +117,15 @@ function blendOnto(dst: Uint8ClampedArray, dw: number, dh: number, src: PixelIma
 
 /**
  * Flatten visible raster layers for one frame. `onlyLayerIds` limits it to
- * those layers (Parts export one image per layer).
+ * those layers (Parts export one image per layer). `replace` swaps a layer's
+ * pixels for a full-canvas image (shared parts use the shared sprite's art).
  */
 export function compositeFrame(
   graph: LayerGraph,
   frameId: string,
   read: PixelReader,
   onlyLayerIds?: string[],
+  replace?: Map<string, PixelImage>,
 ): PixelImage {
   const { width, height } = graph.getCanvasSize();
   const data = new Uint8ClampedArray(width * height * 4);
@@ -134,6 +136,11 @@ export function compositeFrame(
     if (layer.parentId) {
       const parent = graph.getLayer(layer.parentId);
       if (parent && !parent.visible && !onlyLayerIds) continue;
+    }
+    const swapped = replace?.get(layer.id);
+    if (swapped) {
+      blendOnto(data, width, height, swapped, 0, 0, 1);
+      continue;
     }
     const cel = graph.resolveCel(layer.id, frameId);
     // The active frame's newest pixels live on layer.source (see LayerGraph).

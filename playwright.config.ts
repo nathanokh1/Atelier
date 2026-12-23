@@ -14,7 +14,8 @@ export default defineConfig({
   testDir: "tests/e2e",
   timeout: 15 * 60_000,
   fullyParallel: false,
-  workers: 1,
+  // Each test seeds its own project in its own browser, so they can run side by side.
+  workers: Number(process.env.E2E_WORKERS ?? 6),
   reporter: [["list"]],
   outputDir: "TestResults/playwright",
   use: {

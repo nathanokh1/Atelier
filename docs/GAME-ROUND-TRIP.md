@@ -26,6 +26,10 @@ AtelierKit: Atelier.texture("paddle", width: w) ?? codedPaddle(width: w)
 
 Any type can name a palette ramp in `recolor`; the game swaps those palette colors for its own (Bap: a brick ramp per row).
 
+**Middle.** A 9-Slice middle repeats by default. "Middle: stretch" is stored in the sprite and in `atelier-art.json` (`"middle": "stretch"`), and shows in Atelier's previews. AtelierKit has no stretch yet, so the Swift file leaves it out, the game keeps repeating, and the export warns about it.
+
+**Shared parts.** A shared part has one source, for example `pill.shell.good`. Its layer stays locked in every sprite that uses it, tagged "shared". Edit the source sprite and each one picks up the change when it opens and when it exports. A game often draws one shape in many colors (Bap's good pills), so the change arrives in each sprite's own colors, worked out from the coded pixels in the handshake.
+
 ## Files in the game folder
 
 | File | Written by | Read by |
@@ -48,5 +52,6 @@ Every export writes all Ready, Exported and Changed sprites, all files or none.
 
 - `core/game/`: types, handshake parsing, art building, Swift and json generation, export batch, 9-Slice. No DOM.
 - `state/game-store.ts`, `state/game-folder.ts`: the connected project, the linked folder (File System Access), export, heartbeat.
+- `components/game/TypeEditors.tsx`: the state picker, the 9-Slice cap lines on the canvas and the width previews.
 - `components/game/`: the Game panel (Sprites, Connect a game, Export) and the type-aware sprite panel.
 - AtelierKit (Swift reader): github.com/nathanokh1/AtelierKit (private).

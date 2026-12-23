@@ -218,6 +218,7 @@ export function mergeSlots(existing: GameSlot[], handshake: Handshake, newId: ()
     const prior = byName.get(s.name);
     const spec = specFromHandshake(s);
     if (prior?.spec?.slice && spec.type === "nineSlice" && !s.slice) spec.slice = prior.spec.slice;
+    if (prior?.spec?.middle && spec.type === "nineSlice") spec.middle = prior.spec.middle;
     const code = s.type === "code";
     return {
       ...prior,
@@ -265,6 +266,29 @@ export function codedParts(s: HandshakeSprite, all: HandshakeSprite[]): { name: 
       : rgbaImage(s.width, s.height);
     return { name: part.name, shared: part.shared, image };
   });
+}
+
+/**
+ * A shared sprite's current art, in the colors one sprite uses it with. Games
+ * draw one shape in many colors (Bap's good pills are all the green shell,
+ * recolored), so the coded pixels of the shared sprite and of this part give
+ * the color swap. Colors the coded shell doesn't have stay as drawn.
+ */
+export function sharedPartImage(art: PixelImage, part: { name: string; shared?: string }, coded?: HandshakeSprite, all: HandshakeSprite[] = []): PixelImage {
+  const from = all.find((s) => s.name === part.shared);
+  const own = coded?.partImages?.find((p) => p.name === part.name);
+  const base = from?.frames?.[0]?.rgba;
+  if (!from || !own || !base || !coded || from.width !== coded.width || from.height !== coded.height) return art;
+  const a = base64ToBytes(base), b = base64ToBytes(own.rgba);
+  const key = (d: ArrayLike<number>, i: number) => ((d[i] << 24) | (d[i + 1] << 16) | (d[i + 2] << 8) | d[i + 3]) >>> 0;
+  const swap = new Map<number, number>();
+  for (let i = 0; i < a.length; i += 4) if (a[i + 3] && !swap.has(key(a, i))) swap.set(key(a, i), i);
+  const data = new Uint8ClampedArray(art.data);
+  for (let i = 0; i < data.length; i += 4) {
+    const at = data[i + 3] ? swap.get(key(data, i)) : undefined;
+    if (at !== undefined) data.set(b.subarray(at, at + 4), i);
+  }
+  return { width: art.width, height: art.height, data };
 }
 
 export interface StarterLayers {

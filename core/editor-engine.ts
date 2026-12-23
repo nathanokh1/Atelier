@@ -1498,6 +1498,25 @@ export class EditorEngine {
     this.renderer?.fitToView();
   }
 
+  /**
+   * Put a shared sprite's current art on the layers that reuse it, as one undo
+   * step. Returns false when they already match (nothing is dispatched).
+   */
+  updateSharedParts(parts: { layer: string; image: PixelImage }[]): boolean {
+    const { width, height } = this.graph.getCanvasSize();
+    const frameId = this.graph.getFrames()[0]?.id;
+    const cmds: ReplaceLayerSourceCommand[] = [];
+    for (const { layer: name, image } of parts) {
+      const layer = this.graph.getLayersBottomUp().find((l) => l.type === "raster" && l.name === name);
+      if (!layer || !frameId || image.width !== width || image.height !== height) continue;
+      const now = this.readFramePixels(frameId, [layer.id]);
+      if (now.data.every((v, i) => v === image.data[i])) continue;
+      cmds.push(new ReplaceLayerSourceCommand(layer.id, writePixelSource(image)));
+    }
+    if (cmds.length) this.bus.dispatch(new CompositeCommand(cmds, "Update shared part"));
+    return cmds.length > 0;
+  }
+
   setGameMeta(game: DocumentMeta["game"], label?: string): void {
     this.bus.dispatch(new SetGameMetaCommand(game, label));
   }
