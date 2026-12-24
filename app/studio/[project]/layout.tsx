@@ -8,6 +8,8 @@ import { ensureProjectsMigrated, getProject, loadProjects, onProjectsChange, set
 import { articleForScreen } from "@/core/help/articles";
 import { useGame } from "@/state/game-store";
 import { ensureSandbox, SANDBOX_ID, studioPath } from "@/state/studio";
+import { Resizer } from "@/components/ui/Resizer";
+import { DEFAULT_LAYOUT, LIMITS, usePanels } from "@/state/panel-layout";
 import { StudioSwitch } from "@/components/studio/StudioSwitch";
 import { Loading } from "@/components/ui/Loading";
 import { cn } from "@/components/ui/cn";
@@ -33,6 +35,10 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
   const router = useRouter();
   const [project, setProject] = useState<SpriteProject | null | undefined>(undefined);
   const [projects, setProjects] = useState<SpriteProject[]>([]);
+
+  const navWidth = usePanels((s) => s.layout.nav);
+  const navHidden = usePanels((s) => s.layout.hidden.includes("nav"));
+  useEffect(() => usePanels.getState().load(), []);
 
   useEffect(() => {
     let live = true;
@@ -118,7 +124,9 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-52 shrink-0 flex-col gap-1 overflow-y-auto border-r border-panel-border bg-panel p-3">
+        {/* Only the Sprite editor can hide this: it has the Layout button that brings it back. */}
+        {!(navHidden && activePage === "sprite") && (<>
+        <aside style={{ width: navWidth, maxWidth: "25vw" }} className="flex shrink-0 flex-col gap-1 overflow-y-auto border-r border-panel-border bg-panel p-3">
           <label className="mb-2 text-[10px] uppercase tracking-wide text-ink-faint">Project
             <select
               aria-label="Switch project"
@@ -142,6 +150,8 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
             );
           })}
         </aside>
+        <Resizer label="Resize project menu" axis="x" panel="before" limits={LIMITS.nav} share={0.25} value={navWidth} onChange={(nav) => usePanels.getState().change({ nav })} onReset={() => usePanels.getState().change({ nav: DEFAULT_LAYOUT.nav })} />
+        </>)}
         <main className="min-w-0 flex-1 overflow-y-auto">{project ? children : <Loading label="Opening your project…" className="h-full" />}</main>
       </div>
     </div>

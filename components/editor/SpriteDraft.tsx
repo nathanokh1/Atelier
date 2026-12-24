@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { PanelSection } from "@/components/studio/PanelSection";
 import { useEditor } from "@/state/editor-store";
 import { drawSprite, rowsToGrid } from "@/components/home/ai-draw";
 import { PROVIDER_NAMES, activeProviders, type AiProvider } from "@/components/home/ai-settings";
@@ -31,7 +32,6 @@ export function SpriteDraft() {
   const documentKind = useEditor((s) => s.documentKind);
   const engine = useEditor((s) => s.engine);
   const doc = useEditor((s) => s.docs.find((d) => d.id === s.activeDocId));
-  const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState("A small round ball, 16 colors, transparent background");
   const [choices, setChoices] = useState<DraftChoice[]>([]);
   const [picked, setPicked] = useState<AiProvider | null>(null);
@@ -108,12 +108,8 @@ export function SpriteDraft() {
   const drawn = choices.filter((c) => c.rows).length;
   const review = <Link href={studioPath(projectId, "review")} className="underline">Review</Link>;
   return (
-    <div className="border-t border-panel-border p-3">
-      <button type="button" aria-expanded={open} className="text-xs font-semibold" onClick={() => setOpen((v) => !v)}>
-        Draft from a prompt
-      </button>
-      {open && (
-        <div className="mt-2 flex flex-col gap-2">
+    <PanelSection id="draft" title="Draft from a prompt">
+        <div className="flex flex-col gap-2 p-3">
           <textarea aria-label="Sprite prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} className="h-16 w-full rounded border border-panel-border bg-panel-sunken p-2 text-xs" />
           <p className="text-[10px] text-ink-faint">Uses the keys and model from Settings › AI providers. With both providers on, each draws one and you pick. The draft waits on Review until you keep it.</p>
           <DraftChoices choices={choices} picked={picked} onPick={pick} />
@@ -126,8 +122,7 @@ export function SpriteDraft() {
             {busy ? "Drawing…" : "Draft this sprite"}
           </button>
         </div>
-      )}
       {gate && <SetupAi onClose={() => setGate(false)} onSaved={() => { setGate(false); void run(); }} />}
-    </div>
+    </PanelSection>
   );
 }

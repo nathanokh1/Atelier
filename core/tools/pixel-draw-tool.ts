@@ -41,7 +41,7 @@ export function readPixelImage(source: RasterSource): PixelImage {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, source.width);
   canvas.height = Math.max(1, source.height);
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return { width: canvas.width, height: canvas.height, data: new Uint8ClampedArray(canvas.width * canvas.height * 4) };
   if (source.bitmap) ctx.drawImage(source.bitmap as CanvasImageSource, 0, 0);
   const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;

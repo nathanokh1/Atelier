@@ -4,7 +4,7 @@ summary: Use the pixel tools and palette, then mark the sprite Ready.
 section: Make art
 order: 2
 minutes: 5
-tags: pencil, eraser, bucket, palette, color, undo, ready, tools, canvas, symmetry
+tags: pencil, eraser, bucket, palette, color, undo, ready, tools, canvas, symmetry, panels, layout, resize, preset, reset, hide
 ---
 ## 1. Open a sprite and pick the pencil
 
@@ -29,6 +29,15 @@ Drag on the canvas. **⌘Z** undoes. **E** erases, **G** fills, **I** picks a co
 Only Ready sprites are exported.
 
 ![The sprite marked Ready](/learn/shots/draw-ready.jpg)
+
+## Arrange the panels
+
+- **Resize:** drag the edge of any panel: the project menu, the tools, the sprite panels or the Timeline. Double-click the edge to put it back.
+- **Sections on the right:** click a name to fold it, drag its bottom edge to resize it, or drag the dots beside its name to move it up or down.
+- **Layout**, above the canvas, has ready-made layouts and hides whole panels. Name your own layout there to save it.
+- **Reset to default**, at the bottom of **Layout**, puts every panel back. Your saved layouts are kept.
+
+![The Layout menu](/learn/shots/draw-layout.jpg)
 
 ## Handy extras
 

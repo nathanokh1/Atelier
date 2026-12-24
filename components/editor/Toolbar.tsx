@@ -210,7 +210,8 @@ const PIXEL_SHORTCUTS: Record<string, string> = {
   wand: "W",
 };
 
-export function Toolbar() {
+/** `columns`: how many tools sit side by side. */
+export function Toolbar({ columns = 1 }: { columns?: number } = {}) {
   const activeTool = useEditor((s) => s.activeTool);
   const documentKind = useEditor((s) => s.documentKind);
   const workspace = useEditor((s) => s.workspace);
@@ -227,7 +228,7 @@ export function Toolbar() {
   const [sliceOpen, setSliceOpen] = useState(false);
 
   return (
-    <div className="flex h-full w-14 flex-col items-center gap-1 overflow-y-auto border-r border-panel-border bg-panel py-2">
+    <div className="grid h-full shrink-0 content-start justify-center gap-1 overflow-y-auto overflow-x-hidden border-r border-panel-border bg-panel py-2" style={{ width: 12 + 44 * columns, gridTemplateColumns: `repeat(${columns}, 2.5rem)` }}>
       <AutoLayersDialog open={sliceOpen} onClose={() => setSliceOpen(false)} />
       {(workspace === "pixel" ? pixelRail() : TOOLS).map((t) => (
         <IconButton
@@ -243,7 +244,7 @@ export function Toolbar() {
 
       {documentKind === "sprite" && (
         <>
-          <div className="my-1 h-px w-7 shrink-0 bg-panel-border" />
+          <div className="col-span-full mx-1.5 my-1 h-px bg-panel-border" />
           <IconButton icon={<FlipHorizontal2 size={18} />} label="Flip horizontal" description="Flip the cel, or the selection, left to right." onClick={() => flipSprite("horizontal")} />
           <IconButton icon={<FlipVertical2 size={18} />} label="Flip vertical" description="Flip the cel, or the selection, top to bottom." onClick={() => flipSprite("vertical")} />
           <IconButton icon={<RotateCw size={18} />} label="Rotate 90°" description="Rotate the cel 90 degrees clockwise." onClick={() => rotateSprite(1)} />
@@ -253,7 +254,7 @@ export function Toolbar() {
         </>
       )}
 
-      <div className="my-1 h-px w-7 shrink-0 bg-panel-border" />
+      <div className="col-span-full mx-1.5 my-1 h-px bg-panel-border" />
 
       <IconButton
         icon={<Type size={18} />}
@@ -286,7 +287,7 @@ export function Toolbar() {
         onClick={() => setSliceOpen(true)}
       />
 
-      <div className="my-1 h-px w-7 shrink-0 bg-panel-border" />
+      <div className="col-span-full mx-1.5 my-1 h-px bg-panel-border" />
 
       <IconButton icon={<ZoomIn size={18} />} label="Zoom in" description="Magnify the canvas view." shortcut="+" onClick={zoomIn} />
       <IconButton icon={<ZoomOut size={18} />} label="Zoom out" description="Shrink the canvas view." shortcut="-" onClick={zoomOut} />

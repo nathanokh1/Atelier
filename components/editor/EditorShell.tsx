@@ -19,6 +19,9 @@ import { PenOptionsBar } from "./PenOptionsBar";
 import { OriOpsHandoff } from "./OriOpsHandoff";
 import { useRouter } from "next/navigation";
 import { SpriteSidebar } from "@/components/studio/SpriteSidebar";
+import { LayoutMenu } from "@/components/studio/LayoutMenu";
+import { Resizer } from "@/components/ui/Resizer";
+import { DEFAULT_LAYOUT, LIMITS, snapTools, toolColumns, usePanels } from "@/state/panel-layout";
 import { Timeline } from "@/components/studio/Timeline";
 import { SequencesView } from "@/components/studio/SequencesView";
 import { useSpriteView } from "@/state/sprite-view-store";
@@ -41,6 +44,8 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
   const router = useRouter();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const spriteView = useSpriteView((s) => s.view);
+  const panels = usePanels((s) => s.layout);
+  const changePanels = usePanels((s) => s.change);
   const ready = useEditor((s) => s.ready);
   const canvasBox = useRef<HTMLDivElement>(null);
   useFitWithStrips(canvasBox);
@@ -334,6 +339,7 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
           <div className="min-w-0 flex-1 [&>*]:border-b-0">
             <TabBar kind="sprite" onNew={() => router.push(studioPath(projectId ?? SANDBOX_ID, "library"))} newLabel="New sprite (opens the Library)" />
           </div>
+          <LayoutMenu />
           <SpriteViewSwitch />
         </div>
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -344,7 +350,12 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
         )}
         <PixelOptionsBar docked />
         <div className="flex min-h-0 flex-1">
-          <Toolbar />
+          {!panels.hidden.includes("tools") && (
+            <>
+              <Toolbar columns={toolColumns(panels.tools)} />
+              <Resizer label="Resize tools" axis="x" panel="before" limits={LIMITS.tools} value={panels.tools} onChange={(w) => changePanels({ tools: snapTools(w) })} onReset={() => changePanels({ tools: DEFAULT_LAYOUT.tools })} />
+            </>
+          )}
           <main className="flex min-w-0 flex-1 flex-col">
             <SpriteTypeBar />
             <div ref={canvasBox} className="relative min-h-0 flex-1">
@@ -354,9 +365,12 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
             </div>
             <SliceStrip />
           </main>
+          {!panels.hidden.includes("side") && <Resizer label="Resize sprite panels" axis="x" panel="after" limits={LIMITS.side} share={0.4} value={panels.side} onChange={(side) => changePanels({ side })} onReset={() => changePanels({ side: DEFAULT_LAYOUT.side })} />}
           <SpriteSidebar />
         </div>
-        <div className="shrink-0">
+        {!panels.hidden.includes("timeline") && <Resizer label="Resize Timeline" axis="y" panel="after" limits={LIMITS.timeline} share={0.5} value={panels.timeline} onChange={(timeline) => changePanels({ timeline })} onReset={() => changePanels({ timeline: null })} />}
+        {/* Hidden, not removed: the Timeline is also what plays the animation. */}
+        <div className={panels.hidden.includes("timeline") ? "hidden" : "shrink-0"} style={{ height: panels.timeline ?? undefined, maxHeight: "50vh" }}>
           <Timeline />
         </div>
         </div>

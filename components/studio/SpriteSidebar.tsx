@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { PALETTE_PRESETS, clonePalette, type EditorEngine, type Palette } from "@/core";
 import { GameSpritePanel } from "@/components/game/GameSpritePanel";
@@ -8,6 +8,8 @@ import { PixelPreview, fitScale } from "@/components/game/PixelPreview";
 import { LayersPanel } from "@/components/editor/LayersPanel";
 import { SpriteDraft } from "@/components/editor/SpriteDraft";
 import { cn } from "@/components/ui/cn";
+import { PanelSection } from "@/components/studio/PanelSection";
+import { usePanels, type SectionId } from "@/state/panel-layout";
 import { useEditor } from "@/state/editor-store";
 import { useSpriteColors } from "@/state/sprite-colors";
 import { useTimeline } from "@/state/timeline-store";
@@ -31,18 +33,24 @@ function useDocTick(engine: EditorEngine | null): number {
   return tick;
 }
 
+const SECTION: Record<SectionId, React.ReactNode> = {
+  sprite: <GameSpritePanel />,
+  preview: <SpritePreview />,
+  palette: <SpritePalette />,
+  layers: <LayersPanel variant="sprite" />,
+  draft: <SpriteDraft />,
+};
+
 /**
  * The Sprite editor's right column (NOK-394): the game panel for game sprites,
- * then Preview, Palette (FG/BG), Layers.
+ * Preview, Palette (FG/BG), Layers and AI drafts, in the user's order.
  */
 export function SpriteSidebar() {
+  const { order, side: width } = usePanels((s) => s.layout);
+  const hidden = usePanels((s) => s.layout.hidden.includes("side"));
   return (
-    <aside className="flex h-full w-72 shrink-0 flex-col overflow-y-auto border-l border-panel-border bg-panel">
-      <GameSpritePanel embedded />
-      <SpritePreview />
-      <SpritePalette />
-      <LayersPanel variant="sprite" />
-      <SpriteDraft />
+    <aside aria-label="Sprite panels" data-sections className={cn("h-full shrink-0 flex-col overflow-y-auto border-l border-panel-border bg-panel", hidden ? "hidden" : "flex")} style={{ width, maxWidth: "40vw" }}>
+      {order.map((id) => <Fragment key={id}>{SECTION[id]}</Fragment>)}
     </aside>
   );
 }
@@ -57,6 +65,8 @@ function SpritePreview() {
   const playing = useTimeline((s) => s.playing);
   const playheadId = useTimeline((s) => s.playheadId);
   const { order, tag } = useLoopOrder(engine, tick);
+  const width = usePanels((s) => s.layout.side);
+  const height = usePanels((s) => s.layout.heights.preview);
   const shownId = engine ? (playing && playheadId ? playheadId : engine.graph.getActiveFrameId()) : null;
   const frame = useMemo(() => {
     if (!engine || !shownId) return null;
@@ -71,19 +81,17 @@ function SpritePreview() {
   const ms = order.reduce((a, id) => a + (frames.find((f) => f.id === id)?.durationMs ?? 100), 0);
   const fps = order.length > 1 && ms > 0 ? Math.round((1000 * order.length) / ms) : 0;
   const index = frames.findIndex((f) => f.id === shownId) + 1;
+  // Given a height, the preview grows to fill it.
+  const scale = height ? fitScale(frame.width, frame.height, width - 90 - frame.width, height - 70) : Math.min(4, fitScale(frame.width, frame.height, 180, 96));
   return (
-    <section className="border-b border-panel-border p-3" aria-label="Preview">
-      <div className="mb-2 flex items-center">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Preview</h2>
-        <span className="ml-auto text-[11px] text-ink-faint">
-          {frames.length > 1 ? `${tag ? `${tag.name} · ` : ""}${fps} fps · ${playing ? "playing" : `frame ${index}`}` : "1 frame"}
-        </span>
-      </div>
+    <PanelSection id="preview" title="Preview" info={frames.length > 1 ? `${tag ? `${tag.name} · ` : ""}${fps} fps · ${playing ? "playing" : `frame ${index}`}` : "1 frame"}>
+      <div className="p-3">
       <div className="flex items-end justify-center gap-4 rounded-lg bg-panel-sunken p-3">
         <div className="flex flex-col items-center gap-1"><PixelPreview image={frame} scale={1} /><span className="text-[10px] text-ink-faint">1×</span></div>
-        <div className="flex flex-col items-center gap-1"><PixelPreview image={frame} scale={Math.min(4, fitScale(frame.width, frame.height, 180, 96))} /><span className="text-[10px] text-ink-faint">4×</span></div>
+        <div className="flex flex-col items-center gap-1"><PixelPreview image={frame} scale={scale} /><span className="text-[10px] text-ink-faint">{scale}×</span></div>
       </div>
-    </section>
+      </div>
+    </PanelSection>
   );
 }
 
@@ -132,11 +140,8 @@ function SpritePalette() {
   const ramps = palette.ramps.filter((r) => r.name !== "All" && r.indexes.length > 1);
 
   return (
-    <section className="border-b border-panel-border p-3" aria-label="Palette">
-      <div className="mb-2 flex items-center">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Palette</h2>
-        <span className="ml-auto truncate text-[11px] text-ink-faint">{palette.name} · {palette.colors.length}</span>
-      </div>
+    <PanelSection id="palette" title="Palette" info={`${palette.name} · ${palette.colors.length}`}>
+      <div className="p-3">
       <div className="mb-2 flex items-center gap-3">
         <div className="relative h-10 w-10">
           <button type="button" aria-label={`Background color ${bg}`} title="Background (right-click a swatch to set)" className="absolute bottom-0 right-0 h-6 w-6 rounded border border-black/50" style={{ background: bg }} onClick={() => { swap(engine); bump((n) => n + 1); }} />
@@ -148,7 +153,7 @@ function SpritePalette() {
         </div>
         <button type="button" aria-label="Swap FG and BG (X)" title="Swap (X)" onClick={() => { swap(engine); bump((n) => n + 1); }} className="ml-auto rounded p-1 text-ink-dim hover:text-ink"><ArrowLeftRight size={14} /></button>
       </div>
-      <div className="grid grid-cols-8 gap-1">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(26px,1fr))] gap-1">
         {palette.colors.map((swatch, index) => (
           <button
             key={`${swatch}-${index}`}
@@ -194,6 +199,7 @@ function SpritePalette() {
           ))}
         </div>
       )}
-    </section>
+      </div>
+    </PanelSection>
   );
 }

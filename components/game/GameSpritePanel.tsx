@@ -15,6 +15,7 @@ import {
   quantize,
   sharedBy,
 } from "@/core/game";
+import { PanelSection } from "@/components/studio/PanelSection";
 import { useEditor } from "@/state/editor-store";
 import { useGame } from "@/state/game-store";
 import { cn } from "@/components/ui/cn";
@@ -24,9 +25,9 @@ import { StatusChip, TypeBadge } from "./badges";
 import { Guide, countSprites, moveGuide, showState, sliceOf, useOpenShared } from "./TypeEditors";
 import { useGraphTick } from "./useGraphTick";
 
-export function GameSpritePanel({ embedded = false }: { embedded?: boolean } = {}) {
+export function GameSpritePanel() {
   const engine = useEditor((s) => s.engine);
-  useEditor((s) => s.historyApplied);
+  const applied = useEditor((s) => s.historyApplied);
   const tick = useGraphTick(engine);
   const game = engine?.graph.getMeta().game ?? null;
   const project = useGame((s) => s.project);
@@ -45,7 +46,8 @@ export function GameSpritePanel({ embedded = false }: { embedded?: boolean } = {
   const setSpec = (next: SlotSpec, label: string) => engine.setGameMeta({ ...game, spec: next } as GameSpriteMeta, label);
 
   return (
-    <aside className={embedded ? "flex flex-col border-b border-panel-border" : "flex h-full w-72 flex-col overflow-y-auto border-l border-panel-border bg-panel"} data-tick={tick}>
+    <PanelSection id="sprite" title="Sprite">
+    <div className="flex flex-col" data-tick={tick}>
       <div className="flex items-center gap-2 border-b border-panel-border px-4 py-3">
         <Gamepad2 size={16} className="text-[#ffb38a]" />
         <div className="min-w-0 flex-1">
@@ -83,11 +85,12 @@ export function GameSpritePanel({ embedded = false }: { embedded?: boolean } = {
         {spec.type === "nineSlice" && <NineSliceEditor engine={engine} spec={spec} onChange={setSpec} />}
         {spec.type === "states" && <StatesEditor engine={engine} spec={spec} palette={handshake?.palette ?? null} />}
         {spec.type === "parts" && <PartsEditor engine={engine} spec={spec} projectId={game.projectId} />}
-        {spec.type === "frames" && <FramesEditor engine={engine} />}
+        {spec.type === "frames" && <FramesEditor engine={engine} version={`${tick}:${applied}`} />}
         {spec.type === "fixed" && <FixedPreview engine={engine} />}
       </div>
       <p className="mt-auto px-4 py-3 text-[11px] text-ink-faint">{SLOT_STATUS_LABEL[slot?.status ?? "in-progress"]} · ⌘E sends Ready sprites to the game.</p>
-    </aside>
+    </div>
+    </PanelSection>
   );
 }
 
@@ -306,8 +309,11 @@ function PartsEditor({ engine, spec, projectId }: { engine: EditorEngine; spec: 
 
 // ---- Frames ----------------------------------------------------------------
 
-function FramesEditor({ engine }: { engine: EditorEngine }) {
-  const frames = engine.graph.getFrames();
+/** `version` changes when the art does: reading pixels is slow, so playing must not redo it.
+ * The list is copied because the graph edits its own in place, and each frame needs its picture. */
+function FramesEditor({ engine, version }: { engine: EditorEngine; version: string }) {
+  const frames = useMemo(() => [...engine.graph.getFrames()], [engine, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const images = useMemo(() => frames.map((f) => engine.readFramePixels(f.id)), [engine, frames]);
   const active = engine.graph.getActiveFrameId();
   const [play, setPlay] = useState(0);
   useEffect(() => {
@@ -315,13 +321,13 @@ function FramesEditor({ engine }: { engine: EditorEngine }) {
     const t = setTimeout(() => setPlay((p) => (p + 1) % Math.max(1, frames.length)), d);
     return () => clearTimeout(t);
   }, [play, frames]);
-  const playing = frameImage(engine, play % Math.max(1, frames.length));
+  const playing = images[play % Math.max(1, frames.length)] ?? null;
   return (
     <div className="space-y-3">
       <p className="text-xs font-medium text-ink">Frames ({frames.length})</p>
       <div className="flex flex-wrap gap-1">
         {frames.map((f, i) => {
-          const img = engine.readFramePixels(f.id);
+          const img = images[i];
           return (
             <button key={f.id} onClick={() => engine.showFrame(f.id)} className={cn("rounded border p-1", f.id === active ? "border-[#ffb38a]" : "border-panel-border")} title={`Frame ${i + 1} · ${f.durationMs} ms`}>
               <PixelPreview image={img} scale={fitScale(img.width, img.height, 40)} />

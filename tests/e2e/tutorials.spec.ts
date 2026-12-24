@@ -242,6 +242,8 @@ test("draw-a-sprite", async ({ page }) => {
   await page.getByRole("button", { name: "Mark Ready" }).click();
   await expect(page.getByRole("button", { name: "Mark Ready" })).toHaveCount(0);
   await shot(page, "draw-ready");
+  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await shot(page, "draw-layout", page.getByRole("dialog", { name: "Panel layout" }));
 });
 
 for (const deviceScaleFactor of [1, 2]) {
@@ -293,7 +295,7 @@ test("draw-with-ai", async ({ page }) => {
   await fakeAi(page, true);
   const project = await connectDemo(page);
   await openSprite(page, project, "ball");
-  await page.getByRole("button", { name: "Draft from a prompt" }).click();
+  await page.getByRole("button", { name: "Draft from a prompt", exact: true }).click();
   await page.getByLabel("Sprite prompt").fill("A shiny green gem ball, dark outline, transparent background");
   await shot(page, "ai-prompt", page.getByRole("button", { name: "Draft this sprite" }));
   await page.getByRole("button", { name: "Draft this sprite" }).click();
