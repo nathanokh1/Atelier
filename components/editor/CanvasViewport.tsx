@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Copy, Scissors, ClipboardPaste, Trash2 } from "lucide-react";
 import { useEditor } from "@/state/editor-store";
+import { RESIZE_END, isResizing } from "@/components/ui/Resizer";
 import { useSettings } from "@/state/settings-store";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/ContextMenu";
 import { Rulers } from "./Rulers";
@@ -61,13 +62,31 @@ export function CanvasViewport() {
     const wrap = wrapRef.current;
     const canvas = canvasRef.current;
     if (!wrap || !canvas) return;
-    const ro = new ResizeObserver(() => {
-      const engine = useEditor.getState().engine;
-      const r = engine?.getRenderer();
-      if (r && wrap.clientWidth > 0) r.resize(wrap.clientWidth, wrap.clientHeight);
-    });
+    let shown = { width: 0, height: 0 };
+    const fit = () => {
+      const r = useEditor.getState().engine?.getRenderer();
+      const { clientWidth: width, clientHeight: height } = wrap;
+      if (!r || width <= 0) return;
+      if (isResizing() && shown.width) {
+        // A new size takes the graphics card about 0.1 s. While an edge is
+        // dragged, slide the picture to stay centered; resize when it's let go.
+        r.setPaused(true);
+        canvas.style.translate = `${(width - shown.width) / 2}px ${(height - shown.height) / 2}px`;
+        return;
+      }
+      canvas.style.translate = "";
+      r.setPaused(false);
+      if (width === shown.width && height === shown.height) return;
+      shown = { width, height };
+      r.resize(width, height);
+    };
+    const ro = new ResizeObserver(fit);
     ro.observe(wrap);
-    return () => ro.disconnect();
+    window.addEventListener(RESIZE_END, fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener(RESIZE_END, fit);
+    };
   }, []);
 
   const toCanvasPoint = useCallback((e: { clientX: number; clientY: number }) => {

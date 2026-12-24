@@ -16,7 +16,7 @@ async function newSprite(page: Page, name: string) {
   await dialog.getByRole("button", { name: "Tile", exact: true }).click();
   await dialog.getByRole("button", { name: "Create sprite" }).click();
   await page.waitForURL(`**/sprite/${name}`);
-  await expect(page.getByRole("button", { name: "Draft from a prompt" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Draft from a prompt", exact: true })).toBeVisible({ timeout: 30_000 });
 }
 
 /** Answers the draft route. OpenAI waits until `release` is called. */
@@ -43,7 +43,7 @@ const waiting = (page: Page) =>
 test("both providers on: two drafts side by side, pick one", async ({ page }) => {
   const ai = await fakeAi(page, { anthropicKey: "sk-ant-fake", openaiKey: "sk-fake" });
   await newSprite(page, "gem");
-  await page.getByRole("button", { name: "Draft from a prompt" }).click();
+  await page.getByRole("button", { name: "Draft from a prompt", exact: true }).click();
   await page.getByRole("button", { name: "Draft this sprite" }).click();
   const claude = page.getByRole("button", { name: "Pick Claude" }), openai = page.getByRole("button", { name: "Pick OpenAI" });
   // Claude's shows while OpenAI is still drawing.
@@ -67,7 +67,7 @@ test("both providers on: two drafts side by side, pick one", async ({ page }) =>
 test("one key saved: one draft, nothing asked of the other provider", async ({ page }) => {
   const ai = await fakeAi(page, { anthropicKey: "sk-ant-fake", openaiKey: "" });
   await newSprite(page, "gem");
-  await page.getByRole("button", { name: "Draft from a prompt" }).click();
+  await page.getByRole("button", { name: "Draft from a prompt", exact: true }).click();
   await page.getByRole("button", { name: "Draft this sprite" }).click();
   await expect(page.getByText("Sent to Review")).toBeVisible();
   await expect(page.getByLabel("Draft preview")).toHaveCount(1);

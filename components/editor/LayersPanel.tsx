@@ -24,6 +24,7 @@ import {
   ArrowDown,
 } from "lucide-react";
 import { BlendMode } from "@/core";
+import { PanelSection } from "@/components/studio/PanelSection";
 import { useEditor } from "@/state/editor-store";
 import { Slider } from "@/components/ui/Slider";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -158,13 +159,15 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
 
   const active = layers.find((l) => l.id === activeId);
 
-  return (
-    <div className={sprite ? "flex min-h-[12rem] flex-col border-t border-panel-border" : "flex h-full w-72 flex-col border-l border-panel-border bg-panel"}>
+  const panel = (
+    <div className={sprite ? "flex min-h-[12rem] flex-col" : "flex h-full w-72 flex-col border-l border-panel-border bg-panel"}>
+      {!sprite && (
       <div className="flex items-center gap-2 border-b border-panel-border px-4 py-3">
         <Layers size={16} className="text-accent" />
         <h2 className="text-sm font-semibold text-ink">Layers</h2>
         <span className="ml-auto text-xs text-ink-faint">{layers.length}</span>
       </div>
+      )}
 
       <div className="flex items-center gap-1 border-b border-panel-border px-2 py-1.5">
         <Tooltip label="Duplicate layer" description="Make a copy of the active layer." side="left">
@@ -524,6 +527,7 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
       )}
     </div>
   );
+  return sprite ? <PanelSection id="layers" title="Layers" info={layers.length}>{panel}</PanelSection> : panel;
 }
 
 /** Why a shared layer stays locked, and where to change it. */

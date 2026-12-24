@@ -5,6 +5,7 @@ import { Copy, Eye, EyeOff, Link2, Pause, Play, Plus, SkipBack, SkipForward, Tra
 import { celMark, playOrder, tagFrames, type EditorEngine, type FrameTag, type TagDirection } from "@/core";
 import { cn } from "@/components/ui/cn";
 import { useEditor } from "@/state/editor-store";
+import { usePanels } from "@/state/panel-layout";
 import { useTimeline } from "@/state/timeline-store";
 
 const DIRECTIONS: { id: TagDirection; label: string }[] = [
@@ -53,6 +54,7 @@ export function Timeline() {
   const showFrame = useEditor((s) => s.showFrame);
   const selectLayer = useEditor((s) => s.selectLayer);
   const toggleVisibility = useEditor((s) => s.toggleVisibility);
+  const tall = usePanels((s) => s.layout.timeline !== null);
   const tick = useDocTick(engine);
   const { playing, playheadId, onion, loopTagId, setPlaying, setPlayhead, setOnion, setLoopTag } = useTimeline();
   const { order, tag: loopTag } = useLoopOrder(engine, tick);
@@ -122,7 +124,7 @@ export function Timeline() {
   const icon = "flex h-7 w-7 items-center justify-center rounded border border-panel-border text-ink-dim hover:text-ink disabled:opacity-40";
 
   return (
-    <section aria-label="Timeline" className="flex max-h-64 flex-col border-t border-panel-border bg-panel text-ink">
+    <section aria-label="Timeline" className={cn("flex flex-col border-t border-panel-border bg-panel text-ink", tall ? "h-full" : "max-h-64")}>
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5">
         <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">Timeline</span>

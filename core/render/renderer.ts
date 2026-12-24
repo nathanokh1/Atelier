@@ -124,8 +124,19 @@ export class Renderer {
     });
   }
 
+  /** Hold the picture as it is, without redrawing it every frame. */
+  setPaused(paused: boolean): void {
+    if (paused) this.app?.ticker.stop();
+    else this.app?.ticker.start();
+  }
+
   resize(width: number, height: number): void {
+    if (this.app && this.graph?.getKind() === "sprite") {
+      // Moving a panel's edge keeps the middle of the view in the middle.
+      this.view = { ...this.view, x: this.view.x + (width - this.app.screen.width) / 2, y: this.view.y + (height - this.app.screen.height) / 2 };
+    }
     this.app?.renderer.resize(width, height);
+    if (this.app) this.applyViewport();
     this.drawOverlay();
   }
 
