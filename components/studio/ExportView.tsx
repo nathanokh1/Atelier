@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Send } from "lucide-react";
+import { Loader2, Send } from "lucide-react";
 import { ART_JSON_FILE, ART_SWIFT_FILE, MANIFEST_FILE, OUTPUT_FORMAT_LABEL, SLOT_STATUS_LABEL, SPRITE_TYPES, slotSpec, sourceFileName, type GameSlot, type SpriteType } from "@/core/game";
 import { ConnectionPill } from "@/components/game/ConnectionPill";
 import { TypeBadge } from "@/components/game/badges";
@@ -171,7 +171,7 @@ export function ExportView() {
             <span className="text-xs text-ink-faint">{last ? `Last export ${new Date(last.at).toLocaleString()} · ${last.files.length} files` : "Not exported yet"}</span>
             <button type="button" onClick={() => setWhereOpen((v) => !v)} className="ml-auto rounded-lg border border-panel-border px-3 py-1.5 text-sm">Show in Finder</button>
             <button type="button" disabled={exporting || ticked.length === 0} onClick={run} className="flex items-center gap-2 rounded-lg bg-[#ffb38a] px-3 py-1.5 text-sm font-medium text-black disabled:opacity-40">
-              <Send size={14} /> {exporting ? "Exporting…" : folder ? `Export ${ticked.length} sprite${ticked.length === 1 ? "" : "s"}` : `Download ${ticked.length} sprite${ticked.length === 1 ? "" : "s"} (.zip)`} <span className="font-mono opacity-60">⌘E</span>
+              {exporting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {exporting ? "Exporting…" : folder ? `Export ${ticked.length} sprite${ticked.length === 1 ? "" : "s"}` : `Download ${ticked.length} sprite${ticked.length === 1 ? "" : "s"} (.zip)`} <span className="font-mono opacity-60">⌘E</span>
             </button>
           </div>
           {whereOpen && (

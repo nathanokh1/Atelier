@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Loading } from "@/components/ui/Loading";
 import { GameProjectWizard } from "@/components/home/GameProjectWizard";
 import { GenerateFlow } from "@/components/home/GenerateFlow";
 import { loadInbox, onInboxChange } from "@/state/review-inbox";
@@ -32,7 +33,7 @@ export function PlanView({ projectId }: { projectId: string }) {
     return onInboxChange(read);
   }, [projectId]);
 
-  if (!project) return <div className="p-5 text-sm text-ink-dim">Loading the plan…</div>;
+  if (!project) return <Loading label="Loading the plan…" />;
   const counts = project.slots.reduce<Record<string, number>>((acc, slot) => ({ ...acc, [slot.status]: (acc[slot.status] ?? 0) + 1 }), {});
 
   return (

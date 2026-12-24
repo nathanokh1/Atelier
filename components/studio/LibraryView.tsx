@@ -12,6 +12,7 @@ import { CATEGORIES, SpriteSetup } from "@/components/home/SpriteSetup";
 import { PixelPreview, fitScale } from "@/components/game/PixelPreview";
 import { StatusChip, TypeBadge } from "@/components/game/badges";
 import { codedThumb } from "@/components/game/thumbs";
+import { Loading } from "@/components/ui/Loading";
 import { cn } from "@/components/ui/cn";
 import { SLOT_STATUS_LABEL, SPRITE_TYPES, SPRITE_TYPE_LABEL, slotSpec, type Handshake, type SlotPlan, type SpriteType } from "@/core/game";
 import type { PixelImage } from "@/core/file-io/pixel-ops";
@@ -52,6 +53,9 @@ export function LibraryView({ projectId }: { projectId: string }) {
   const [projects, setProjects] = useState<SpriteProject[]>([]);
   const [handshake, setHandshake] = useState<Handshake | null>(null);
   const [previews, setPreviews] = useState<Record<string, PixelImage>>({});
+  // Until both are read, a card with no picture is still loading, not empty.
+  const [gameRead, setGameRead] = useState(false);
+  const [artRead, setArtRead] = useState(false);
   const [view, setView] = useState<View>("all");
   const [type, setType] = useState<SpriteType | "all">("all");
   const [category, setCategory] = useState("");
@@ -90,9 +94,10 @@ export function LibraryView({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (!hasGame) {
       setHandshake(null);
+      setGameRead(true);
       return;
     }
-    void loadHandshake(projectId).then((h) => setHandshake(h ?? null));
+    void loadHandshake(projectId).then((h) => { setHandshake(h ?? null); setGameRead(true); });
     const game = useGame.getState();
     if (game.project?.id === projectId) void game.refreshChanged();
   }, [projectId, hasGame]);
@@ -107,6 +112,7 @@ export function LibraryView({ projectId }: { projectId: string }) {
       const next: Record<string, PixelImage> = {};
       for (const [name, img] of rows) if (img) next[name] = img;
       setPreviews(next);
+      setArtRead(true);
     });
     return () => {
       live = false;
@@ -159,7 +165,7 @@ export function LibraryView({ projectId }: { projectId: string }) {
   };
 
   if (projects.length && !project) return <p className="p-6 text-sm text-ink-dim">This project no longer exists.</p>;
-  if (!project) return null;
+  if (!project) return <Loading label="Loading your sprites…" />;
 
   return (
     <div className="flex min-h-full text-ink">
@@ -279,6 +285,7 @@ export function LibraryView({ projectId }: { projectId: string }) {
               key={slot.id}
               slot={slot}
               image={thumb(slot)}
+              loading={!gameRead || !artRead}
               palette={slot.palette?.length ? slot.palette : handshake?.palette.colors ?? project.palette}
               hasGame={hasGame}
               generated={archive.some((take) => take.slotId === slot.id)}
@@ -333,9 +340,10 @@ export function LibraryView({ projectId }: { projectId: string }) {
   );
 }
 
-function SlotCard({ slot, image, palette, hasGame, generated, projectId, onOpen, onGenerate, onLabel, onChange }: {
+function SlotCard({ slot, image, loading, palette, hasGame, generated, projectId, onOpen, onGenerate, onLabel, onChange }: {
   slot: SpriteSlot;
   image: PixelImage | null;
+  loading: boolean;
   palette: string[];
   hasGame: boolean;
   generated: boolean;
@@ -359,6 +367,8 @@ function SlotCard({ slot, image, palette, hasGame, generated, projectId, onOpen,
           <PixelPreview image={image} scale={fitScale(image.width, image.height, 180, 96)} />
         ) : painted ? (
           <PixelBox width={slot.width} height={slot.height} grid={slot.grid} palette={palette} label={`${slot.name} preview`} max={96} />
+        ) : loading ? (
+          <span aria-label={`Loading ${slot.name}`} className="h-16 w-16 animate-pulse rounded-lg bg-panel-raised" />
         ) : (
           <span className="text-[11px] text-ink-faint">{code ? "Drawn in code" : "No pixels yet"}</span>
         )}

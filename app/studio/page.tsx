@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Gamepad2, Plus } from "lucide-react";
+import { FolderInput, Gamepad2, Plus } from "lucide-react";
 import { createGameProject, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange, type SpriteProject } from "@/state/projects";
 import { ensureSandbox, studioPath } from "@/state/studio";
+import { PROJECT_FILE_EXT, projectFromFile } from "@/state/project-actions";
+import { ProjectMenu } from "@/components/studio/ProjectMenu";
+import { Loading } from "@/components/ui/Loading";
 import { StudioSwitch } from "@/components/studio/StudioSwitch";
 
 /** Sprite Studio front door: pick a project or start one. ?connect=1 starts one to link a game. */
 export default function StudioIndexPage() {
   const router = useRouter();
-  const [projects, setProjects] = useState<SpriteProject[]>([]);
+  const [projects, setProjects] = useState<SpriteProject[] | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState("");
+  const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [connect, setConnect] = useState(false);
   useEffect(() => {
@@ -23,9 +29,19 @@ export default function StudioIndexPage() {
     return onProjectsChange(() => setProjects(loadProjects()));
   }, []);
   const create = () => {
-    const project = createGameProject({ name: name.trim() || "New game", palette: [], slots: [], game: null });
-    // A new project lands on Overview, where Connect a game lives.
+    const project = createGameProject({ name: name.trim() || "New game", palette: [], slots: [], game: null, setup: 0 });
+    // A new project lands on its setup steps.
     router.push(studioPath(project.id));
+  };
+  const openFile = async (picked: File) => {
+    setOpening(true);
+    setError("");
+    try {
+      router.push(studioPath((await projectFromFile(picked)).id, "library"));
+    } catch (err) {
+      setError((err as Error).message);
+      setOpening(false);
+    }
   };
   return (
     <div className="min-h-[100dvh] bg-panel-sunken text-ink">
@@ -41,13 +57,17 @@ export default function StudioIndexPage() {
           {connect ? "Choose the project the game belongs to, or start a new one. Its Overview page walks you through linking the folder." : "Every sprite lives in a project. Sprites with no game go in Sandbox."}
         </p>
         <div className="mt-6 overflow-hidden rounded-xl border border-panel-border bg-panel">
-          {projects.map((p) => (
-            <Link key={p.id} href={connect ? studioPath(p.id) : studioPath(p.id, "library")} className="flex items-center gap-3 border-t border-panel-border px-4 py-3 first:border-t-0 hover:bg-panel-raised">
+          {!projects && <Loading label="Loading your projects…" />}
+          {projects?.map((p) => (
+            <div key={p.id} className="flex items-center border-t border-panel-border pr-2 first:border-t-0 hover:bg-panel-raised">
+            <Link href={connect ? studioPath(p.id) : studioPath(p.id, "library")} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3">
               {p.game ? <Gamepad2 size={16} className="text-[#ffb38a]" /> : <span className="w-4" />}
               <span className="font-medium">{p.name}</span>
               <span className="text-xs text-ink-faint">{formatTarget(p.game)}</span>
               <span className="ml-auto text-xs text-ink-faint">{p.slots.length} sprites</span>
             </Link>
+            <ProjectMenu project={p} />
+            </div>
           ))}
         </div>
         <div className="mt-6 flex items-end gap-2">
@@ -55,6 +75,12 @@ export default function StudioIndexPage() {
             <input aria-label="New project name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") create(); }} placeholder="My game" className="mt-1 w-full rounded-lg border border-panel-border bg-panel px-3 py-2 text-sm text-ink" />
           </label>
           <button type="button" onClick={create} className="flex items-center gap-1 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white"><Plus size={14} /> Create</button>
+        </div>
+        <div className="mt-4 flex items-center gap-3">
+          <button type="button" disabled={opening} onClick={() => file.current?.click()} className="flex items-center gap-1.5 text-sm text-ink-dim hover:text-ink"><FolderInput size={14} /> Open a project file</button>
+          {opening && <Loading label="Opening the project…" className="p-0" />}
+          {error && <p role="alert" className="text-sm text-amber-300">{error}</p>}
+          <input ref={file} type="file" aria-label="Project file" accept={PROJECT_FILE_EXT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void openFile(f); }} />
         </div>
       </main>
     </div>

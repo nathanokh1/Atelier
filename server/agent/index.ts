@@ -197,10 +197,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
   if (url.pathname === "/sync" && req.method === "POST") {
-    const body = JSON.parse(await readBody(req)) as { projects?: SpriteProject[]; keys?: AgentKeys; origin?: string };
+    const body = JSON.parse(await readBody(req)) as { projects?: SpriteProject[]; removed?: string[]; keys?: AgentKeys; origin?: string };
     if (body.origin) rememberOrigin(body.origin);
     if (body.keys) rememberKeys(body.keys);
-    const projects = syncProjects(Array.isArray(body.projects) ? body.projects : []);
+    const projects = syncProjects(Array.isArray(body.projects) ? body.projects : [], Array.isArray(body.removed) ? body.removed : []);
     send(res, 200, { projects, inbox: reviewQueue() }, origin);
     return;
   }

@@ -9,6 +9,7 @@ import { articleForScreen } from "@/core/help/articles";
 import { useGame } from "@/state/game-store";
 import { ensureSandbox, SANDBOX_ID, studioPath } from "@/state/studio";
 import { StudioSwitch } from "@/components/studio/StudioSwitch";
+import { Loading } from "@/components/ui/Loading";
 import { cn } from "@/components/ui/cn";
 
 const NAV = [
@@ -141,7 +142,7 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
             );
           })}
         </aside>
-        <main className="min-w-0 flex-1 overflow-y-auto">{project ? children : null}</main>
+        <main className="min-w-0 flex-1 overflow-y-auto">{project ? children : <Loading label="Opening your project…" className="h-full" />}</main>
       </div>
     </div>
   );

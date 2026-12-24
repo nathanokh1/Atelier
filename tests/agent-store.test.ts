@@ -65,3 +65,13 @@ test("agent store protects ready sprites and merges new slots", async () => {
   assert.match(bad.error ?? "", /8 pixels/);
   assert.match(store.draftAllowed() ?? "", /turned off/);
 });
+
+test("a project removed in Atelier is dropped, even though the server had kept it", async () => {
+  const store = await import("../server/agent/store");
+  const make = (id: string) => ({ id, name: id, blurb: "", brief: "", palette: [], game: null, slots: [] });
+  const ids = (list: { id: string }[]) => list.map((p) => p.id);
+  store.syncProjects([make("rm-a"), make("rm-b")]);
+  assert.ok(ids(store.syncProjects([make("rm-a")])).includes("rm-b"), "one a copy doesn't mention is kept");
+  const left = ids(store.syncProjects([make("rm-a")], ["rm-b"]));
+  assert.ok(left.includes("rm-a") && !left.includes("rm-b"));
+});

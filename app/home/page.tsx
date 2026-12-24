@@ -9,6 +9,8 @@ import { setHomeIntent, type HomeIntent } from "@/state/home-intent";
 import { RecentCard } from "@/components/home/RecentCard";
 import { SpriteSetup } from "@/components/home/SpriteSetup";
 import { ConnectionStatus, FolderStatus, ProjectLinkDialog } from "@/components/home/ProjectLink";
+import { ProjectMenu } from "@/components/studio/ProjectMenu";
+import { Loading } from "@/components/ui/Loading";
 import { SpriteProject, createGameProject, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange } from "@/state/projects";
 import { createStudioSprite, studioPath } from "@/state/studio";
 
@@ -17,6 +19,7 @@ export default function StudioHomePage() {
   const router = useRouter();
   const [recent, setRecent] = useState<SessionRecord | null>(null);
   const [projects, setProjects] = useState<SpriteProject[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [spriteOpen, setSpriteOpen] = useState(false);
   const [gameOpen, setGameOpen] = useState(false);
   const [linkId, setLinkId] = useState<string | null>(null);
@@ -25,7 +28,10 @@ export default function StudioHomePage() {
   useEffect(() => {
     void loadSession().then((s) => setRecent(s ?? null));
     setProjects(loadProjects());
-    void ensureProjectsMigrated().then(() => setProjects(loadProjects()));
+    void ensureProjectsMigrated().then(() => {
+      setProjects(loadProjects());
+      setLoaded(true);
+    });
     return onProjectsChange(() => setProjects(loadProjects()));
   }, []);
 
@@ -79,14 +85,15 @@ export default function StudioHomePage() {
             <button type="button" className="rounded-lg border border-panel-border px-3 py-1.5 text-sm" onClick={() => router.push("/studio?connect=1")}>Connect a game</button>
           </div>
           <div className="mt-3 overflow-hidden rounded-xl border border-panel-border bg-panel">
-            {projects.length === 0 && <p className="px-4 py-3 text-sm text-ink-dim">No projects yet. New Project names one, then its Plan page takes a handshake, notes, or a starter set.</p>}
+            {projects.length === 0 && !loaded && <Loading label="Loading your projects…" />}
+            {projects.length === 0 && loaded && <p className="px-4 py-3 text-sm text-ink-dim">No projects yet. New Project makes one and walks you through setting it up.</p>}
             {projects.length > 0 && (
-              <div className="grid grid-cols-[1.4fr_1.4fr_0.6fr_1fr] gap-2 px-4 py-2 text-[10px] uppercase tracking-wide text-ink-faint">
-                <span>Project</span><span>Engine target</span><span>Sprites</span><span>Linked folder</span>
+              <div className="grid grid-cols-[1.4fr_1.4fr_0.6fr_1fr_2rem] gap-2 px-4 py-2 text-[10px] uppercase tracking-wide text-ink-faint">
+                <span>Project</span><span>Engine target</span><span>Sprites</span><span>Linked folder</span><span />
               </div>
             )}
             {projects.map((project) => (
-              <div key={project.id} className="grid w-full grid-cols-[1.4fr_1.4fr_0.6fr_1fr] gap-2 border-t border-panel-border px-4 py-3 text-left">
+              <div key={project.id} className="grid w-full grid-cols-[1.4fr_1.4fr_0.6fr_1fr_2rem] items-center gap-2 border-t border-panel-border px-4 py-3 text-left">
                 <span>
                   <button type="button" className="block font-medium hover:underline" onClick={() => router.push(studioPath(project.id, "library"))}>{project.name}</button>
                   <span className="text-xs text-ink-faint">{project.blurb || <ConnectionStatus project={project} onOpen={() => setLinkId(project.id)} />}</span>
@@ -100,6 +107,7 @@ export default function StudioHomePage() {
                 )}
                 <button type="button" className="text-left text-sm" onClick={() => router.push(studioPath(project.id, "library"))}>{project.slots.length}</button>
                 <span className="min-w-0 text-sm text-ink-dim"><FolderStatus project={project} onOpen={() => setLinkId(project.id)} /></span>
+                <span className="flex justify-end"><ProjectMenu project={project} /></span>
               </div>
             ))}
           </div>
@@ -109,10 +117,9 @@ export default function StudioHomePage() {
         <NewProjectDialog
           onClose={() => setGameOpen(false)}
           onCreate={(name) => {
-            // Name it, then plan its sprites on the project's Plan page (NOK-395).
-            const made = createGameProject({ name, palette: [], slots: [] });
+            const made = createGameProject({ name, palette: [], slots: [], setup: 0 });
             setGameOpen(false);
-            router.push(studioPath(made.id, "plan"));
+            router.push(studioPath(made.id));
           }}
         />
       )}
@@ -163,7 +170,7 @@ function NewProjectDialog({ onClose, onCreate }: { onClose: () => void; onCreate
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3">
       <div role="dialog" aria-label="New project" className="w-full max-w-md rounded-2xl border border-panel-border bg-panel p-5">
         <h2 className="text-lg font-bold">New project</h2>
-        <p className="mt-1 text-sm text-ink-dim">Name it. Then plan its sprites on the project&apos;s Plan page.</p>
+        <p className="mt-1 text-sm text-ink-dim">Name it, then set it up in three short steps.</p>
         <input
           aria-label="Project name"
           autoFocus
@@ -175,7 +182,7 @@ function NewProjectDialog({ onClose, onCreate }: { onClose: () => void; onCreate
         />
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-3 py-2 text-sm text-ink-dim">Cancel</button>
-          <button type="button" disabled={!name.trim()} onClick={submit} className="rounded-lg bg-[#ffb38a] px-4 py-2 text-sm font-semibold text-black disabled:opacity-40">Create and plan</button>
+          <button type="button" disabled={!name.trim()} onClick={submit} className="rounded-lg bg-[#ffb38a] px-4 py-2 text-sm font-semibold text-black disabled:opacity-40">Create project</button>
         </div>
       </div>
     </div>
