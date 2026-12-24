@@ -20,7 +20,7 @@ export default function StudioExportPage() {
       <div className="p-5">
         <h1 className="text-xl font-bold">Export</h1>
         <p className="mt-2 text-sm text-ink-dim">
-          {linked ? "The game is linked but Atelier hasn't read its handshake yet." : "Export sends sprites to a linked game."}{" "}
+          {linked ? "The game is linked but Atelier hasn't read its sprite list yet." : "Export sends sprites to a linked game."}{" "}
           <Link href={studioPath(id)} className="text-accent underline">{linked ? "Check the connection on Overview" : "Connect the game on Overview first"}</Link>.
         </p>
       </div>

@@ -7,13 +7,13 @@ import { readSource } from "@/core/game/plan-source";
 import { getProject, saveHandshake, saveProject, setGameLink, type SpriteProject } from "@/state/projects";
 
 export function ConnectionStatus({ project, onOpen }: { project: SpriteProject; onOpen: () => void }) {
-  if (project.game?.connected) return <span>Handshake found</span>;
+  if (project.game?.connected) return <span>Sprite list found</span>;
   return (
     <StatusHint
       label="Not connected"
-      title="No handshake yet"
-      body="This line is the game handshake, atelier-handshake.json. That file is the pixels already in the game code. Anthropic and the agent server live in Settings, and they can be on while this stays off. The sprite list still opens."
-      action="Add a handshake"
+      title="No sprite list from your game yet"
+      body="A connected game writes a list of its sprites, with their pixels, for Atelier to read. Connect your game on Overview and Atelier finds it, or load the file here (atelier-handshake.json)."
+      action="Load the sprite list"
       onAction={onOpen}
     />
   );
@@ -60,7 +60,7 @@ export function ProjectLinkDialog({
       return;
     }
     if (read.kind !== "handshake") {
-      setError("That file is notes. A handshake is atelier-handshake.json.");
+      setError("That file is notes. The sprite list from your game is called atelier-handshake.json.");
       setNote("");
       return;
     }
@@ -77,7 +77,7 @@ export function ProjectLinkDialog({
     onSaved();
     setError("");
     const added = (getProject(project.id)?.slots.length ?? before) - before;
-    setNote(`Handshake found: ${read.full.sprites.length} sprites from ${read.full.game.name}. ${added} new ones were added to this project; the rest were already here.`);
+    setNote(`Sprite list found: ${read.full.sprites.length} sprites from ${read.full.game.name}. ${added} new ones were added to this project; the rest were already here.`);
   };
 
   return (
@@ -87,15 +87,15 @@ export function ProjectLinkDialog({
           <h2 className="text-lg font-bold">Link {project.name}</h2>
           <button type="button" className="ml-auto text-sm text-ink-dim" onClick={onClose}>Close</button>
         </div>
-        <p className="mt-2 text-sm text-ink-dim">Anthropic and the agent server stay in Settings. This screen saves the game folder and the handshake on this project.</p>
+        <p className="mt-2 text-sm text-ink-dim">Anthropic and the agent server stay in Settings. This screen saves the game folder and your game&apos;s sprite list on this project.</p>
         <label className="mt-4 block text-xs text-ink-faint">Game folder
           <input aria-label="Game folder" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="C:\path\to\the\game" className="mt-1 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm text-ink" />
         </label>
         <div className="mt-2 flex justify-end">
           <button type="button" className="rounded-lg bg-[#ffb38a] px-3 py-1.5 text-sm font-semibold text-black" onClick={saveFolder}>Save folder</button>
         </div>
-        <label className="mt-4 block text-xs text-ink-faint">Handshake file
-          <input aria-label="Handshake file" type="file" accept=".json,application/json" className="mt-1 block w-full text-xs" onChange={async (e) => {
+        <label className="mt-4 block text-xs text-ink-faint">Sprite list from your game
+          <input aria-label="Sprite list from your game" type="file" accept=".json,application/json" className="mt-1 block w-full text-xs" onChange={async (e) => {
             const file = e.target.files?.[0];
             if (file) await applyHandshakeFile(file);
           }} />

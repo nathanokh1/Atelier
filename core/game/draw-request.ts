@@ -14,6 +14,8 @@ export interface DrawOrder {
   mode: "redraw" | "append";
   /** The sprite as it is now. */
   start?: IndexedFrames;
+  /** The game's own guide, sent with every drawing. */
+  guide?: string;
 }
 
 export interface Drawing extends IndexedFrames {
@@ -37,12 +39,13 @@ function readStart(value: unknown): IndexedFrames | undefined {
 }
 
 /** A request body made safe to use. */
-export function readOrder(body: { prompt?: unknown; width?: unknown; height?: unknown; frames?: unknown; mode?: unknown; start?: unknown }): DrawOrder | { error: string } {
+export function readOrder(body: { prompt?: unknown; width?: unknown; height?: unknown; frames?: unknown; mode?: unknown; start?: unknown; guide?: unknown }): DrawOrder | { error: string } {
   const width = whole(body.width, 16, MAX_DRAW_SIDE);
   const height = whole(body.height, 16, MAX_DRAW_SIDE);
   const frames = whole(body.frames, 1, MAX_DRAW_FRAMES);
   if (width * height * frames > MAX_DRAW_PIXELS) return { error: "That's too many pixels for one draw. Ask for fewer frames." };
   const start = readStart(body.start);
+  const guide = typeof body.guide === "string" ? body.guide.trim().slice(0, 2400) : "";
   return {
     prompt: String(body.prompt || "").slice(0, 4000) || "A small game sprite.",
     width,
@@ -50,6 +53,7 @@ export function readOrder(body: { prompt?: unknown; width?: unknown; height?: un
     frames,
     mode: body.mode === "append" && start ? "append" : "redraw",
     ...(start ? { start } : {}),
+    ...(guide ? { guide } : {}),
   };
 }
 
@@ -69,7 +73,8 @@ export function drawSystem(o: DrawOrder): string {
   if (o.frames > 1) lines.push("The frames play in order and loop: keep the character, outline, light and colors the same in every frame, and move only what should move.");
   if (o.start && o.mode === "append") lines.push("The sprite's last frames are given as data. Draw only the new frames that come after them, in the same style, size and place, using the same palette in the same order.");
   else if (o.start) lines.push("The sprite as it is now is given as data. Draw a new version of it: change what the request asks for and keep the rest, including its style and where it sits.");
-  return lines.join(" ");
+  const how = lines.join(" ");
+  return o.guide ? `${how}\n\nThis game's guide. Follow it, unless the request says otherwise:\n${o.guide}` : how;
 }
 
 export function drawMessage(o: DrawOrder): string {
@@ -108,7 +113,7 @@ export function readDrawing(text: string, o: DrawOrder): Drawing | { error: stri
 }
 
 /** Rough tokens for a draw, to show a cost before it starts. `thinks`: the model reasons first, which is billed too. */
-export function guessTokens(o: Pick<DrawOrder, "prompt" | "width" | "height" | "frames" | "start">, thinks: boolean): { input: number; output: number } {
+export function guessTokens(o: Pick<DrawOrder, "prompt" | "width" | "height" | "frames" | "start" | "guide">, thinks: boolean): { input: number; output: number } {
   const before = o.start ? o.start.frames.flat().reduce((n, r) => n + r.length, 0) : 0;
-  return { input: Math.ceil(350 + o.prompt.length / 4 + before / 2), output: Math.ceil(120 + (o.width * o.height * o.frames) / 2 + (thinks ? 4000 : 0)) };
+  return { input: Math.ceil(350 + (o.prompt.length + (o.guide?.length ?? 0)) / 4 + before / 2), output: Math.ceil(120 + (o.width * o.height * o.frames) / 2 + (thinks ? 4000 : 0)) };
 }

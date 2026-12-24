@@ -9,7 +9,7 @@ export interface StarterSlot {
 }
 
 export interface StarterSet {
-  id: "brick-breaker" | "platformer" | "rpg" | "idle" | "blank";
+  id: "brick-breaker" | "platformer" | "rpg" | "idle";
   label: string;
   blurb: string;
   slots: StarterSlot[];
@@ -79,7 +79,6 @@ export const STARTER_SETS: StarterSet[] = [
       slot("loot", "Item", 8, 8),
     ],
   },
-  { id: "blank", label: "Blank", blurb: "add slots yourself", slots: [] },
 ];
 
 function slot(name: string, category: string, width: number, height: number, sequence: SlotSequence = "still"): StarterSlot {

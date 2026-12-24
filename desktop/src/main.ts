@@ -11,7 +11,10 @@ import { connect } from "node:net";
 import path from "node:path";
 import { app, BrowserWindow, Menu, dialog, ipcMain, safeStorage, screen, session, shell, utilityProcess, type IpcMainEvent, type MenuItemConstructorOptions, type UtilityProcess } from "electron";
 import { ClaudeSetup, findClaude } from "./claude-setup";
+import { Games, gameFiles, type Game } from "./games";
+import { GitHub, validRepo } from "./github";
 import { KeyStore } from "./keys";
+import { LivePreview } from "./preview";
 
 const PORT = Number(process.env.ATELIER_PORT ?? 4320);
 /** Not 4319: a browser copy on the same agent server would mix its projects into the app's. */
@@ -183,13 +186,109 @@ const setup = new ClaudeSetup(async (dir, branch) => {
   return response === 0;
 });
 
+const trusted = (event: { senderFrame: { url: string } | null }) => isOurs(event.senderFrame?.url ?? "");
+type Caller = { sender: Electron.WebContents };
+const tell = (event: Caller, channel: string) => (line: string) => { if (!event.sender.isDestroyed()) event.sender.send(channel, line); };
+
+const github = new GitHub();
+const preview = new LivePreview(data("preview"), async (game, name) => {
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    buttons: ["Run It", "Cancel"],
+    defaultId: 0,
+    cancelId: 1,
+    message: `Build "${name}" and run it in the Simulator?`,
+    detail: `Folder: ${game.root}\n\nAtelier will use Xcode to build this game, install it in the iPhone Simulator and start it with live preview on. Building runs the game's own build steps.\n\nNothing in the game's folder is changed by Atelier, and no password is needed. The first time takes a few minutes.`,
+  });
+  return response === 0;
+});
+
+function wireGames(): void {
+  const games = new Games(data("games.json"));
+  /** Answers only our own pages, and only about a game the user gave us. */
+  const on = <T>(channel: string, job: (event: Caller, game: Game, id: string, ...args: unknown[]) => T | Promise<T>, otherwise?: T) =>
+    ipcMain.handle(channel, async (event, id: unknown, ...args: unknown[]) => {
+      const game = trusted(event) ? games.get(String(id)) : null;
+      if (!game) {
+        if (otherwise !== undefined) return otherwise;
+        throw new Error("Atelier doesn't know where this game is. Choose its folder again.");
+      }
+      // Claude's setup finds a folder by its name.
+      folders.set(path.basename(game.root), game.root);
+      return job(event, game, String(id), ...args);
+    });
+  const lost = { ok: false, message: "Atelier doesn't know where this game is. Choose its folder again." };
+
+  on("games:known", (_e, game) => path.basename(game.root), null as string | null);
+  ipcMain.handle("games:remember", async (event, id: unknown, name: unknown, art: unknown) => {
+    const dir = folders.get(String(name));
+    if (!trusted(event) || !dir) return false;
+    await games.remember(String(id), dir, String(art ?? ""));
+    return true;
+  });
+  on("games:list", (_e, g, _id, at) => gameFiles.list(g.root, String(at)));
+  on("games:kind", (_e, g, _id, at) => gameFiles.kind(g.root, String(at)));
+  on("games:read", (_e, g, _id, at) => gameFiles.read(g.root, String(at)));
+  on("games:write", (_e, g, _id, at, text) => gameFiles.write(g.root, String(at), text instanceof Uint8Array ? text : String(text)));
+  on("games:mkdir", (_e, g, _id, at) => gameFiles.mkdir(g.root, String(at)));
+  on("games:remove", (_e, g, _id, at) => gameFiles.remove(g.root, String(at)));
+
+  on("setup:guide", async (e, g) => {
+    const { response } = await dialog.showMessageBox({
+      type: "question",
+      buttons: ["Let Claude Read It", "Cancel"],
+      defaultId: 0,
+      cancelId: 1,
+      message: `Let Claude Code read "${path.basename(g.root)}"?`,
+      detail: `Folder: ${g.root}\n\nClaude reads the game and writes a first Game Guide for you to approve. It can't change any files. It uses your Claude plan.`,
+    });
+    return response === 0 ? setup.guide(g.root, tell(e, "setup:progress")) : { ok: false, cancelled: true, message: "" };
+  }, lost);
+
+  ipcMain.handle("github:status", (event) => (trusted(event) ? github.status() : { installed: false, signedIn: false }));
+  ipcMain.handle("github:signIn", (event) => (trusted(event) ? github.signIn(tell(event, "github:code")) : lost));
+  ipcMain.on("github:stop", (event) => { if (trusted(event)) github.stop(); });
+  ipcMain.handle("github:repos", (event) => (trusted(event) ? github.repos() : { repos: [] }));
+  ipcMain.handle("github:download", async (event, id: unknown, repo: unknown) => {
+    if (!trusted(event) || !validRepo(String(repo))) return { ok: false, message: "That isn't a GitHub project." };
+    const name = String(repo).split("/")[1];
+    const { canceled, filePaths } = await dialog.showOpenDialog({
+      message: `Choose where to keep ${name}. It gets a folder of its own there.`,
+      buttonLabel: "Put It Here",
+      defaultPath: GitHub.home(),
+      properties: ["openDirectory", "createDirectory"],
+    });
+    if (canceled || !filePaths[0]) return { ok: false, cancelled: true, message: "" };
+    const { root, ...result } = await github.download(String(repo), filePaths[0], tell(event, "github:progress"));
+    if (!result.ok || !root) return result;
+    games.set(String(id), { root });
+    return { ...result, folder: path.basename(root) };
+  });
+  on("github:check", (_e, g) => github.check(g.root), { ...lost, repo: "", branch: "", behind: 0, ahead: 0, unsaved: 0 });
+  on("github:getLatest", (_e, g) => github.getLatest(g.root), lost);
+  on("github:send", (_e, g) => github.send(g, async (files, branch, repo) => {
+    const { response } = await dialog.showMessageBox({
+      type: "question",
+      buttons: ["Send", "Cancel"],
+      defaultId: 0,
+      cancelId: 1,
+      message: `Send ${files} art ${files === 1 ? "file" : "files"} to GitHub?`,
+      detail: `They go to ${repo}, on a separate branch called "${branch}". The game itself doesn't change until you look them over and merge that branch.`,
+    });
+    return response === 0;
+  }), lost);
+
+  ipcMain.handle("preview:available", (event) => (trusted(event) ? preview.available() : { ok: false, reason: "" }));
+  on("preview:start", (e, g, id) => preview.start(id, g, tell(e, "preview:progress")), lost);
+  ipcMain.on("preview:stop", (event) => { if (trusted(event)) preview.stop(); });
+}
+
 function wireSetup(): void {
-  const trusted = (event: { senderFrame: { url: string } | null }) => isOurs(event.senderFrame?.url ?? "");
   ipcMain.handle("setup:available", (event) => trusted(event) && findClaude() !== null);
   ipcMain.handle("setup:start", async (event, name: unknown, game: unknown, art: unknown) => {
     const dir = folders.get(String(name));
     if (!trusted(event) || !dir) return { ok: false, message: "Choose the game's folder again." };
-    return setup.start(dir, String(game).slice(0, 80), String(art), (line) => { if (!event.sender.isDestroyed()) event.sender.send("setup:progress", line); });
+    return setup.start(dir, String(game).slice(0, 80), String(art), tell(event, "setup:progress"));
   });
   ipcMain.on("setup:stop", (event) => { if (trusted(event)) setup.stop(); });
 }
@@ -219,11 +318,12 @@ if (!app.requestSingleInstanceLock()) {
     win?.focus();
   });
   app.on("before-quit", () => { quitting = true; });
-  app.on("will-quit", () => { setup.stop(); web?.kill(); agent?.kill(); });
+  app.on("will-quit", () => { setup.stop(); github.stop(); preview.stop(); web?.kill(); agent?.kill(); });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
   void app.whenReady().then(async () => {
     wireKeys();
     wireSetup();
+    wireGames();
     wirePermissions();
     buildMenu();
     try {

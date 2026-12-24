@@ -64,7 +64,7 @@ export function SpriteDraft() {
     setBusy(true);
     await Promise.all(
       providers.map(async (provider) => {
-        const result = await drawSprite({ prompt, width: size.width, height: size.height }, provider);
+        const result = await drawSprite({ prompt, width: size.width, height: size.height, projectId, category: slot?.category }, provider);
         const { rows, palette } = result;
         if (rows && palette) {
           mine.send[provider] = () =>

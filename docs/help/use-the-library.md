@@ -68,5 +68,6 @@ A message says what changed, with an **Undo** button.
 
 ## Tidy up
 
+- [Ask Atelier](/help/ask-atelier) can filter for you: try "show my unfinished sprites".
 - **+ label** adds a tag you can filter by.
 - The box icon archives a sprite. Find it again under **Archived**, where you can restore it.

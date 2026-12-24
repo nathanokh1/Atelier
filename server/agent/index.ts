@@ -31,6 +31,9 @@ function text(value: unknown, isError = false) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value) }], isError };
 }
 
+/** Each open project's Game Guide, as Atelier last sent it. */
+let guides: Record<string, string> = {};
+
 function buildMcp(): McpServer {
   const mcp = new McpServer({ name: "atelier", version: "0.1.0" });
   mcp.registerTool("list_projects", {
@@ -39,12 +42,12 @@ function buildMcp(): McpServer {
   }, async () => text(listProjects()));
 
   mcp.registerTool("get_library", {
-    description: "Read one project's palette and sprite slots. Pass the project name or id.",
+    description: "Read one project's palette, sprite slots and Game Guide. Pass the project name or id. Follow the guide in everything you draw.",
     inputSchema: { project: z.string() },
   }, async ({ project }) => {
     const found = library(project);
     if (!found) return text({ error: "That project is not open in Atelier." }, true);
-    return text(found);
+    return text({ ...found, guide: guides[found.id] ?? "" });
   });
 
   mcp.registerTool("plan_sprites", {
@@ -108,6 +111,7 @@ function buildMcp(): McpServer {
           apiKey: target.apiKey,
           provider: target.provider,
           prompt,
+          guide: found ? guides[found.id] : "",
           width: slot.width,
           height: slot.height,
           model: target.model,
@@ -197,9 +201,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
   if (url.pathname === "/sync" && req.method === "POST") {
-    const body = JSON.parse(await readBody(req)) as { projects?: SpriteProject[]; removed?: string[]; keys?: AgentKeys; origin?: string };
+    const body = JSON.parse(await readBody(req)) as { projects?: SpriteProject[]; removed?: string[]; keys?: AgentKeys; origin?: string; guides?: Record<string, string> };
     if (body.origin) rememberOrigin(body.origin);
     if (body.keys) rememberKeys(body.keys);
+    if (body.guides && typeof body.guides === "object") guides = body.guides;
     const projects = syncProjects(Array.isArray(body.projects) ? body.projects : [], Array.isArray(body.removed) ? body.removed : []);
     send(res, 200, { projects, inbox: reviewQueue() }, origin);
     return;

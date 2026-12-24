@@ -12,6 +12,7 @@ import { readHandshake, type Handshake } from "@/core/game";
 import { newGameLink, normalizeProject } from "@/core/project/model";
 import { openGameDocs } from "./editor-store";
 import { useGame } from "./game-store";
+import { guideForFile, guideFromFile } from "./guides";
 import { loadGameArt, loadGamePreview, saveGameArt, saveGamePreview } from "./persistence";
 import { getProject, loadHandshake, loadProjects, newId, removeProject, saveHandshake, saveProject, type SpriteProject } from "./projects";
 
@@ -23,6 +24,8 @@ interface ProjectFile {
   format: typeof FORMAT;
   version: number;
   project: SpriteProject;
+  /** The project's Game Guide. */
+  guide?: unknown;
   art: { slot: string; file: string; preview?: { file: string; width: number; height: number } }[];
 }
 
@@ -61,7 +64,7 @@ export async function projectToFile(projectId: string): Promise<Blob> {
     art.push(entry);
   }
   if (handshake) zip.file("handshake.json", JSON.stringify(handshake));
-  const file: ProjectFile = { format: FORMAT, version: VERSION, project: detached(project, Boolean(handshake)), art };
+  const file: ProjectFile = { format: FORMAT, version: VERSION, project: detached(project, Boolean(handshake)), guide: guideForFile(projectId), art };
   zip.file("project.json", JSON.stringify(file));
   return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
 }
@@ -118,6 +121,7 @@ export async function projectFromFile(blob: Blob): Promise<SpriteProject> {
   }
   if (handshake) await saveHandshake(id, handshake);
   saveProject(project);
+  guideFromFile(id, file.guide);
   return project;
 }
 

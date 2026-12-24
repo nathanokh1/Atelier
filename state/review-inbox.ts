@@ -1,4 +1,5 @@
 import { slotSpec, type PendingFrames, type SlotSequence } from "@/core/game";
+import { learnFromKeep } from "./guides";
 import { addSlot, getProject, rememberPalette, saveProject, type SpriteSlot } from "./projects";
 
 const KEY = "atelier-review";
@@ -72,7 +73,7 @@ export function onInboxChange(fn: () => void): () => void {
  * becomes Changed. A name the project doesn't have yet becomes a new slot.
  * Returns the slot's name, or an error.
  */
-export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "name" | "category" | "width" | "height" | "sequence" | "prompt" | "palette" | "grid"> & Pick<Partial<InboxItem>, "frames" | "mode" | "animate">): { name?: string; error?: string } {
+export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "name" | "category" | "width" | "height" | "sequence" | "prompt" | "palette" | "grid"> & Pick<Partial<InboxItem>, "frames" | "mode" | "animate" | "about">): { name?: string; error?: string } {
   const project = getProject(item.projectId);
   if (!project) return { error: "That project is gone." };
   const slot = project.slots.find((s) => (item.slotId ? s.id === item.slotId : false)) ?? project.slots.find((s) => s.name === item.name);
@@ -102,6 +103,7 @@ export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "na
       ),
     });
     rememberPalette(project.id, item.palette);
+    learnFromKeep(project.id, item.about, slot.name);
     return { name: slot.name };
   }
   const made = addSlot(project.id, {

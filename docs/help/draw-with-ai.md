@@ -42,10 +42,11 @@ Tick the sprites in the Library, click **Update with AI** and say what should ch
 
 ## Make new ones in a set
 
-On the **Plan** page, use **Generate with AI**. Describe the set, click **Plan the set**, check the list, then generate. Untick any you don't want before drawing, because each one costs a draw.
+On the **Plan** page, click **Describe it** and say what you need. AI makes the list, you check it, then **Draw with AI** shows the cost and draws them all. See [Plan its sprites](/help/plan-a-project).
 
 ## Tips
 
+- Your [Game Guide](/help/game-guide) goes with every drawing, so you only need to say what's special about this sprite.
 - Small sprites (8 to 32 pixels) come out best. The most AI can draw is 64×64.
 - To add frames to a sprite, use [Animator](/help/animate).
 - If a draft comes out wrong, change the words rather than drawing the same prompt again.

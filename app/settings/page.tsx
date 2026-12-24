@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { PlaceNote } from "@/components/help/PlaceNote";
 import Link from "next/link";
+import { AskAtelier } from "@/components/assist/AskAtelier";
 import { desktop } from "@/core/desktop";
 import { ConnectionsPanel } from "@/components/home/ConnectionsPanel";
 import { addSpend, capStatus, loadAi, maskKey, saveAi, type AiSettings } from "@/components/home/ai-settings";
@@ -66,6 +67,7 @@ export default function SettingsPage() {
         <Link href="/home" className="font-semibold">Atelier</Link>
         <span className="text-sm text-ink-faint">Settings</span>
         <Link href={`/help/${section === "ai" ? "add-your-ai-key" : "connect-claude-code"}`} target="_blank" className="ml-auto text-sm text-ink-dim hover:text-ink">Help with this page</Link>
+        <AskAtelier />
       </header>
       <div className="grid min-h-[calc(100dvh-52px)] md:grid-cols-[200px_1fr]">
         <aside className="border-r border-panel-border p-3 text-sm">

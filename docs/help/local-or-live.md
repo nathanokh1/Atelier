@@ -18,6 +18,7 @@ They're the same Atelier in three places. Each keeps its own keys and projects, 
 | Who pays for it | Your Anthropic or OpenAI account | Your Anthropic or OpenAI account | Your Anthropic or OpenAI account |
 | How your key gets there | Straight from your computer | Straight from your computer | Through the live site, which doesn't save it |
 | Drawing with Claude Code | Yes, starts by itself | Yes | No |
+| Connect GitHub, set up live preview | Yes | No | No |
 | Best for | Everyday use | Trying new features | Other computers |
 
 ## Why can't Claude Code draw on the live site?

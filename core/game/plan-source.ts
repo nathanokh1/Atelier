@@ -47,7 +47,7 @@ export function ownedPlans(plans: SlotPlan[]): number {
 
 export function readSource(text: string): SourceRead | { kind: "error"; message: string } {
   const trimmed = text.trim();
-  if (!trimmed) return { kind: "error", message: "Paste a handshake file or a short description." };
+  if (!trimmed) return { kind: "error", message: "Paste a sprite list or a short description." };
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
   const candidate = fenced?.[1]?.trim() ?? (trimmed.startsWith("{") ? trimmed : "");
   if (candidate) {
@@ -55,7 +55,7 @@ export function readSource(text: string): SourceRead | { kind: "error"; message:
       const full = readHandshake(candidate);
       return { kind: "handshake", handshake: planFromHandshake(full), full };
     } catch (err) {
-      return { kind: "error", message: err instanceof Error ? err.message : "That file is not a handshake." };
+      return { kind: "error", message: err instanceof Error ? err.message : "That file is not a sprite list from a game." };
     }
   }
   const heading = trimmed.match(/^#\s+(.+)$/m)?.[1]?.trim();

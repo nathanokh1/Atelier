@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, Search } from "lucide-react";
 import { SECTIONS, searchArticles, type ArticleEntry } from "@/core/help/articles";
@@ -8,6 +8,8 @@ import { useLearned } from "./progress";
 
 export function LearningCenter({ articles }: { articles: ArticleEntry[] }) {
   const [query, setQuery] = useState("");
+  // A search from Ask Atelier.
+  useEffect(() => setQuery(new URLSearchParams(window.location.search).get("q") ?? ""), []);
   const [done] = useLearned();
   const found = useMemo(() => searchArticles(articles, query), [articles, query]);
   const tutorials = articles.filter((a) => a.section !== "Reference");

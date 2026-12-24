@@ -28,6 +28,32 @@ const SKIP = new Set(["node_modules", "build", "Build", "DerivedData", "Library"
 const MAX_DEPTH = 5;
 const MAX_FOLDERS = 1500;
 
+/** Where a game's own notes are kept, next to the project. */
+export const NOTES_KEY = "notes:";
+const NOTE_FILES = 6;
+const NOTE_SIZE = 9000;
+
+export interface GameNote {
+  name: string;
+  text: string;
+}
+
+/** The documents most likely to say what a game is and how it should look. */
+export async function readGameNotes(root: Dir): Promise<GameNote[]> {
+  const found: { path: string; score: number }[] = [];
+  const score = (name: string) => (/style|art|design|brain|gdd|guide|look/i.test(name) ? 3 : /^readme|^claude|^agents|brief|overview|game/i.test(name) ? 2 : /licen|credit|changelog|contribut|kickoff|prompt|privacy|app_?store/i.test(name) ? 0 : 1);
+  const look = async (dir: Dir, at: string) => {
+    for await (const [name, handle] of (dir as unknown as { entries(): Entries }).entries()) {
+      if (handle.kind === "file" && /\.(md|markdown|txt)$/i.test(name) && score(name)) found.push({ path: at + name, score: score(name) - (at ? 0.5 : 0) });
+      else if (!at && handle.kind === "directory" && /^(docs?|design|documentation)$/i.test(name)) await look(handle as Dir, `${name}/`);
+    }
+  };
+  await look(root, "");
+  const best = found.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path)).slice(0, NOTE_FILES);
+  const notes = await Promise.all(best.map(async ({ path }) => ({ name: path, text: ((await readFolderFile(root, path))?.text ?? "").trim().slice(0, NOTE_SIZE) })));
+  return notes.filter((n) => n.text);
+}
+
 function kindOf(names: Set<string>): GameKind {
   const ends = (ext: string) => [...names].some((n) => n.endsWith(ext));
   if (ends(".xcodeproj") || ends(".xcworkspace") || names.has("Package.swift")) return "swift";

@@ -6,7 +6,7 @@ order: 5
 minutes: 3
 tags: mac app, desktop, install, installer, update, applications, dock, dmg
 ---
-The Mac app is Atelier in its own window. It keeps your key through updates and starts the Claude Code helper for you.
+The Mac app is Atelier in its own window. It keeps your key through updates and starts the Claude Code helper for you. It can also [connect GitHub](/help/connect-github) and [start live preview](/help/live-preview), which a browser can't.
 
 ## Install or update it
 

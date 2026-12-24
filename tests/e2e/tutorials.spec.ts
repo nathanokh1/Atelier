@@ -12,6 +12,7 @@
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { fakeDesktop } from "./fake-desktop";
 
 const DEMO = "public/learn/demo-game/atelier-handshake.json";
 const SHOTS = "public/learn/shots";
@@ -51,7 +52,7 @@ async function newProject(page: Page, name = "Brick Pop"): Promise<string> {
 async function connectDemo(page: Page): Promise<string> {
   const project = await newProject(page);
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Load a handshake file instead" }).click();
+  await page.getByRole("button", { name: "Load a sprite list file instead" }).click();
   await (await chooser).setFiles(DEMO);
   await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible();
   return project;
@@ -170,15 +171,17 @@ test("plan-a-project", async ({ page }) => {
   await dialog.getByLabel("Project name").fill("My Platformer");
   await shot(page, "plan-new-project", dialog.getByRole("button", { name: "Create project" }));
   await dialog.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "I don't have a game yet" }).click();
-  await page.getByRole("button", { name: "Skip this step" }).click();
-  const starter = page.getByRole("button", { name: /^Pick a starter set/ });
+  await page.getByRole("button", { name: /^New game/ }).click();
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Skip this step" }).click();
+  const starter = page.getByRole("button", { name: /^Make a list/ });
   await shot(page, "plan-setup", starter);
   await starter.click();
   await page.waitForURL("**/plan");
   await page.getByRole("button", { name: /^Platformer/ }).click();
-  const add = page.getByRole("button", { name: "Add 8 to the Library" });
   await shot(page, "plan-starter", page.getByRole("button", { name: /^Platformer/ }));
+  const add = page.getByRole("button", { name: "Add 8 to the Library only" });
+  await expect(page.getByRole("button", { name: "Draw 8 with AI" })).toBeEnabled();
+  await shot(page, "plan-draw", page.getByRole("button", { name: "Draw 8 with AI" }));
   await add.click();
   await page.getByRole("link", { name: "Library", exact: true }).first().click();
   await page.waitForURL("**/library**");
@@ -186,9 +189,74 @@ test("plan-a-project", async ({ page }) => {
   await shot(page, "plan-library");
 });
 
+test("game-guide", async ({ page }) => {
+  await connectDemo(page);
+  await page.getByRole("button", { name: "Skip setup" }).click();
+  const guide = page.getByRole("region", { name: "Game Guide" });
+  const free = guide.getByRole("button", { name: "Start from my sprites, no AI" });
+  await shot(page, "guide-start", guide.getByRole("button", { name: /^Write it with AI/ }));
+  await free.click();
+  await expect(guide.getByRole("button", { name: "Approve Colors and light" })).toBeVisible();
+  await shot(page, "guide-suggest", guide.getByRole("button", { name: "Approve all" }));
+  await guide.getByRole("button", { name: "Approve all" }).click();
+  await expect(guide.getByRole("region", { name: "Suggestions" })).toHaveCount(0);
+  await guide.getByRole("button", { name: "Edit Art style" }).click();
+  await guide.getByLabel("Art style", { exact: true }).fill("Chunky pixel art with a dark outline.");
+  await guide.getByRole("button", { name: "Save", exact: true }).click();
+  await guide.getByRole("button", { name: "Lock Art style" }).click();
+  await expect(guide.getByRole("button", { name: "Unlock Art style" })).toBeVisible();
+  await expect(guide.getByRole("button", { name: "Use in another project" })).toBeVisible();
+  await shot(page, "guide-done", guide.getByText("Chunky pixel art with a dark outline."));
+});
+
+test("ask-atelier", async ({ page }) => {
+  await fakeAi(page, true);
+  await page.route("**/api/ask", (route) => route.fulfill({ json: { answer: { say: "I'll redraw the coin brighter.", do: [{ action: "draw", args: { names: ["coin"], change: "brighter" } }], next: ["Open Review"] }, inputTokens: 900, outputTokens: 60 } }));
+  const project = await connectDemo(page);
+  await page.getByRole("button", { name: "Skip setup" }).click();
+  await page.goto(`${project}/library`);
+  for (const name of ["ball", "coin", "paddle"]) await page.getByLabel(`Plan for ${name}`, { exact: true }).selectOption("replace-pixels");
+  await page.goto(project);
+  await shot(page, "ask-open", page.getByRole("button", { name: "Ask Atelier", exact: true }));
+  await page.getByRole("button", { name: "Ask Atelier", exact: true }).click();
+  const ask = page.getByRole("dialog", { name: "Ask Atelier" });
+  await ask.getByRole("textbox").fill("show my unfinished sprites");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`**${project}/library?status=unfinished`);
+  await expect(ask.getByText("Here they are.")).toBeVisible();
+  await expect(page.locator("main article")).toHaveCount(3);
+  await shot(page, "ask-done", ask);
+  await ask.getByRole("textbox").fill("make the coin brighter");
+  await page.keyboard.press("Enter");
+  const question = ask.getByRole("alertdialog");
+  await expect(question).toContainText("Draw 1 sprite with AI?");
+  await expect(question).toContainText("$");
+  await shot(page, "ask-confirm", question);
+  await question.getByRole("button", { name: "Draw", exact: true }).click();
+  await expect(ask.getByText("1 drawn. It's waiting on Review.")).toBeVisible();
+});
+
+test("connect-github", async ({ page }) => {
+  await fakeDesktop(page);
+  await newProject(page);
+  await page.getByRole("button", { name: /^From GitHub/ }).click();
+  await page.getByRole("button", { name: /^you\/brick-pop/ }).click();
+  const put = page.getByRole("button", { name: "Choose where to put it" });
+  await shot(page, "github-pick", put);
+  await put.click();
+  await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible();
+  const latest = page.getByRole("button", { name: "Get latest" });
+  await expect(page.getByText("2 new changes on GitHub.")).toBeVisible();
+  await shot(page, "github-connected", latest);
+  await latest.click();
+  await expect(page.getByText("Your copy has the latest files.")).toBeVisible();
+  await page.getByRole("button", { name: "Send art to GitHub" }).click();
+  await expect(page.getByRole("link", { name: "Look it over on GitHub" })).toHaveAttribute("href", /compare/);
+});
+
 test("connect-a-game", async ({ page }) => {
   await newProject(page);
-  const load = page.getByRole("button", { name: "Load a handshake file instead" });
+  const load = page.getByRole("button", { name: "Load a sprite list file instead" });
   await shot(page, "connect-load", load);
   const chooser = page.waitForEvent("filechooser");
   await load.click();

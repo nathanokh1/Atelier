@@ -14,7 +14,7 @@ async function create(page: Page, name: string): Promise<string> {
 
 async function loadDemo(page: Page) {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Load a handshake file instead" }).click();
+  await page.getByRole("button", { name: "Load a sprite list file instead" }).click();
   await (await chooser).setFiles(DEMO);
   await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible();
 }
@@ -24,15 +24,21 @@ const menu = async (page: Page, project: string, item: string) => {
   await page.getByRole("button", { name: item, exact: true }).click();
 };
 
-test("setup walks through three steps, remembers where it was, and ends in the Library", async ({ page }) => {
+test("setup walks through its steps, remembers where it was, and ends in the Library", async ({ page }) => {
   await create(page, "Steps");
   await expect(page.getByRole("heading", { name: "Set up Steps" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "I don't have a game yet" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Setup steps" }).getByRole("button")).toHaveText([/Your game/, /AI drawing/, /Game Guide/, /Live preview/, /First sprites/]);
   await loadDemo(page);
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Add an AI key/ })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: /^Add an AI key/ })).toBeVisible();
+  await page.getByRole("button", { name: "Skip this step" }).click();
+  await expect(page.getByRole("region", { name: "Game Guide" })).toBeVisible();
+  await page.getByRole("button", { name: "Start from my sprites, no AI" }).click();
+  await page.getByRole("button", { name: "Approve all" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText("The Mac app can set this up for you")).toBeVisible();
   await page.getByRole("button", { name: "Skip this step" }).click();
   await expect(page.getByRole("heading", { name: "7 sprites are in your Library" })).toBeVisible();
   await page.getByRole("button", { name: "See my sprites" }).click();
@@ -49,8 +55,8 @@ test("setup can be skipped, or finished with no game", async ({ page }) => {
   await expect(page.getByLabel("Project name")).toHaveValue("Skipper");
 
   await create(page, "No game");
-  await page.getByRole("button", { name: "I don't have a game yet" }).click();
-  await page.getByRole("button", { name: "Skip this step" }).click();
+  await page.getByRole("button", { name: /^New game/ }).click();
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Skip this step" }).click();
   await page.getByRole("button", { name: /^Make one sprite/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
@@ -77,7 +83,27 @@ test("the … menu renames, duplicates and removes, on Home and in the Studio", 
   await page.goto("/studio");
   await page.getByRole("button", { name: "More for Sandbox" }).click();
   await expect(page.getByRole("button", { name: "Duplicate", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect GitHub", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Remove", exact: true })).toHaveCount(0);
+});
+
+test("the … menu connects GitHub until it is connected, then opens it", async ({ page }) => {
+  const project = await create(page, "Brick Pop");
+  await loadDemo(page);
+  await page.goto("/home");
+  await menu(page, "Brick Pop", "Connect GitHub");
+  await page.waitForURL("**/studio/*?connect=github");
+  await expect(page.getByText("works in the Atelier Mac app")).toBeVisible();
+  // A repo's name found in the folder isn't a connection; choosing to connect is.
+  await page.evaluate((id) => {
+    const all = JSON.parse(localStorage.getItem("atelier-projects-v2") ?? "[]") as { id: string; game: Record<string, unknown> }[];
+    Object.assign(all.find((p) => p.id === id)!.game, { repo: "someone/brick-pop", github: true });
+    localStorage.setItem("atelier-projects-v2", JSON.stringify(all));
+  }, project.split("/").pop()!);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "More for Brick Pop", exact: true }).click();
+  await expect(page.getByRole("button", { name: "View on GitHub", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect GitHub", exact: true })).toHaveCount(0);
 });
 
 test("a removed project stays removed when the agent server still has it", async ({ page }) => {

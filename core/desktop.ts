@@ -14,6 +14,38 @@ export interface SetupResult {
   from?: string;
 }
 
+export interface StepResult {
+  ok: boolean;
+  message: string;
+}
+
+export interface GitHubStatus {
+  /** GitHub's own tool, `gh`, is on this computer. */
+  installed: boolean;
+  signedIn: boolean;
+  login?: string;
+}
+
+export interface GitHubRepo {
+  /** "owner/name" */
+  name: string;
+  private: boolean;
+  language: string;
+  updated: string;
+}
+
+export interface GitHubState {
+  ok: boolean;
+  repo: string;
+  branch: string;
+  /** Changes on GitHub that aren't here yet. */
+  behind: number;
+  ahead: number;
+  /** Files changed here and not committed. */
+  unsaved: number;
+  message?: string;
+}
+
 export interface DesktopBridge {
   platform: string;
   /** The app's own agent server, apart from the one a browser copy uses. */
@@ -24,6 +56,43 @@ export interface DesktopBridge {
   setup: {
     available(): Promise<boolean>;
     start(folderName: string, game: string, artFolder: string): Promise<SetupResult>;
+    stop(): void;
+    onProgress(listener: (line: string) => void): () => void;
+    /** Claude Code reads the game and answers with a Game Guide in Markdown. It can't change anything. */
+    writeGuide(projectId: string): Promise<StepResult & { cancelled?: boolean }>;
+  };
+  /** Each project's game folder. Pages name a project and a place inside its folder, never a path. */
+  games: {
+    /** The name of the game's folder, or null when the app doesn't know it. */
+    known(projectId: string): Promise<string | null>;
+    /** The page has just been given this folder: the app notes which project it's for. */
+    remember(projectId: string, folderName: string, artFolder: string): Promise<boolean>;
+    list(projectId: string, at: string): Promise<{ name: string; folder: boolean }[]>;
+    kind(projectId: string, at: string): Promise<"folder" | "file" | null>;
+    read(projectId: string, at: string): Promise<{ data: Uint8Array; lastModified: number }>;
+    write(projectId: string, at: string, data: string | Uint8Array): Promise<void>;
+    mkdir(projectId: string, at: string): Promise<void>;
+    remove(projectId: string, at: string): Promise<void>;
+  };
+  github: {
+    status(): Promise<GitHubStatus>;
+    signIn(): Promise<StepResult>;
+    /** The one-time code to type on GitHub's page. */
+    onCode(listener: (code: string) => void): () => void;
+    stop(): void;
+    repos(): Promise<{ repos: GitHubRepo[]; error?: string }>;
+    /** Asks where to put it, then downloads it. */
+    download(projectId: string, repo: string): Promise<StepResult & { cancelled?: boolean; folder?: string }>;
+    onProgress(listener: (line: string) => void): () => void;
+    check(projectId: string): Promise<GitHubState>;
+    getLatest(projectId: string): Promise<StepResult>;
+    /** Asks first, then puts the art on its own branch. `url` is where to look it over. */
+    send(projectId: string): Promise<StepResult & { cancelled?: boolean; url?: string }>;
+  };
+  /** Builds the game and runs it in the iPhone Simulator. Asks first. */
+  preview: {
+    available(): Promise<{ ok: boolean; reason: string }>;
+    start(projectId: string): Promise<StepResult & { cancelled?: boolean }>;
     stop(): void;
     onProgress(listener: (line: string) => void): () => void;
   };

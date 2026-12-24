@@ -10,7 +10,7 @@ async function openCoin(page: Page) {
   await page.getByLabel("New project name").fill("Panels");
   await page.getByRole("button", { name: "Create" }).click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Load a handshake file instead" }).click();
+  await page.getByRole("button", { name: "Load a sprite list file instead" }).click();
   await (await chooser).setFiles(DEMO);
   await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible();
   await page.goto(`${new URL(page.url()).pathname}/library`);

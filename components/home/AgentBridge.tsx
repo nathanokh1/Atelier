@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { agentUrl } from "@/core/desktop";
 import { capStatus, loadAi } from "./ai-settings";
+import { guideMarkdown, guideIsEmpty } from "@/core/game/guide";
+import { loadGuide } from "@/state/guides";
 import { loadProjects, removedProjectIds, saveProjects, type SpriteProject } from "@/state/projects";
 
 
@@ -24,6 +26,7 @@ export function AgentBridge() {
             origin: window.location.origin,
             projects: JSON.parse(sent) as SpriteProject[],
             removed: removedProjectIds(),
+            guides: Object.fromEntries((JSON.parse(sent) as SpriteProject[]).map((p) => [p.id, loadGuide(p.id)] as const).filter(([, g]) => !guideIsEmpty(g)).map(([id, g]) => [id, guideMarkdown(g, "The")])),
             keys: sendKey
               ? {
                   anthropicKey: ai.anthropicKey,
