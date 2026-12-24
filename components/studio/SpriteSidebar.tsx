@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
-import { PALETTE_PRESETS, clonePalette, type EditorEngine, type Palette } from "@/core";
+import { PALETTE_PRESETS, clonePalette, type Palette } from "@/core";
 import { GameSpritePanel } from "@/components/game/GameSpritePanel";
 import { PixelPreview, fitScale } from "@/components/game/PixelPreview";
 import { LayersPanel } from "@/components/editor/LayersPanel";
@@ -13,31 +13,15 @@ import { usePanels, type SectionId } from "@/state/panel-layout";
 import { useEditor } from "@/state/editor-store";
 import { useSpriteColors } from "@/state/sprite-colors";
 import { useTimeline } from "@/state/timeline-store";
-import { useLoopOrder } from "./Timeline";
-
-/** Re-render when the document changes (pixels, frames, palette). */
-function useDocTick(engine: EditorEngine | null): number {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!engine) return;
-    let raf = 0;
-    const unsub = engine.graph.subscribe(() => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => setTick((t) => t + 1));
-    });
-    return () => {
-      cancelAnimationFrame(raf);
-      unsub();
-    };
-  }, [engine]);
-  return tick;
-}
+import { Animator } from "./Animator";
+import { useDocTick, useLoopOrder } from "./Timeline";
 
 const SECTION: Record<SectionId, React.ReactNode> = {
   sprite: <GameSpritePanel />,
   preview: <SpritePreview />,
   palette: <SpritePalette />,
   layers: <LayersPanel variant="sprite" />,
+  animator: <Animator />,
   draft: <SpriteDraft />,
 };
 

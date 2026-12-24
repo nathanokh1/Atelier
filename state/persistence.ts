@@ -181,16 +181,23 @@ export async function loadGameArt(projectId: string, slot: string): Promise<Blob
   }
 }
 
-/** First-frame pixels of a slot's saved art, for Library thumbnails (NOK-195). */
+/** Pixels of a slot's saved art, for the Library (NOK-195): the first frame, and every frame of a small sprite. */
 export interface GamePreview {
   width: number;
   height: number;
   data: Uint8ClampedArray;
+  /** Every frame's pixels, first one included. Missing on older previews and big sprites. */
+  frames?: { data: Uint8ClampedArray; durationMs: number }[];
 }
 
 export async function saveGamePreview(projectId: string, slot: string, image: GamePreview): Promise<void> {
   try {
-    await idbSet(`${GAME_PREFIX}preview:${projectId}:${slot}`, { width: image.width, height: image.height, data: new Uint8ClampedArray(image.data) });
+    await idbSet(`${GAME_PREFIX}preview:${projectId}:${slot}`, {
+      width: image.width,
+      height: image.height,
+      data: new Uint8ClampedArray(image.data),
+      ...(image.frames ? { frames: image.frames.map((f) => ({ data: new Uint8ClampedArray(f.data), durationMs: f.durationMs })) } : {}),
+    });
   } catch {
     // ignore
   }

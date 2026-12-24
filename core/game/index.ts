@@ -1,4 +1,6 @@
 export * from "./types";
+export * from "./redraw";
+export * from "./draw-request";
 export * from "./rle";
 export * from "./pixels";
 export * from "./art";

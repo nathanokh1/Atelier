@@ -97,8 +97,9 @@ function sample(width: number, height: number) {
 async function fakeAi(page: Page, withKey: boolean) {
   await page.route("**/api/ai-test", (route) => route.fulfill({ json: { ok: true, inputTokens: 14, outputTokens: 4 } }));
   await page.route("**/api/sprite-draft", (route) => {
-    const body = route.request().postDataJSON() as { width: number; height: number };
-    return route.fulfill({ json: { grid: sample(body.width, body.height), inputTokens: 220, outputTokens: 400 } });
+    const body = route.request().postDataJSON() as { width: number; height: number; frames?: number };
+    const grid = sample(body.width, body.height);
+    return route.fulfill({ json: { grid, frames: Array.from({ length: body.frames ?? 1 }, () => grid.rows), inputTokens: 220, outputTokens: 400 } });
   });
   if (withKey) await page.addInitScript(() => {
     if (!localStorage.getItem("atelier-ai")) localStorage.setItem("atelier-ai", JSON.stringify({ anthropicKey: "sk-ant-example", openaiKey: "", model: "sonnet", monthlyCap: 10 }));
@@ -216,6 +217,19 @@ test("use-the-library", async ({ page }) => {
   await expect(page.locator("main article")).toHaveCount(1);
   await shot(page, "library-filter", page.getByRole("button", { name: /^9-Slice/ }));
   await page.getByRole("button", { name: /^Any/ }).click();
+  await page.getByRole("button", { name: "Details for coin" }).click();
+  const details = page.getByRole("dialog", { name: "coin details" });
+  await details.getByRole("button", { name: "Show frame 1" }).click();
+  await shot(page, "library-details", details);
+  await details.getByRole("button", { name: "Close details" }).click();
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await shot(page, "library-list", page.getByRole("group", { name: "Frames of coin" }));
+  await page.getByRole("button", { name: "Grid", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Select ball", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Select coin", exact: true }).click({ modifiers: ["Shift"] });
+  const bar = page.getByRole("region", { name: "Selected sprites" });
+  await shot(page, "library-select", bar);
+  await bar.getByRole("button", { name: "Clear selection" }).click();
   await page.getByLabel("Plan for ball", { exact: true }).selectOption("replace-pixels");
   await shot(page, "library-plan", page.getByLabel("Plan for ball", { exact: true }));
 });
@@ -273,6 +287,7 @@ test("sprite-types", async ({ page }) => {
 });
 
 test("animate", async ({ page }) => {
+  await fakeAi(page, true);
   const project = await connectDemo(page);
   await openSprite(page, project, "coin");
   const timeline = page.getByRole("region", { name: "Timeline" });
@@ -286,6 +301,17 @@ test("animate", async ({ page }) => {
   await expect(timeline.getByRole("button", { name: "Frame 5", exact: true })).toHaveCount(0);
   await timeline.getByRole("button", { name: "Play (Enter)" }).click();
   await expect(timeline.getByText("Stopped")).toHaveCount(0);
+  await timeline.getByRole("button", { name: "Stop (Enter)" }).click();
+  await timeline.getByRole("button", { name: "Animator" }).click();
+  const animator = page.getByRole("region", { name: "Animator" });
+  await animator.getByLabel("What should it do?").fill("Flash bright, then go back to normal");
+  await animator.getByLabel("New frames").fill("2");
+  await shot(page, "animate-animator", animator);
+  await animator.getByRole("button", { name: "Make frames" }).click();
+  await animator.getByRole("button", { name: "Keep" }).click();
+  await expect(timeline.getByRole("button", { name: "Frame 6", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(timeline.getByRole("button", { name: "Frame 5", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Sequences", exact: true }).click();
   await expect(page.getByLabel("What export writes")).toBeVisible();
   await shot(page, "animate-sequences", page.getByRole("button", { name: "Sequences", exact: true }));
@@ -305,6 +331,12 @@ test("draw-with-ai", async ({ page }) => {
   await page.getByRole("button", { name: "Keep ball" }).click();
   await expect(page.getByText("Kept in the Library")).toBeVisible();
   await shot(page, "ai-kept", page.getByText("Kept in the Library"));
+  await page.goto(`${project}/library`);
+  await page.getByRole("button", { name: "Details for coin" }).click();
+  const details = page.getByRole("dialog", { name: "coin details" });
+  await details.getByRole("button", { name: "Show frame 1" }).click();
+  await details.getByLabel("What to change").fill("Thicker outline, brighter gold");
+  await shot(page, "ai-regenerate", details.getByRole("button", { name: "Regenerate" }));
 });
 
 test("export-to-a-game", async ({ page }) => {

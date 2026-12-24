@@ -1,32 +1,30 @@
-import { activeProviders, addSpend, capStatus, loadAi, type AiProvider, type AiSettings } from "./ai-settings";
+import type { IndexedFrames } from "@/core/game";
+import { activeProviders, addSpend, capStatus, drawCents, loadAi, type AiProvider } from "./ai-settings";
+
+export { drawCents, ratesFor } from "./ai-settings";
 
 export interface DrawRequest {
   prompt: string;
   width: number;
   height: number;
+  /** How many frames to draw. Default 1. */
+  frames?: number;
+  /** The sprite as it is now, for a new version or for the frames that come next. */
+  start?: IndexedFrames;
+  mode?: "redraw" | "append";
 }
 
 export interface DrawResult {
   palette?: string[];
+  /** The first frame. */
   rows?: string[];
+  frames?: string[][];
   error?: string;
   /** No AI provider is set up in Settings: show the "Set up AI first" gate. */
   needKey?: boolean;
   inputTokens?: number;
   outputTokens?: number;
   cents?: number;
-}
-
-/** Dollars per million tokens. Used only to estimate the monthly cap. */
-export function ratesFor(model: AiSettings["model"] | "openai"): [number, number] {
-  if (model === "sonnet") return [2, 10];
-  if (model === "openai") return [0.15, 0.6];
-  return [0.1, 0.5];
-}
-
-export function drawCents(model: AiSettings["model"] | "openai", input: number, output: number): number {
-  const rates = ratesFor(model);
-  return ((input * rates[0] + output * rates[1]) / 1_000_000) * 100;
 }
 
 /**
@@ -53,21 +51,25 @@ export async function drawSprite(req: DrawRequest, use?: AiProvider): Promise<Dr
         prompt: req.prompt,
         width: req.width,
         height: req.height,
+        frames: req.frames ?? 1,
+        start: req.start,
+        mode: req.mode,
         model,
       }),
     });
-    const data = (await res.json()) as { error?: string; grid?: { palette: string[]; rows: string[] }; inputTokens?: number; outputTokens?: number };
+    const data = (await res.json()) as { error?: string; grid?: { palette: string[]; rows: string[] }; frames?: string[][]; inputTokens?: number; outputTokens?: number };
     const kind = provider === "openai" ? "openai" : ai.model;
     const cents = drawCents(kind, data.inputTokens ?? 0, data.outputTokens ?? 0);
+    // An answer that couldn't be used was still paid for.
+    if (cents) addSpend(kind, data.inputTokens ?? 0, data.outputTokens ?? 0);
     if (!res.ok || !data.grid) return { error: data.error || "Draft failed.", inputTokens: data.inputTokens, outputTokens: data.outputTokens, cents };
-    addSpend(kind, data.inputTokens ?? 0, data.outputTokens ?? 0);
-    return { palette: data.grid.palette, rows: data.grid.rows, inputTokens: data.inputTokens ?? 0, outputTokens: data.outputTokens ?? 0, cents };
+    return { palette: data.grid.palette, rows: data.grid.rows, frames: data.frames ?? [data.grid.rows], inputTokens: data.inputTokens ?? 0, outputTokens: data.outputTokens ?? 0, cents };
   } catch {
     return { error: "Draft failed." };
   }
 }
 
-/** Hex rows from the model ("0f-1") to palette indexes, -1 transparent. */
+/** Hex rows from the model ("0f.1") to palette indexes, -1 transparent. */
 export function rowsToGrid(rows: string[]): number[][] {
   return rows.map((row) => [...row].map((ch) => {
     const n = Number.parseInt(ch, 16);

@@ -1,26 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, Download, Plus, Search, X } from "lucide-react";
+import { Download, LayoutGrid, List, Plus, Search, X } from "lucide-react";
 import { archivePaintedSlots, loadArchive, restoreSlotPalettes, type ArchiveTake } from "@/components/home/archive";
 import { GenerateFlow } from "@/components/home/GenerateFlow";
-import { PixelBox } from "@/components/home/PixelBox";
 import { ConnectionStatus, FolderStatus, ProjectLinkDialog } from "@/components/home/ProjectLink";
 import { CATEGORIES, SpriteSetup } from "@/components/home/SpriteSetup";
-import { PixelPreview, fitScale } from "@/components/game/PixelPreview";
-import { StatusChip, TypeBadge } from "@/components/game/badges";
-import { codedThumb } from "@/components/game/thumbs";
 import { Loading } from "@/components/ui/Loading";
 import { cn } from "@/components/ui/cn";
-import { SLOT_STATUS_LABEL, SPRITE_TYPES, SPRITE_TYPE_LABEL, slotSpec, type Handshake, type SlotPlan, type SpriteType } from "@/core/game";
-import type { PixelImage } from "@/core/file-io/pixel-ops";
-import { openGameDocs } from "@/state/editor-store";
+import { SLOT_STATUS_LABEL, SPRITE_TYPES, SPRITE_TYPE_LABEL, slotSpec, type Handshake, type SlotFrames, type SpriteType } from "@/core/game";
 import { useGame } from "@/state/game-store";
-import { loadGamePreview } from "@/state/persistence";
+import { loadSlotFrames } from "@/state/slot-frames";
 import {
-  addSlotLabel,
   appendPromptToAll,
   ensureProjectsMigrated,
   formatTarget,
@@ -28,31 +21,36 @@ import {
   loadProjects,
   markSlotOpened,
   onProjectsChange,
-  removeSlotLabel,
-  setSlotArchived,
-  setSlotPlan,
-  setSlotStatus,
   updateProjectBrief,
-  updateSlotPrompt,
   type SlotStatus,
   type SpriteProject,
   type SpriteSlot,
 } from "@/state/projects";
 import { createStudioSprite, studioPath } from "@/state/studio";
+import { SelectionBar, type Notice } from "./SelectionBar";
+import { STATUSES, SlotCard, SlotRow, drawable, labelColor } from "./SlotCard";
+import { SpriteDetails } from "./SpriteDetails";
 
-const STATUSES: SlotStatus[] = ["in-game-code", "planned", "in-progress", "ready", "changed", "exported"];
 type View = "all" | SlotStatus | "archived";
+const LAYOUT_KEY = "atelier-library-layout";
 
 /**
  * The Studio Library (NOK-195): every sprite in one project. Coded sprites
  * show the game's pixels, drawn ones their saved art. Filter by status, type,
- * category, label or name; Open goes to the Sprite editor.
+ * category, label or name. One click shows a sprite's details, a double-click
+ * or Open goes to the Sprite editor, and ticking several acts on all of them.
  */
 export function LibraryView({ projectId }: { projectId: string }) {
   const router = useRouter();
   const [projects, setProjects] = useState<SpriteProject[]>([]);
   const [handshake, setHandshake] = useState<Handshake | null>(null);
-  const [previews, setPreviews] = useState<Record<string, PixelImage>>({});
+  const [arts, setArts] = useState<Record<string, { art: SlotFrames | null; drawn: boolean }>>({});
+  const artKeys = useRef<{ handshake: Handshake | null; keys: Record<string, string> }>({ handshake: null, keys: {} });
+  const [layout, setLayout] = useState<"grid" | "list">("grid");
+  const [detailId, setDetailId] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const anchor = useRef("");
+  const [notice, setNotice] = useState<Notice | null>(null);
   // Until both are read, a card with no picture is still loading, not empty.
   const [gameRead, setGameRead] = useState(false);
   const [artRead, setArtRead] = useState(false);
@@ -76,6 +74,7 @@ export function LibraryView({ projectId }: { projectId: string }) {
     const loaded = loadProjects();
     setProjects(loaded);
     setArchive(loadArchive());
+    if (localStorage.getItem(LAYOUT_KEY) === "list") setLayout("list");
     const params = new URLSearchParams(window.location.search);
     setBrief(loaded.find((item) => item.id === projectId)?.brief ?? "");
     const status = params.get("status");
@@ -91,7 +90,9 @@ export function LibraryView({ projectId }: { projectId: string }) {
   const hasGame = Boolean(project?.game);
 
   // The game's handshake (coded pixels, palette) and "Changed since export".
+  const found = Boolean(project);
   useEffect(() => {
+    if (!found) return;
     if (!hasGame) {
       setHandshake(null);
       setGameRead(true);
@@ -100,24 +101,27 @@ export function LibraryView({ projectId }: { projectId: string }) {
     void loadHandshake(projectId).then((h) => { setHandshake(h ?? null); setGameRead(true); });
     const game = useGame.getState();
     if (game.project?.id === projectId) void game.refreshChanged();
-  }, [projectId, hasGame]);
+  }, [projectId, found, hasGame]);
 
-  // Saved art for sprites whose tabs are closed.
-  const slotKey = project?.slots.map((s) => `${s.name}:${s.status}`).join("|") ?? "";
+  // Every sprite's frames. Only the ones that changed are read again.
   useEffect(() => {
-    if (!project) return;
+    if (!project || !gameRead) return;
     let live = true;
-    void Promise.all(project.slots.map(async (s) => [s.name, await loadGamePreview(projectId, s.name)] as const)).then((rows) => {
+    const keys: Record<string, string> = {};
+    for (const s of project.slots) keys[s.id] = JSON.stringify([s.name, s.width, s.height, s.docId, s.palette, s.pendingGrid, s.grid, s.pendingFrames, project.palette]);
+    const last = artKeys.current;
+    const stale = project.slots.filter((s) => last.handshake !== handshake || keys[s.id] !== last.keys[s.id]);
+    const colors = handshake?.palette.colors ?? project.palette;
+    void Promise.all(stale.map(async (s) => [s.id, await loadSlotFrames(projectId, s, handshake?.sprites ?? [], colors)] as const)).then((rows) => {
       if (!live) return;
-      const next: Record<string, PixelImage> = {};
-      for (const [name, img] of rows) if (img) next[name] = img;
-      setPreviews(next);
+      artKeys.current = { handshake, keys };
+      if (rows.length) setArts((all) => ({ ...all, ...Object.fromEntries(rows) }));
       setArtRead(true);
     });
     return () => {
       live = false;
     };
-  }, [projectId, slotKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [project, projectId, gameRead, handshake]);
 
   const refresh = () => {
     setProjects(loadProjects());
@@ -141,22 +145,27 @@ export function LibraryView({ projectId }: { projectId: string }) {
   const categories = all.length ? [...new Set(all.map((s) => s.category))] : CATEGORIES;
   const labels = [...new Set(all.flatMap((s) => s.labels ?? []))].sort();
   const outgoing = live.filter((s) => (s.status === "ready" || s.status === "changed") && slotSpec(s).type !== "code").length;
-  const coded = handshake?.sprites ?? [];
-  const openDocs = openGameDocs();
+  // Only what you can see is acted on: a filter that hides a sprite leaves it out.
+  const chosen = slots.filter((s) => selected.has(s.id));
+  const detail = all.find((s) => s.id === detailId);
 
-  const thumb = (slot: SpriteSlot): PixelImage | null => {
-    const doc = openDocs.find((d) => d.projectId === projectId && d.slot === slot.name);
-    if (doc) {
-      try {
-        return doc.engine.readFramePixels(doc.engine.graph.getFrames()[0].id);
-      } catch {
-        // fall through to the saved copy
-      }
+  const select = (slot: SpriteSlot, range: boolean) => {
+    const next = new Set(selected);
+    const on = !selected.has(slot.id);
+    const from = range ? slots.findIndex((s) => s.id === anchor.current) : -1;
+    const to = slots.indexOf(slot);
+    for (const s of from < 0 ? [slot] : slots.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+      if (on) next.add(s.id);
+      else next.delete(s.id);
     }
-    if (previews[slot.name]) return previews[slot.name];
-    if (slot.grid?.some((row) => row.some((i) => i >= 0))) return null; // PixelBox draws the planned pixels
-    return codedThumb(coded.find((s) => s.name === slot.name), coded);
+    anchor.current = slot.id;
+    setSelected(next);
   };
+  const arrange = (next: "grid" | "list") => {
+    setLayout(next);
+    localStorage.setItem(LAYOUT_KEY, next);
+  };
+  const closeDetails = useCallback(() => setDetailId(""), []);
 
   const openSlot = (slot: SpriteSlot) => {
     if (!project || !drawable(slot, hasGame)) return;
@@ -279,26 +288,51 @@ export function LibraryView({ projectId }: { projectId: string }) {
             {all.length === 0 ? "No sprites yet. New Sprite adds one here; connecting a game on Overview brings in its coded sprites." : view === "archived" ? "Nothing archived." : "No sprites match these filters."}
           </p>
         )}
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {slots.map((slot) => (
-            <SlotCard
-              key={slot.id}
-              slot={slot}
-              image={thumb(slot)}
-              loading={!gameRead || !artRead}
-              palette={slot.palette?.length ? slot.palette : handshake?.palette.colors ?? project.palette}
-              hasGame={hasGame}
-              generated={archive.some((take) => take.slotId === slot.id)}
-              onOpen={() => openSlot(slot)}
-              onGenerate={() => setGenId(slot.id)}
-              onLabel={(l) => setLabel(l)}
-              projectId={project.id}
-              onChange={refresh}
-            />
-          ))}
+        {slots.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink-dim">
+            <button type="button" className="rounded-md border border-panel-border px-2 py-1 hover:text-ink" onClick={() => setSelected(chosen.length === slots.length ? new Set() : new Set(slots.map((s) => s.id)))}>
+              {chosen.length === slots.length ? "Select none" : `Select all ${slots.length}`}
+            </button>
+            <div role="group" aria-label="Show as" className="ml-auto flex gap-1">
+              <button type="button" aria-pressed={layout === "grid"} onClick={() => arrange("grid")} className={cn("flex items-center gap-1 rounded-md border px-2 py-1", layout === "grid" ? "border-[#ffb38a] bg-[#3a2a20] text-[#ffb38a]" : "border-panel-border hover:text-ink")}><LayoutGrid size={13} /> Grid</button>
+              <button type="button" aria-pressed={layout === "list"} onClick={() => arrange("list")} className={cn("flex items-center gap-1 rounded-md border px-2 py-1", layout === "list" ? "border-[#ffb38a] bg-[#3a2a20] text-[#ffb38a]" : "border-panel-border hover:text-ink")}><List size={13} /> List</button>
+            </div>
+          </div>
+        )}
+        <div className={cn("mt-3", layout === "grid" ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" : "space-y-2")}>
+          {slots.map((slot) => {
+            const Item = layout === "grid" ? SlotCard : SlotRow;
+            return (
+              <Item
+                key={slot.id}
+                slot={slot}
+                art={arts[slot.id]?.art ?? null}
+                loading={!arts[slot.id] && !artRead}
+                hasGame={hasGame}
+                generated={archive.some((take) => take.slotId === slot.id)}
+                selected={selected.has(slot.id)}
+                onSelect={(range) => select(slot, range)}
+                onDetails={() => setDetailId(slot.id)}
+                onOpen={() => openSlot(slot)}
+                onGenerate={() => setGenId(slot.id)}
+                onLabel={(l) => setLabel(l)}
+                projectId={project.id}
+                onChange={refresh}
+              />
+            );
+          })}
         </div>
+        {notice && (
+          <div role="status" className={cn("sticky z-30 mt-3 flex items-center gap-3 rounded-lg border border-panel-border bg-panel-raised px-3 py-2 text-sm shadow-panel", chosen.length ? "bottom-20" : "bottom-3")}>
+            <span>{notice.text}</span>
+            {notice.undo && <button type="button" className="font-semibold text-[#ffb38a]" onClick={() => { notice.undo!(); setNotice(null); refresh(); }}>Undo</button>}
+            <button type="button" aria-label="Dismiss message" className="ml-auto text-ink-faint hover:text-ink" onClick={() => setNotice(null)}><X size={14} /></button>
+          </div>
+        )}
+        {chosen.length > 0 && <SelectionBar projectId={project.id} chosen={chosen} arts={arts} handshake={handshake} hasGame={hasGame} onClear={() => setSelected(new Set())} onDone={(n) => { setNotice(n); refresh(); }} />}
       </div>
 
+      {detail && <SpriteDetails projectId={project.id} slot={detail} art={arts[detail.id]?.art ?? null} loading={!arts[detail.id]} handshake={handshake} canOpen={drawable(detail, hasGame)} onOpen={() => openSlot(detail)} onClose={closeDetails} onChange={refresh} />}
       {linkOpen && <ProjectLinkDialog project={project} onClose={() => setLinkOpen(false)} onSaved={refresh} />}
       {newOpen && (
         <SpriteSetup
@@ -340,140 +374,6 @@ export function LibraryView({ projectId }: { projectId: string }) {
   );
 }
 
-function SlotCard({ slot, image, loading, palette, hasGame, generated, projectId, onOpen, onGenerate, onLabel, onChange }: {
-  slot: SpriteSlot;
-  image: PixelImage | null;
-  loading: boolean;
-  palette: string[];
-  hasGame: boolean;
-  generated: boolean;
-  projectId: string;
-  onOpen: () => void;
-  onGenerate: () => void;
-  onLabel: (label: string) => void;
-  onChange: () => void;
-}) {
-  const spec = slotSpec(slot);
-  const code = spec.type === "code";
-  const canOpen = drawable(slot, hasGame);
-  const fromGame = hasGame && (slot.plan === "keep" || slot.status === "in-game-code" || Boolean(slot.spec));
-  const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState("");
-  const painted = slot.grid?.some((row) => row.some((i) => i >= 0)) ?? false;
-  return (
-    <article className={cn("flex flex-col rounded-xl border bg-panel", slot.archived ? "border-dashed border-panel-border opacity-70" : "border-panel-border")}>
-      <button type="button" disabled={!canOpen} onClick={onOpen} aria-label={canOpen ? `Open ${slot.name}` : `${slot.name} preview`} className="m-2 flex h-28 items-center justify-center rounded-lg bg-panel-sunken disabled:cursor-default">
-        {image ? (
-          <PixelPreview image={image} scale={fitScale(image.width, image.height, 180, 96)} />
-        ) : painted ? (
-          <PixelBox width={slot.width} height={slot.height} grid={slot.grid} palette={palette} label={`${slot.name} preview`} max={96} />
-        ) : loading ? (
-          <span aria-label={`Loading ${slot.name}`} className="h-16 w-16 animate-pulse rounded-lg bg-panel-raised" />
-        ) : (
-          <span className="text-[11px] text-ink-faint">{code ? "Drawn in code" : "No pixels yet"}</span>
-        )}
-      </button>
-      <div className="flex flex-1 flex-col gap-1.5 px-3 pb-3">
-        <div className="flex items-center gap-1.5">
-          <h2 className="min-w-0 flex-1 truncate font-mono text-sm font-semibold" title={slot.name}>{slot.name}</h2>
-          <StatusChip status={slot.status} />
-        </div>
-        <div className="flex items-center gap-1.5 text-[11px] text-ink-faint">
-          <TypeBadge type={spec.type} />
-          <span>{slot.category} · {slot.width > 0 && slot.height > 0 ? `${spec.width}×${spec.height}` : "size not set"}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1">
-          {(slot.labels ?? []).map((l) => (
-            <span key={l} className="flex items-center gap-1 rounded-full bg-panel-sunken px-2 py-0.5 text-[10px] text-ink-dim">
-              <button type="button" onClick={() => onLabel(l)} title={`Show only ${l}`} className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-sm" style={{ background: labelColor(l) }} />{l}
-              </button>
-              <button type="button" aria-label={`Remove label ${l} from ${slot.name}`} onClick={() => { removeSlotLabel(projectId, slot.id, l); onChange(); }} className="text-ink-faint hover:text-ink"><X size={10} /></button>
-            </span>
-          ))}
-          {adding ? (
-            <input
-              autoFocus
-              aria-label={`New label for ${slot.name}`}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={() => { if (draft.trim()) { addSlotLabel(projectId, slot.id, draft); onChange(); } setDraft(""); setAdding(false); }}
-              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setDraft(""); setAdding(false); } }}
-              className="w-24 rounded-full border border-panel-border bg-panel-sunken px-2 py-0.5 text-[10px] text-ink outline-none"
-            />
-          ) : (
-            <button type="button" aria-label={`Add label to ${slot.name}`} onClick={() => setAdding(true)} className="rounded-full border border-dashed border-panel-border px-1.5 py-0.5 text-[10px] text-ink-faint hover:text-ink">+ label</button>
-          )}
-        </div>
-        <details className="text-xs">
-          <summary className="cursor-pointer text-ink-dim">Prompt</summary>
-          <textarea aria-label={`Prompt for ${slot.name}`} key={`${slot.id}-${slot.prompt ?? ""}`} defaultValue={slot.prompt ?? ""} placeholder="Describe this sprite for AI drafts." onBlur={(e) => { if ((slot.prompt ?? "") !== e.target.value) { updateSlotPrompt(projectId, slot.id, e.target.value); onChange(); } }} className="mt-2 h-20 w-full rounded border border-panel-border bg-panel-sunken px-2 py-1 text-xs text-ink" />
-        </details>
-        <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
-          {slot.archived ? (
-            <button type="button" aria-label={`Restore ${slot.name}`} onClick={() => { setSlotArchived(projectId, slot.id, false); onChange(); }} className="flex items-center gap-1 rounded border border-panel-border px-2 py-1 text-xs"><ArchiveRestore size={12} /> Restore</button>
-          ) : (
-            <>
-              {canOpen ? (
-                <button type="button" aria-label={`Draw ${slot.name}`} onClick={onOpen} className="rounded bg-accent px-2.5 py-1 text-xs font-semibold text-white">Open</button>
-              ) : slot.width < 1 || slot.height < 1 ? (
-                <span className="text-[11px] text-ink-faint">Needs a size first</span>
-              ) : code ? (
-                <span className="text-[11px] text-ink-faint">Drawn by the game&apos;s code</span>
-              ) : null}
-              {!code && slot.width > 0 && slot.height > 0 && (
-                <button type="button" aria-label={generated ? `Open Generator ${slot.name}` : `Generate ${slot.name}`} onClick={onGenerate} className="rounded border border-panel-border px-2 py-1 text-xs">{generated ? "Generator" : "Generate"}</button>
-              )}
-              {!code && (fromGame ? <PlanMenu projectId={projectId} slot={slot} onChange={onChange} /> : <StageMenu projectId={projectId} slot={slot} onChange={onChange} />)}
-              <button type="button" aria-label={`Archive ${slot.name}`} title="Archive: hide it here and keep it out of exports" onClick={() => { setSlotArchived(projectId, slot.id, true); onChange(); }} className="ml-auto text-ink-faint hover:text-ink"><Archive size={14} /></button>
-            </>
-          )}
-        </div>
-      </div>
-    </article>
-  );
-}
-
-/** For a game's sprites: keep the coded art, or replace it (from its pixels, or empty). Ready once drawn. */
-function PlanMenu({ projectId, slot, onChange }: { projectId: string; slot: SpriteSlot; onChange: () => void }) {
-  const value = slot.plan === "keep" ? "keep" : slot.status === "ready" ? "ready" : slot.plan === "replace-empty" ? "replace-empty" : "replace-pixels";
-  return (
-    <select
-      aria-label={`Plan for ${slot.name}`}
-      value={value}
-      onChange={(e) => {
-        const v = e.target.value;
-        if (v === "ready") {
-          if (slot.plan === "keep") setSlotPlan(projectId, slot.id, "replace-pixels");
-          setSlotStatus(projectId, slot.id, "ready");
-        }
-        else setSlotPlan(projectId, slot.id, v as SlotPlan);
-        onChange();
-      }}
-      className="max-w-[10rem] rounded border border-panel-border bg-panel-sunken px-1.5 py-1 text-[11px] text-ink-dim"
-    >
-      <option value="keep">Keep in game code</option>
-      <option value="replace-pixels">Replace from game pixels</option>
-      <option value="replace-empty">Replace empty</option>
-      <option value="ready">Ready to export</option>
-    </select>
-  );
-}
-
-/** For Atelier-only sprites: where it is in the pipeline. */
-function StageMenu({ projectId, slot, onChange }: { projectId: string; slot: SpriteSlot; onChange: () => void }) {
-  return (
-    <select
-      aria-label={`Stage for ${slot.name}`}
-      value={slot.status}
-      onChange={(e) => { setSlotStatus(projectId, slot.id, e.target.value as SlotStatus); onChange(); }}
-      className="max-w-[9rem] rounded border border-panel-border bg-panel-sunken px-1.5 py-1 text-[11px] text-ink-dim"
-    >
-      {STATUSES.filter((s) => s !== "in-game-code").map((s) => <option key={s} value={s}>{SLOT_STATUS_LABEL[s]}</option>)}
-    </select>
-  );
-}
-
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick} className={cn("rounded-full border px-2.5 py-0.5 text-xs", on ? "border-[#ffb38a] bg-[#3a2a20] text-[#ffb38a]" : "border-panel-border text-ink-dim hover:text-ink")}>
@@ -498,22 +398,4 @@ function SideItem({ on, onClick, n, children }: { on: boolean; onClick: () => vo
       <span className="text-[11px] text-ink-faint">{n}</span>
     </button>
   );
-}
-
-/** A steady color per label name. */
-function labelColor(label: string): string {
-  let h = 0;
-  for (const ch of label) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return `hsl(${h} 70% 60%)`;
-}
-
-/**
- * Whether a slot can open in the Sprite editor. A game's coded sprite opens on
- * its own pixels (unless it's drawn in code); a planned "keep" needs Replace first.
- */
-function drawable(slot: SpriteSlot, hasGame: boolean): boolean {
-  if (slot.width < 1 || slot.height < 1) return false;
-  if (slotSpec(slot).type === "code") return false;
-  if (slot.plan !== "keep") return true;
-  return hasGame;
 }

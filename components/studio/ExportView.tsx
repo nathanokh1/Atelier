@@ -37,6 +37,11 @@ export function ExportView() {
     void refreshChanged();
     useGame.setState({ exportMessage: null, exportProblems: [], exportWarnings: [] });
   }, [refreshChanged]);
+  // "Export only these" from the Library: everything else starts unticked.
+  useEffect(() => {
+    const only = new URLSearchParams(window.location.search).get("only")?.split(",");
+    if (only) setUnticked(new Set(project.slots.filter((s) => !only.includes(s.id)).map((s) => s.name)));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
@@ -50,6 +55,9 @@ export function ExportView() {
   const inCode = slots.filter((s) => s.status === "in-game-code").length;
   const outgoing = [...ticked, ...carried];
   const skip = slots.filter((s) => tickable(s) && unticked.has(s.name)).map((s) => s.name);
+
+  // Sent before, but not this time: the game would go back to its own art for these.
+  const dropped = slots.filter((s) => skip.includes(s.name) && s.exportedFingerprint);
 
   const run = () => {
     if (exporting || ticked.length === 0) return;
@@ -154,6 +162,11 @@ export function ExportView() {
             <p className="mt-1 text-[11px] text-ink-faint">Debug builds only. A release build never reads this file.</p>
           </section>
 
+          {dropped.length > 0 && (
+            <p role="note" className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-200">
+              {dropped.map((s) => s.name).slice(0, 4).join(", ")}{dropped.length > 4 ? ` and ${dropped.length - 4} more` : ""} {dropped.length === 1 ? "is" : "are"} in the game now but unticked, so {handshake.game.name} goes back to its own art for {dropped.length === 1 ? "it" : "them"}. Tick {dropped.length === 1 ? "it" : "them"} to keep Atelier&apos;s.
+            </p>
+          )}
           {(message || problems.length > 0) && (
             <section className="space-y-2" aria-live="polite">
               {message && <p className="text-sm text-ink">{message}</p>}

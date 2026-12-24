@@ -21,8 +21,10 @@ const model = process.argv.includes("haiku") ? "claude-haiku-4-5" : "claude-sonn
 async function main() {
 const results = await Promise.all(CASES.map(async (c) => {
   const res = await POST(new NextRequest("http://localhost/api/sprite-draft", { method: "POST", body: JSON.stringify({ apiKey, provider: "anthropic", model, prompt: c.prompt, width: c.width, height: c.height }) }));
-  const data = (await res.json()) as { error?: string; grid?: { palette: string[]; rows: string[] }; inputTokens?: number; outputTokens?: number };
+  const data = (await res.json()) as { error?: string; grid?: { palette: string[]; rows: string[] }; repaired?: number; inputTokens?: number; outputTokens?: number };
   const checks: Check[] = data.grid ? score(c, data.grid) : [{ name: "answer", pass: false, detail: data.error ?? "no drawing" }];
+  // The route pads or trims rows that are a pixel or two off, so say when it had to.
+  if (data.grid) checks.push({ name: "exact", pass: !data.repaired, detail: `${data.repaired ?? 0} rows needed fixing` });
   return { c, data, checks };
 }));
 

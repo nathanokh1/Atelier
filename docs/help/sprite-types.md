@@ -4,14 +4,14 @@ summary: What to draw for each kind of sprite, and what the game does with it.
 section: Make art
 order: 3
 minutes: 5
-tags: 9-slice, nine slice, states, parts, fixed, frames, code only, caps, stretch, shared, paddle, brick, pill
+tags: 9-slice, nine slice, states, parts, fixed, animated, frames, code only, caps, stretch, shared, paddle, brick, pill
 ---
 The colored badge on each sprite is its type.
 
 | Type | You draw | The game |
 | --- | --- | --- |
 | Fixed | One picture | Places it |
-| Frames | One picture per frame | Plays them |
+| Animated | One picture per [frame](/help/glossary) | Plays them |
 | 9-Slice | One picture with end caps | Makes it any width |
 | States | One picture per state | Picks the state and recolors it |
 | Parts | One layer per part | Combines and moves them |

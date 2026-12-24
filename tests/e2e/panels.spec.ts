@@ -41,16 +41,18 @@ test("every edge drags, a double-click puts one back, and sizes survive a reload
   const palette = page.getByRole("region", { name: "Palette" });
   const nav = page.getByRole("complementary").filter({ has: page.getByLabel("Switch project") });
   const canvas = page.locator("main canvas.touch-none");
-  const was = { side: await width(side(page)), nav: await width(nav), time: await height(timeline), canvas: await width(canvas) };
+  const was = { side: await width(side(page)), nav: await width(nav), canvas: await width(canvas) };
   await drag(page, edge(page, "Resize sprite panels"), -100, 0);
   await drag(page, edge(page, "Resize project menu"), 40, 0);
+  // Until it's dragged the Timeline fits its contents, and its buttons can wrap as the project menu grows.
+  const time = await height(timeline);
   await drag(page, edge(page, "Resize Timeline"), 0, -90);
   await drag(page, edge(page, "Resize tools"), 44, 0);
   await drag(page, edge(page, "Resize Palette"), 0, -40);
   const check = async () => {
     expect(await width(side(page))).toBe(was.side + 100);
     expect(await width(nav)).toBe(was.nav + 40);
-    expect(await height(timeline)).toBe(was.time + 90);
+    expect(await height(timeline)).toBe(time + 90);
     expect(await width(canvas)).toBe(was.canvas - 100 - 40 - 44);
     // Two tools now sit side by side.
     const [a, b] = await Promise.all(["Pencil", "Eraser"].map((name) => page.getByRole("button", { name, exact: true }).boundingBox()));
@@ -112,7 +114,7 @@ test("the sprite stays in the middle while panels move", async ({ page }) => {
 test("sections fold and move, and Reset to default undoes all of it", async ({ page }) => {
   await openCoin(page);
   const start = await titles(page);
-  expect(start).toEqual(["Sprite", "Preview", "Palette", "Layers", "Draft from a prompt"]);
+  expect(start).toEqual(["Sprite", "Preview", "Palette", "Layers", "Animator", "Draft from a prompt"]);
   await side(page).getByRole("button", { name: "Preview", exact: true }).click();
   await expect(page.getByRole("region", { name: "Preview" }).locator("canvas").first()).toBeHidden();
   const layers = page.getByRole("button", { name: "Move Layers" });

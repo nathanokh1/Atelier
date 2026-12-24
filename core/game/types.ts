@@ -4,6 +4,8 @@
 //
 // Framework-agnostic: no React, DOM or Next.js imports.
 
+import type { PendingFrames } from "./redraw";
+
 /** How a sprite slot is drawn in Atelier and handed back to the game (NOK-310). */
 export type SpriteType = "fixed" | "frames" | "nineSlice" | "states" | "parts" | "code";
 
@@ -11,7 +13,7 @@ export const SPRITE_TYPES: readonly SpriteType[] = ["fixed", "frames", "nineSlic
 
 export const SPRITE_TYPE_LABEL: Record<SpriteType, string> = {
   fixed: "Fixed",
-  frames: "Frames",
+  frames: "Animated",
   nineSlice: "9-Slice",
   states: "States",
   parts: "Parts",
@@ -231,6 +233,8 @@ export interface GameSlot {
   activeTakeId?: string;
   /** Pixels kept from the Review page that the editor has not drawn onto the sprite yet (NOK-395). */
   pendingGrid?: boolean;
+  /** Kept redraws and Animator frames the editor has not put on the sprite yet, oldest first. */
+  pendingFrames?: PendingFrames[];
   /** The sprite document holding Atelier's art for this slot. */
   docId?: string;
   /** Fingerprint of what was last written to the game folder. */

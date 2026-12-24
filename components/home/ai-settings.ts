@@ -91,11 +91,21 @@ export function capStatus(settings: AiSettings): { pct: number; blocked: boolean
   return { pct, blocked: settings.spentCents >= capCents, warn: pct >= settings.warnAt };
 }
 
-/** Dollars per million tokens. Used only to estimate the cap. */
+/** Dollars per million tokens for the model each choice sends (Haiku 4.5, Sonnet 5.5, GPT-4o mini). Used only to estimate the cap. */
+export function ratesFor(model: AiSettings["model"] | "openai"): [number, number] {
+  if (model === "sonnet") return [2, 10];
+  if (model === "openai") return [0.15, 0.6];
+  return [1, 5];
+}
+
+export function drawCents(model: AiSettings["model"] | "openai", input: number, output: number): number {
+  const [inRate, outRate] = ratesFor(model);
+  return ((input * inRate + output * outRate) / 1_000_000) * 100;
+}
+
 export function addSpend(model: AiSettings["model"] | "openai", inputTokens: number, outputTokens: number): AiSettings {
   const settings = loadAi();
-  const rates = model === "sonnet" ? [2, 10] : model === "openai" ? [0.15, 0.6] : [0.1, 0.5];
-  const cents = ((inputTokens * rates[0] + outputTokens * rates[1]) / 1_000_000) * 100;
+  const cents = drawCents(model, inputTokens, outputTokens);
   const next = { ...settings, spentCents: settings.spentCents + cents, spentMonth: monthKey() };
   saveAi(next);
   return next;

@@ -183,3 +183,36 @@ export class SetTagsCommand implements Command {
     if (this.before) graph.setTags(this.before);
   }
 }
+
+/** Insert a new frame at `index` with one layer's pixels; every other layer is empty on it. */
+export class InsertFrameCommand implements Command {
+  readonly label = "Add frame";
+
+  constructor(private readonly frame: Frame, private readonly index: number, private readonly layerId: string, private readonly source: Cel["source"]) {}
+
+  execute(graph: LayerGraph): void {
+    const cels: Cel[] = graph.getLayers().map((l) => ({ layerId: l.id, frameId: this.frame.id, source: l.id === this.layerId ? this.source : null, offsetX: 0, offsetY: 0, opacity: 1 }));
+    graph.restoreFrame({ ...this.frame }, this.index, cels);
+  }
+
+  undo(graph: LayerGraph): void {
+    graph.deleteFrame(this.frame.id);
+  }
+}
+
+/** Replace one cel's pixels on any frame, dropping its link. */
+export class SetCelSourceCommand implements Command {
+  readonly label = "Replace frame pixels";
+  private before: Cel | undefined;
+
+  constructor(private readonly layerId: string, private readonly frameId: string, private readonly source: Cel["source"]) {}
+
+  execute(graph: LayerGraph): void {
+    this.before ??= graph.getCelState(this.layerId, this.frameId);
+    graph.setCelState({ layerId: this.layerId, frameId: this.frameId, source: this.source, offsetX: 0, offsetY: 0, opacity: 1 });
+  }
+
+  undo(graph: LayerGraph): void {
+    if (this.before) graph.setCelState(this.before);
+  }
+}

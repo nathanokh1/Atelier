@@ -1,10 +1,10 @@
 ---
 title: Draw with AI
-summary: Describe a sprite, review the draft and keep it.
+summary: Draw a sprite, redraw one you have, or update many from one prompt.
 section: Make art
 order: 5
-minutes: 5
-tags: ai, draft, generate, prompt, review, keep, discard, claude, openai
+minutes: 6
+tags: ai, draft, generate, prompt, review, regenerate, redraw, update, size, bulk, keep, discard, claude, openai
 ---
 Do [Add your Anthropic key](/help/add-your-ai-key) first. Each draft costs a little money. The drawing in these pictures is a sample, so yours will look different.
 
@@ -26,11 +26,26 @@ Click its name. The new pixels go on when it opens, and you can fix them by hand
 
 ![Kept in the Library](/learn/shots/ai-kept.jpg)
 
-## Make several at once
+## Draw a sprite again
+
+In the **Library**, click the sprite's picture. Atelier has already written a prompt from the sprite's own pixels, size and frames. Edit it, or say **What to change**, then click **Regenerate**.
+
+![Regenerating a sprite](/learn/shots/ai-regenerate.jpg)
+
+- AI starts from how the sprite looks now.
+- The size stays the same unless you write another one, such as `32x32`. A sprite your game expects at a set size always keeps it.
+- **Keep** puts the new version on the sprite. In the editor, one **Undo** brings the old one back.
+
+## Update several from one prompt
+
+Tick the sprites in the Library, click **Update with AI** and say what should change on all of them. You see how many draws it takes and about what they cost before anything starts. On **Review**, **Keep all** takes the newest drawing of each.
+
+## Make new ones in a set
 
 On the **Plan** page, use **Generate with AI**. Describe the set, click **Plan the set**, check the list, then generate. Untick any you don't want before drawing, because each one costs a draw.
 
 ## Tips
 
-- Small sprites (8 to 32 pixels) come out best.
+- Small sprites (8 to 32 pixels) come out best. The most AI can draw is 64×64.
+- To add frames to a sprite, use [Animator](/help/animate).
 - If a draft comes out wrong, change the words rather than drawing the same prompt again.
