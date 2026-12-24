@@ -4,11 +4,11 @@ summary: Load a demo game's art into Atelier. Nothing to install.
 section: Connect a game
 order: 1
 minutes: 4
-tags: handshake, connect, link, demo, brick pop, load
+tags: sprite list, handshake, connect, link, demo, brick pop, load
 ---
-A game describes its art in one file, `atelier-handshake.json`. Atelier reads it and lists every sprite the game has. This tutorial uses a demo game, so you can try everything safely.
+A game describes its art in one file, its **sprite list** (`atelier-handshake.json`). Atelier reads it and shows every sprite the game has. This tutorial uses a demo game, so you can try everything safely.
 
-**First:** [download the demo game's handshake](/learn/demo-game/atelier-handshake.json).
+**First:** [download the demo game's sprite list](/learn/demo-game/atelier-handshake.json).
 
 ## 1. Make a project
 
@@ -16,9 +16,9 @@ On the **Studio** page, type a name and click **Create**.
 
 ## 2. Load the demo
 
-Click **Load a handshake file instead** and pick the file you downloaded.
+Click **Load a sprite list file instead** and pick the file you downloaded.
 
-![The Load a handshake file instead button](/learn/shots/connect-load.jpg)
+![The Load a sprite list file instead button](/learn/shots/connect-load.jpg)
 
 ## Check it worked
 

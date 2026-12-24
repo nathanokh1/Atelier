@@ -23,6 +23,8 @@ export interface GameLink {
   connected: boolean;
   /** "owner/name" on GitHub, when the linked folder is a repo. */
   repo?: string;
+  /** The user connected this project to GitHub, so Atelier may check it for changes. */
+  github?: boolean;
   lastExport: { at: string; files: string[] } | null;
 }
 
@@ -38,6 +40,9 @@ export interface SpriteProject {
   /** The first-time setup step a new project is on. Missing once setup is finished or skipped. */
   setup?: number;
 }
+
+/** Steps in a new project's setup. */
+export const SETUP_STEPS = 5;
 
 export const CATEGORIES = ["Character", "Tile", "Item", "UI", "Effect"] as const;
 
@@ -86,7 +91,7 @@ export function normalizeProject(raw: Partial<SpriteProject> & { id: string }, m
     palette: Array.isArray(raw.palette) ? raw.palette : [],
     game,
     slots: (raw.slots ?? []).filter((s) => s && typeof s.name === "string").map((s) => normalizeSlot(s, makeId)),
-    ...(Number.isInteger(raw.setup) && raw.setup! >= 0 && raw.setup! <= 2 ? { setup: raw.setup } : {}),
+    ...(Number.isInteger(raw.setup) && raw.setup! >= 0 && raw.setup! < SETUP_STEPS ? { setup: raw.setup } : {}),
   };
 }
 

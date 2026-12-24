@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ConnectGame } from "@/components/game/ConnectGame";
 import { ConnectionPill } from "@/components/game/ConnectionPill";
+import { AskBox } from "@/components/assist/AskAtelier";
+import { GameGuide } from "@/components/studio/GameGuide";
 import { ProjectMenu } from "@/components/studio/ProjectMenu";
 import { ProjectSetup } from "@/components/studio/ProjectSetup";
 import { renameProject } from "@/state/project-actions";
@@ -104,8 +106,12 @@ export default function StudioOverviewPage() {
       {sandbox ? (
         <p className="text-sm text-ink-dim">To send sprites to a game, make a project for it on the <Link href="/studio?connect=1" className="text-accent underline">Studio page</Link>.</p>
       ) : (
-        <ConnectGame projectId={id} />
+        <>
+          <GameGuide project={project} />
+          <ConnectGame projectId={id} />
+        </>
       )}
+      <AskBox placeholder="What should I work on next?" />
     </div>
   );
 }

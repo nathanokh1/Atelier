@@ -11,6 +11,7 @@ import { CATEGORIES, SpriteSetup } from "@/components/home/SpriteSetup";
 import { Loading } from "@/components/ui/Loading";
 import { cn } from "@/components/ui/cn";
 import { SLOT_STATUS_LABEL, SPRITE_TYPES, SPRITE_TYPE_LABEL, slotSpec, type Handshake, type SlotFrames, type SpriteType } from "@/core/game";
+import { SHOW_SPRITES, inView, type LibraryViewId as View } from "@/state/assist";
 import { useGame } from "@/state/game-store";
 import { loadSlotFrames } from "@/state/slot-frames";
 import {
@@ -21,7 +22,6 @@ import {
   loadProjects,
   markSlotOpened,
   onProjectsChange,
-  updateProjectBrief,
   type SlotStatus,
   type SpriteProject,
   type SpriteSlot,
@@ -31,7 +31,6 @@ import { SelectionBar, type Notice } from "./SelectionBar";
 import { STATUSES, SlotCard, SlotRow, drawable, labelColor } from "./SlotCard";
 import { SpriteDetails } from "./SpriteDetails";
 
-type View = "all" | SlotStatus | "archived";
 const LAYOUT_KEY = "atelier-library-layout";
 
 /**
@@ -61,7 +60,6 @@ export function LibraryView({ projectId }: { projectId: string }) {
   const [query, setQuery] = useState("");
   const [linkOpen, setLinkOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
-  const [brief, setBrief] = useState("");
   const [genId, setGenId] = useState("");
   const [archive, setArchive] = useState<ArchiveTake[]>([]);
   const [theme, setTheme] = useState("");
@@ -76,14 +74,23 @@ export function LibraryView({ projectId }: { projectId: string }) {
     setArchive(loadArchive());
     if (localStorage.getItem(LAYOUT_KEY) === "list") setLayout("list");
     const params = new URLSearchParams(window.location.search);
-    setBrief(loaded.find((item) => item.id === projectId)?.brief ?? "");
-    const status = params.get("status");
-    if (status && (STATUSES as string[]).includes(status)) setView(status as SlotStatus);
-    if (params.get("view") === "archived") setView("archived");
-    setCategory(params.get("category") ?? "");
+    const filter = (from: URLSearchParams) => {
+      const status = from.get("status") ?? from.get("view");
+      setView(status === "unfinished" || status === "archived" || (STATUSES as string[]).includes(status ?? "") ? (status as View) : "all");
+      const kind = from.get("type");
+      setType((SPRITE_TYPES as readonly string[]).includes(kind ?? "") ? (kind as SpriteType) : "all");
+      setCategory(from.get("category") ?? "");
+      setLabel(from.get("label")?.toLowerCase() ?? "");
+      setQuery(from.get("q") ?? "");
+    };
+    filter(params);
+    // Ask Atelier can change what's shown while the page is open.
+    const show = (e: Event) => filter(new URLSearchParams((e as CustomEvent<string>).detail));
+    window.addEventListener(SHOW_SPRITES, show);
     const slot = params.get("slot");
     if (slot && loaded.some((item) => item.slots.some((entry) => entry.id === slot))) setGenId(slot);
-    return onProjectsChange(() => setProjects(loadProjects()));
+    const off = onProjectsChange(() => setProjects(loadProjects()));
+    return () => { off(); window.removeEventListener(SHOW_SPRITES, show); };
   }, [projectId]);
 
   const project = projects.find((item) => item.id === projectId);
@@ -134,7 +141,7 @@ export function LibraryView({ projectId }: { projectId: string }) {
   const q = query.trim().toLowerCase();
   // Each filter's counts ignore that filter itself, so a chip says what you'd get.
   const pass = (s: SpriteSlot, skip: "view" | "type" | "category" | "label" | "none") =>
-    (skip === "view" || (view === "archived" ? s.archived : !s.archived && (view === "all" || s.status === view))) &&
+    (skip === "view" || inView(s, view)) &&
     (skip === "type" || type === "all" || slotSpec(s).type === type) &&
     (skip === "category" || !category || s.category === category) &&
     (skip === "label" || !label || (s.labels ?? []).includes(label)) &&
@@ -232,6 +239,7 @@ export function LibraryView({ projectId }: { projectId: string }) {
 
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
           <Chip on={view === "all"} onClick={() => setView("all")}>All {count("view", (s) => !s.archived)}</Chip>
+          {view === "unfinished" && <Chip on onClick={() => setView("all")}>Unfinished {count("view", (s) => inView(s, "unfinished"))}</Chip>}
           {STATUSES.map((st) => {
             const n = count("view", (s) => !s.archived && s.status === st);
             if (!n && view !== st) return null;
@@ -255,19 +263,7 @@ export function LibraryView({ projectId }: { projectId: string }) {
 
         <details className="mt-3 rounded-lg border border-panel-border px-3 py-2">
           <summary className="cursor-pointer text-sm">Prompts for AI drafts</summary>
-          <p className="mt-2 text-xs text-ink-faint">Notes or a prompt file for the whole game. Each sprite keeps its own prompt on its card; Generate draws only that sprite.</p>
-          <textarea aria-label="Project brief" value={brief} onChange={(e) => setBrief(e.target.value)} onBlur={() => { updateProjectBrief(project.id, brief); refresh(); }} className="mt-2 h-24 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm text-ink" />
-          <label className="mt-2 block text-xs text-ink-faint">Prompt file (.md or .txt)
-            <input aria-label="Project prompt file" type="file" accept=".md,.txt,.markdown,text/plain,text/markdown" className="mt-1 block w-full" onChange={async (e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              const text = (await file.text()).trim().slice(0, 4000);
-              if (!text) return;
-              setBrief(text);
-              updateProjectBrief(project.id, text);
-              refresh();
-            }} />
-          </label>
+          <p className="mt-2 text-xs text-ink-faint">Each sprite keeps its own prompt on its card. How the whole game should look is in the <Link href={studioPath(project.id)} className="text-accent underline">Game Guide</Link>, which goes with every drawing.</p>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <label className="min-w-[16rem] flex-1 text-xs text-ink-faint">Add to every sprite&apos;s prompt
               <input aria-label="Theme for every sprite" value={theme} onChange={(e) => setTheme(e.target.value)} placeholder="Realistic, cartoony, thick outline" className="mt-1 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm text-ink" />

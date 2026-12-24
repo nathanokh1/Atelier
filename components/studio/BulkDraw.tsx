@@ -7,12 +7,9 @@ import { PROVIDER_NAMES, activeProviders, loadAi, type AiProvider } from "@/comp
 import { SetupAi } from "@/components/home/SetupAi";
 import type { Handshake, SlotFrames } from "@/core/game";
 import type { SpriteSlot } from "@/state/projects";
-import { guessCents, planFor, redraw, startingPrompt, type RedrawAsk } from "@/state/redraw";
+import { guessCents, planFor, redrawAll, startingPrompt, type RedrawAsk } from "@/state/redraw";
 import { studioPath } from "@/state/studio";
 import { FIELD, PRIMARY, dollars } from "./RedrawForm";
-
-/** How many draw at once. More trips the provider's limit on requests a minute. */
-const AT_ONCE = 3;
 
 /** One prompt, applied to every selected sprite. Shows the count and cost first; results wait on Review. */
 export function BulkDraw({ projectId, chosen, arts, handshake, onClose }: {
@@ -61,15 +58,10 @@ export function BulkDraw({ projectId, chosen, arts, handshake, onClose }: {
     setFailed([]);
     setDone([]);
     setTotal(list.length);
-    const queue = [...list];
-    await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, async () => {
-      for (let ask = queue.shift(); ask && !stop.current; ask = queue.shift()) {
-        const { slot } = ask;
-        const result = await redraw(ask, provider);
-        if (result.item) setDone((d) => [...d, slot.name]);
-        else setFailed((f) => [...f, { id: slot.id, name: slot.name, error: result.error ?? "Draft failed." }]);
-      }
-    }));
+    await redrawAll(list, provider, ({ slot }, result) => {
+      if (result.item) setDone((d) => [...d, slot.name]);
+      else setFailed((f) => [...f, { id: slot.id, name: slot.name, error: result.error ?? "Draft failed." }]);
+    }, () => stop.current);
     setRunning(false);
   };
 

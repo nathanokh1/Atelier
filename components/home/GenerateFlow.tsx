@@ -71,7 +71,7 @@ export function GenerateFlow({
 }) {
   const [step, setStep] = useState<"brief" | "plan" | "review">("brief");
   const [make, setMake] = useState<"one" | "set">(start ? "one" : "set");
-  const [description, setDescription] = useState(start?.prompt || "Power-ups for Bap: slow ball, laser paddle, shield, extra life. Rounded capsules with a small icon in the middle and a glowing edge.");
+  const [description, setDescription] = useState(start?.prompt || "");
   const [projectId, setProjectId] = useState(start?.projectId || projects[0]?.id || "");
   const [categories, setCategories] = useState<string[]>([start?.category || "Item"]);
   const [sizes, setSizes] = useState<{ width: number; height: number }[]>(start ? [{ width: start.width, height: start.height }] : [SIZES[0]]);
@@ -208,7 +208,7 @@ export function GenerateFlow({
     for (let i = 0; i < chosen.length; i++) {
       setBusy(`Drawing ${i + 1} of ${chosen.length}`);
       await Promise.all(providers.map(async (provider, p) => {
-        const result = await requestGrid(chosen[i], provider);
+        const result = await requestGrid(chosen[i], provider, projectId);
         let takeId = "";
         let inboxId = "";
         if (result.rows && result.palette) {
@@ -674,7 +674,7 @@ function guessCents(prompt: string, model: "haiku" | "sonnet" | "openai"): numbe
   return drawCents(model, Math.ceil((prompt.length + 400) / 4), 180);
 }
 
-async function requestGrid(row: PlanRow, provider: AiProvider): Promise<Pick<Drawn, "rows" | "palette" | "error" | "inputTokens" | "outputTokens" | "cents">> {
-  const { needKey: _needKey, ...result } = await drawSprite(row, provider);
+async function requestGrid(row: PlanRow, provider: AiProvider, projectId: string): Promise<Pick<Drawn, "rows" | "palette" | "error" | "inputTokens" | "outputTokens" | "cents">> {
+  const { needKey: _needKey, ...result } = await drawSprite({ ...row, projectId }, provider);
   return result;
 }

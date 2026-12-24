@@ -28,9 +28,10 @@ const SHOTS = "TestResults/studio";
 const EXCEPTIONS: { name: string | RegExp; reason: string }[] = [
   { name: "Disconnect game", reason: "Destructive: unlinks the game for the rest of the run. The seed step proves the link works." },
   { name: /^Archive /, reason: "Hides the sprite for the rest of the run; Library archive/restore is checked on its own below." },
-  { name: "Open file", reason: "Opens the OS file picker, which a headless browser can't show. Same picker as Load handshake file." },
+  { name: "Open file", reason: "Opens the OS file picker, which a headless browser can't show. Same picker as Load a sprite list file." },
   { name: /^Choose /, reason: "Link folder opens the OS folder picker (showDirectoryPicker), which a headless browser can't show. Seeded with a handshake file instead. The folder flow has its own tests in connect-game.spec.ts." },
   { name: /^Move (Sprite|Preview|Palette|Layers|Animator|Draft from a prompt)$/, reason: "A drag handle: a plain click has nothing to do. Dragging and its arrow keys are tested in panels.spec.ts." },
+  { name: /^What is /, reason: "A hint: it opens as soon as you point at it, so the click has nothing left to do. Tested in assist.spec.ts." },
   { name: "Reset to default", reason: "Already the default here. Tested in panels.spec.ts." },
 ];
 
@@ -47,7 +48,7 @@ const editor = (name: string) => (project: string) => `${project}/sprite/${encod
 const PAGES: { name: string; path: (project: string) => string; parts?: number; within?: string }[] = [
   { name: "home", path: () => "/home", parts: 2 },
   { name: "studio", path: () => "/studio" },
-  { name: "overview", path: (p) => p },
+  { name: "overview", path: (p) => p, parts: 2 },
   { name: "library", path: (p) => `${p}/library`, parts: 3 },
   { name: "plan", path: (p) => `${p}/plan`, parts: 2 },
   { name: "export", path: (p) => `${p}/export` },
@@ -67,7 +68,7 @@ async function seed(page: Page): Promise<string> {
   await page.waitForURL(/\/studio\/[^/]+$/, { timeout: 120_000 });
   const projectPath = new URL(page.url()).pathname;
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Load a handshake file instead" }).click();
+  await page.getByRole("button", { name: "Load a sprite list file instead" }).click();
   await (await chooser).setFiles(FIXTURE);
   await expect(page.getByText(/sprites from/).first()).toBeVisible();
   await page.getByRole("button", { name: "Skip setup" }).click(); // the setup steps have their own tests in projects.spec.ts

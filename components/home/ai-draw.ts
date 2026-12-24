@@ -1,4 +1,5 @@
 import type { IndexedFrames } from "@/core/game";
+import { guideText } from "@/state/guides";
 import { activeProviders, addSpend, capStatus, drawCents, loadAi, type AiProvider } from "./ai-settings";
 
 export { drawCents, ratesFor } from "./ai-settings";
@@ -12,6 +13,9 @@ export interface DrawRequest {
   /** The sprite as it is now, for a new version or for the frames that come next. */
   start?: IndexedFrames;
   mode?: "redraw" | "append";
+  /** Whose Game Guide to follow. */
+  projectId?: string;
+  category?: string;
 }
 
 export interface DrawResult {
@@ -54,6 +58,7 @@ export async function drawSprite(req: DrawRequest, use?: AiProvider): Promise<Dr
         frames: req.frames ?? 1,
         start: req.start,
         mode: req.mode,
+        guide: guideText(req.projectId, req),
         model,
       }),
     });

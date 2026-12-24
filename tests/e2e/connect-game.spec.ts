@@ -43,7 +43,7 @@ test("the whole project folder connects in one click, and stays connected", asyn
   await expect(page.getByText("Found in Game/Art/Atelier")).toBeVisible();
   const card = page.getByRole("region", { name: "Your game" });
   await expect(card.getByText("7 sprites from Brick Pop")).toBeVisible();
-  await expect(card.getByText("in someone/brick-pop on GitHub")).toBeVisible();
+  await expect(card.getByText("This folder comes from someone/brick-pop.")).toBeVisible();
   await expect(page.getByText("Game connected", { exact: true })).toBeVisible();
   await page.reload();
   await expect(card.getByText("Game/Art/Atelier")).toBeVisible();

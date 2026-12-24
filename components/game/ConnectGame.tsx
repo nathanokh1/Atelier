@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, FolderOpen, Loader2, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, Copy, FolderOpen, Github, Loader2, RefreshCw, Sparkles, TriangleAlert, Wand2 } from "lucide-react";
 import { loadAi } from "@/components/home/ai-settings";
 import { cn } from "@/components/ui/cn";
 import { desktop } from "@/core/desktop";
@@ -13,15 +13,14 @@ import { CONNECT_STEPS, isWatching, useGame, type Connecting, type SetupRun } fr
 import { getProject, onProjectsChange } from "@/state/projects";
 import { studioPath } from "@/state/studio";
 import { ConnectionPill } from "./ConnectionPill";
-
-const PRIMARY = "flex items-center gap-2 rounded-lg bg-[#ffb38a] px-4 py-2 text-sm font-medium text-black disabled:opacity-50";
-const SECONDARY = "flex items-center gap-1.5 rounded-lg border border-panel-border bg-panel-sunken px-3 py-1.5 text-xs text-ink hover:bg-panel-raised disabled:opacity-50";
+import { GitHubDownload, GitHubRow, PRIMARY, SECONDARY } from "./GitHubPanel";
+import { LivePreviewSetup } from "./LivePreviewSetup";
 
 /**
  * A project's game, on Overview. Choose the game's folder and Atelier does the
  * rest; after that this shows what is connected and what isn't.
  */
-export function ConnectGame({ projectId }: { projectId: string }) {
+export function ConnectGame({ projectId, onNew }: { projectId: string; onNew?: () => void }) {
   const connecting = useGame((s) => (s.connecting?.projectId === projectId ? s.connecting : null));
   const [connected, setConnected] = useState(() => Boolean(getProject(projectId)?.game?.connected));
   useEffect(() => {
@@ -36,37 +35,54 @@ export function ConnectGame({ projectId }: { projectId: string }) {
         {connecting?.phase === "running" ? <Progress state={connecting} />
           : connecting?.phase === "setup" ? <Setup state={connecting} />
           : connected && !connecting ? <Connected projectId={projectId} />
-          : <Choose projectId={projectId} error={connecting?.error} />}
+          : <Choose projectId={projectId} error={connecting?.error} onNew={onNew} />}
       </div>
     </section>
   );
 }
 
-function Choose({ projectId, error }: { projectId: string; error?: string }) {
+const CARD = "flex flex-1 basis-44 flex-col items-start gap-1.5 rounded-xl border border-panel-border bg-panel-sunken p-4 text-left hover:border-[#ffb38a] disabled:opacity-50";
+
+/** Where the game is: GitHub, a folder here, or nowhere yet. */
+function Choose({ projectId, error, onNew }: { projectId: string; error?: string; onNew?: () => void }) {
   const connectGame = useGame((s) => s.connectGame);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [can, setCan] = useState(true);
+  const [github, setGithub] = useState(() => new URLSearchParams(window.location.search).get("connect") === "github");
   const pick = () => { setBusy(true); void connectGame(projectId).finally(() => setBusy(false)); };
   useEffect(() => setCan(canLinkFolders()), []);
+  if (github) return <GitHubDownload projectId={projectId} onBack={() => setGithub(false)} />;
   return (
     <div
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); void connectGame(projectId, droppedFolder(e.dataTransfer)); }}
-      className={cn("flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center", over ? "border-[#ffb38a] bg-[#3a2a20]" : "border-panel-border")}
+      className={cn("flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-8 text-center", over ? "border-[#ffb38a] bg-[#3a2a20]" : "border-panel-border")}
     >
       <p className="text-lg font-semibold text-ink">Connect your game</p>
-      <p className="max-w-md text-sm text-ink-dim">Choose your game&apos;s main folder, the one with the whole project in it. Atelier finds the art and does the rest.</p>
+      <p className="max-w-md text-sm text-ink-dim">Where is it? Atelier finds the art and does the rest.</p>
       {error && <p role="alert" className="flex max-w-lg items-start gap-2 text-left text-sm text-amber-300"><TriangleAlert size={16} className="mt-0.5 shrink-0" />{error}</p>}
-      {can ? (
-        <>
-          <button type="button" disabled={busy} onClick={pick} className={PRIMARY}>{busy ? <Loader2 size={16} className="animate-spin" /> : <FolderOpen size={16} />} {busy ? "Waiting for your folder…" : "Choose game folder"}</button>
-          <p className="text-xs text-ink-faint">Or drag the folder here. Connecting doesn&apos;t change your game&apos;s files.</p>
-        </>
-      ) : (
-        <p className="text-sm text-ink-dim">This browser can&apos;t open folders. Use the Mac app, Chrome or Edge, or load the game&apos;s handshake file.</p>
-      )}
+      <div className="flex w-full max-w-3xl flex-wrap gap-3">
+        <button type="button" disabled={busy} onClick={() => setGithub(true)} className={CARD}>
+          <Github size={18} className="text-[#ffb38a]" /><span className="font-semibold text-ink">From GitHub</span>
+          <span className="text-xs text-ink-dim">Downloads the game here and tells you when it changes.</span>
+        </button>
+        {can && (
+          <button type="button" disabled={busy} onClick={pick} aria-label="Choose game folder" className={CARD}>
+            {busy ? <Loader2 size={18} className="animate-spin text-[#ffb38a]" /> : <FolderOpen size={18} className="text-[#ffb38a]" />}<span className="font-semibold text-ink">{busy ? "Waiting for your folder…" : "Folder on this computer"}</span>
+            <span className="text-xs text-ink-dim">Choose the game&apos;s main folder, with the whole project in it.</span>
+          </button>
+        )}
+        {onNew && (
+          <button type="button" disabled={busy} onClick={onNew} className={CARD}>
+            <Wand2 size={18} className="text-[#ffb38a]" /><span className="font-semibold text-ink">New game</span>
+            <span className="text-xs text-ink-dim">There&apos;s no game yet. Start with the art.</span>
+          </button>
+        )}
+      </div>
+      {can ? <p className="text-xs text-ink-faint">Or drag the folder here. Connecting doesn&apos;t change your game&apos;s files.</p>
+        : <p className="text-sm text-ink-dim">This browser can&apos;t open folders. Use the Mac app, Chrome or Edge, or load the sprite list from your game.</p>}
       <HandshakeFile projectId={projectId} />
     </div>
   );
@@ -86,7 +102,7 @@ function HandshakeFile({ projectId }: { projectId: string }) {
   };
   return (
     <>
-      <button type="button" onClick={() => input.current?.click()} className="text-xs text-ink-dim underline hover:text-ink">{busy ? "Reading the file…" : "Load a handshake file instead"}</button>
+      <button type="button" onClick={() => input.current?.click()} className="text-xs text-ink-dim underline hover:text-ink">{busy ? "Reading the file…" : "Load a sprite list file instead"}</button>
       <input ref={input} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); e.target.value = ""; }} />
     </>
   );
@@ -253,6 +269,8 @@ function Connected({ projectId }: { projectId: string }) {
   const [ai, setAi] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [checking, setChecking] = useState(false);
+  // "Connect GitHub" in the project menu opens the sign-in here.
+  const [github] = useState(() => new URLSearchParams(window.location.search).get("connect") === "github");
   useEffect(() => {
     const s = loadAi();
     setAi(Boolean((s.useAnthropic && s.anthropicKey) || (s.useOpenai && s.openaiKey)));
@@ -279,13 +297,13 @@ function Connected({ projectId }: { projectId: string }) {
           {folder ? (
             <>
               <span className="font-mono text-xs">{project.game.folderLabel}</span>
-              {project.game.repo && <span className="text-ink-dim"> in {project.game.repo} on GitHub</span>}
               {!writable && <button type="button" onClick={check} className="ml-2 text-accent underline">Allow saving</button>}
             </>
           ) : (
             <span className="text-ink-dim">Not linked, so exports download as a zip. {canLinkFolders() && <button type="button" onClick={() => void connectGame(projectId)} className="text-accent underline">Choose game folder</button>}</span>
           )}
         </Row>
+        <Row ok={Boolean(project.game.github)} label="GitHub"><GitHubRow projectId={projectId} repo={project.game.repo} github={Boolean(project.game.github)} startOpen={github} /></Row>
         <Row ok label="Sprites">{handshake.sprites.length} sprites from {handshake.game.name}</Row>
         <Row ok={colors.length > 0} label="Colors">
           <div className="flex flex-wrap gap-1" aria-label="Palette swatches">
@@ -294,7 +312,12 @@ function Connected({ projectId }: { projectId: string }) {
         </Row>
         <Row ok={ai} label="AI drawing">{ai ? "On, with your key" : <span className="text-ink-dim">Off. <Link href="/settings" className="text-accent underline">Add your key</Link></span>}</Row>
         <Row ok={watching} label="Live preview">
-          {watching ? "The Simulator is showing your changes" : <span className="text-ink-dim">Off until you run the game in the Simulator. <Link href="/help/live-preview" target="_blank" className="text-accent underline">How it works</Link></span>}
+          {watching ? "The Simulator is showing your changes" : (
+            <div className="space-y-2">
+              <p className="text-ink-dim">Off. See your art in the running game as you draw. <Link href="/help/live-preview" target="_blank" className="text-accent underline">How it works</Link></p>
+              <LivePreviewSetup projectId={projectId} />
+            </div>
+          )}
         </Row>
       </ul>
       {error && <p role="alert" className="mt-3 text-sm text-amber-300">{error}</p>}

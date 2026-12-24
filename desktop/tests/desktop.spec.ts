@@ -5,7 +5,7 @@
  * ATELIER_APP=/path/to/Atelier.app/Contents/MacOS/Atelier tests a packed app.
  */
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -260,6 +260,110 @@ test("Claude Code: saying no changes nothing, Stop stops it, and signed out says
   await t.start.click();
   await expect(t.page.getByRole("alert").filter({ hasText: "isn't signed in" })).toBeVisible();
   t.done();
+});
+
+test("a game comes from GitHub, stays up to date, and its art goes back on a branch of its own", async () => {
+  // GitHub is a folder here: git is told to look there for this one address.
+  const home = mkdtempSync(path.join(root, "../TestResults/github-"));
+  const tools = path.join(home, "tools"), remote = path.join(home, "remote/tester/brick-pop.git"), work = path.join(home, "work"), games = path.join(home, "games");
+  for (const d of [tools, remote, work, games]) mkdirSync(d, { recursive: true });
+  for (const name of ["gh", "xcodebuild", "xcrun", "plutil", "open"]) symlinkSync(path.join(root, "tests/fake-tools.cjs"), path.join(tools, name));
+  writeFileSync(path.join(home, "gitconfig"), `[url "file://${path.join(home, "remote")}/"]\n\tinsteadOf = https://github.com/\n[user]\n\tname = Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n`);
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(home, "gitconfig") };
+  const git = (at: string, ...args: string[]) => execFileSync("git", ["-C", at, ...args], { encoding: "utf8", env, stdio: ["ignore", "pipe", "ignore"] }).trim();
+  git(remote, "init", "-q", "--bare");
+  git(work, "clone", "-q", "https://github.com/tester/brick-pop.git", ".");
+  mkdirSync(path.join(work, "Art/Atelier"), { recursive: true });
+  mkdirSync(path.join(work, "App.xcodeproj"));
+  writeFileSync(path.join(work, "App.xcodeproj/project.pbxproj"), "x");
+  copyFileSync(path.join(root, "../public/learn/demo-game/atelier-handshake.json"), path.join(work, "Art/Atelier/atelier-handshake.json"));
+  const push = (file: string, text: string) => { writeFileSync(path.join(work, file), text); git(work, "add", "-A"); git(work, "commit", "-qm", file); git(work, "push", "-q", "origin", "main"); };
+  push("Game.swift", "// one\n");
+
+  const page = await open({ ATELIER_GH: path.join(tools, "gh"), ATELIER_XCODE: tools, FAKE_TOOLS: tools, GIT_CONFIG_GLOBAL: path.join(home, "gitconfig") });
+  await app!.evaluate(({ dialog }, folder) => {
+    const g = globalThis as unknown as { said: string[]; answer: number };
+    g.said = [];
+    g.answer = 0;
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as never;
+    dialog.showMessageBox = (async (o: { message: string; detail: string }) => { g.said.push(`${o.message} ${o.detail}`); return { response: g.answer, checkboxChecked: false }; }) as never;
+  }, games);
+  const answer = (n: number) => app!.evaluate((_, value) => { (globalThis as unknown as { answer: number }).answer = value; }, n);
+  await page.goto(`http://127.0.0.1:${PORT}/studio`);
+  await page.getByLabel("New project name").fill("Brick Pop");
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: /^From GitHub/ }).click();
+  await page.getByRole("button", { name: "Sign in to GitHub" }).click();
+  await expect(page.getByText("AB12-CD34")).toBeVisible();
+  await page.getByRole("button", { name: /^tester\/brick-pop/ }).click();
+  await page.getByRole("button", { name: "Choose where to put it" }).click();
+  await expect(page.getByText("7 sprites from Brick Pop")).toBeVisible({ timeout: 30_000 });
+  const game = path.join(games, "brick-pop");
+  expect(readFileSync(path.join(game, "Game.swift"), "utf8")).toBe("// one\n");
+  await expect(page.getByText("Up to date.")).toBeVisible();
+
+  // Something new on GitHub. Unsaved work stops it; without any, it comes down.
+  push("Game.swift", "// two\n");
+  await page.getByRole("button", { name: "Check now" }).click();
+  await expect(page.getByText("1 new change on GitHub.")).toBeVisible();
+  writeFileSync(path.join(game, "Game.swift"), "// mine\n");
+  await page.getByRole("button", { name: "Get latest" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "aren't committed (Game.swift)" })).toBeVisible();
+  expect(readFileSync(path.join(game, "Game.swift"), "utf8")).toBe("// mine\n");
+  git(game, "checkout", "--", ".");
+  await page.getByRole("button", { name: "Get latest" }).click();
+  await expect(page.getByText("Your copy has the latest files.")).toBeVisible();
+  expect(readFileSync(path.join(game, "Game.swift"), "utf8")).toBe("// two\n");
+
+  // Only the art goes, on its own branch, and the user's own work is left as it was.
+  writeFileSync(path.join(game, "Art/Atelier/new.json"), "{}");
+  writeFileSync(path.join(game, "Game.swift"), "// half done\n");
+  git(game, "add", "Game.swift");
+  await answer(1);
+  await page.getByRole("button", { name: "Send art to GitHub" }).click();
+  await expect.poll(() => app!.evaluate(() => (globalThis as unknown as { said: string[] }).said.at(-1) ?? "")).toContain('"atelier-art"');
+  await expect(page.getByRole("button", { name: "Send art to GitHub" })).toBeEnabled();
+  expect(git(remote, "branch", "--list", "atelier-art")).toBe("");
+  await answer(0);
+  await page.getByRole("button", { name: "Send art to GitHub" }).click();
+  await expect(page.getByText(/^Sent \d+ files? to the "atelier-art" branch/)).toBeVisible();
+  expect(git(remote, "diff", "--name-only", "main", "atelier-art").split("\n").every((f) => f.startsWith("Art/Atelier/"))).toBe(true);
+  expect(git(remote, "show", "main:Game.swift")).toBe("// two");
+  expect(git(game, "branch", "--show-current")).toBe("main");
+  expect(git(game, "status", "--porcelain")).toContain("M  Game.swift");
+  await page.getByRole("button", { name: "Send art to GitHub" }).click();
+  await expect(page.getByText('Your art is already on the "atelier-art" branch.')).toBeVisible();
+
+  // Live preview: no, then a build that fails, then one that runs with the game's own art file.
+  const setUp = page.getByRole("button", { name: /^(Set it up|Run it again)$/ });
+  await page.getByRole("button", { name: "Skip setup" }).click();
+  await answer(1);
+  await setUp.click();
+  await expect(setUp).toBeEnabled();
+  const calls = () => readFileSync(path.join(tools, "calls.log"), "utf8");
+  expect(calls()).not.toContain(" build");
+  await answer(0);
+  writeFileSync(path.join(tools, "broken"), "");
+  await setUp.click();
+  await expect(page.getByRole("alert").filter({ hasText: "cannot find 'ball' in scope" })).toBeVisible();
+  rmSync(path.join(tools, "broken"));
+  await setUp.click();
+  await expect(page.getByText("Building App.", { exact: false })).toBeVisible();
+  await expect(page.getByText("App is running on iPhone 17.")).toBeVisible();
+  expect(calls()).toContain(`xcrun simctl launch --terminate-running-process PHONE com.example.app ART=${path.join(realpathSync(game), "Art/Atelier/atelier-art.json")}`);
+  expect(readdirSync(game).sort()).toEqual([".git", "App.xcodeproj", "Art", "Game.swift"]);
+
+  // The game's folder is known after a restart, and still can be written to.
+  const project = page.url();
+  await close();
+  const again = await open({ ATELIER_GH: path.join(tools, "gh"), ATELIER_XCODE: tools, FAKE_TOOLS: tools, GIT_CONFIG_GLOBAL: path.join(home, "gitconfig") });
+  await again.goto(project);
+  await again.getByRole("button", { name: "Start from my sprites, no AI" }).click();
+  await again.getByRole("button", { name: "Approve all" }).click();
+  await again.getByRole("button", { name: "Save in the game's folder" }).click();
+  await expect.poll(() => existsSync(path.join(game, "Art/Atelier/GAME_GUIDE.md"))).toBe(true);
+  await close();
+  rmSync(home, { recursive: true, force: true });
 });
 
 test("it refuses to show another program's page on its port", async () => {

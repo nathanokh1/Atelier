@@ -6,13 +6,13 @@ order: 2
 minutes: 3
 tags: bap, folder, xcode, github, repo, setup, ATELIER.md, atelierkit, claude code, branch, swift, chrome, permission, link
 ---
-You need the Mac app, Chrome or Edge, and a Swift game.
+You need the Mac app, Chrome or Edge, and a Swift game. Is the game on GitHub and not on this computer yet? Use [Connect GitHub](/help/connect-github) instead.
 
 ## 1. Choose your game's folder
 
-On the project's **Overview**, click **Choose game folder**. Pick the game's main folder, the one with the whole project in it. You can also drag the folder onto the card.
+On the project's **Overview**, click **Folder on this computer**. Pick the game's main folder, the one with the whole project in it. You can also drag the folder onto the card.
 
-![The Choose game folder button](/learn/shots/folder-choose.jpg)
+![The Folder on this computer button](/learn/shots/folder-choose.jpg)
 
 If your browser asks, let Atelier edit files in that folder. It only writes there when you export.
 
@@ -27,6 +27,8 @@ Atelier finds the game's art, reads its sprites and colors, and fills your Libra
 You see a green **Connected**, and a line for each thing that's hooked up.
 
 ![A connected game](/learn/shots/folder-linked.jpg)
+
+From here you can also [connect GitHub](/help/connect-github), [set up live preview](/help/live-preview) and [write the Game Guide](/help/game-guide).
 
 ## If it says "needs a one-time setup"
 

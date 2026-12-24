@@ -12,7 +12,7 @@ Projects live in one browser. Open Atelier in the browser, and at the address, w
 
 ## It says Not connected
 
-Atelier hasn't found the game's `atelier-handshake.json`. See [Connect your own game's folder](/help/connect-a-real-game).
+Atelier hasn't found the sprite list from your game, `atelier-handshake.json`. See [Connect your own game's folder](/help/connect-a-real-game).
 
 ## The export button is greyed out
 
@@ -25,6 +25,10 @@ It's locked, or it's a shared part. Look for the lock icon in **Layers**. See [S
 ## AI says "Set up AI first"
 
 There's no key in this browser, or **Use for AI** is unticked in Settings. See [Add your Anthropic key](/help/add-your-ai-key).
+
+## GitHub says you have changes that aren't committed
+
+Atelier never replaces files you've changed. Commit them in your Git app or with Claude Code, then click **Get latest** again.
 
 ## Agents: the server is off
 

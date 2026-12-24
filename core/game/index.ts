@@ -1,5 +1,7 @@
 export * from "./types";
 export * from "./redraw";
+export * from "./guide";
+export * from "./sprite-list";
 export * from "./draw-request";
 export * from "./rle";
 export * from "./pixels";

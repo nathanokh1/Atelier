@@ -4,13 +4,15 @@ summary: Export and watch the iPhone Simulator update without a rebuild.
 section: Send it to the game
 order: 2
 minutes: 6
-tags: live preview, simulator, xcode, ATELIER_ART_PATH, watching, heartbeat, debug
+tags: live preview, set it up, simulator, xcode, ATELIER_ART_PATH, watching, heartbeat, debug
 ---
-You need a Mac with Xcode, [your game's folder linked](/help/connect-a-real-game) and a sprite marked Ready.
+You need a Mac with Xcode, [your game connected](/help/connect-a-real-game) and a sprite marked Ready.
 
 ## 1. Run the game in the Simulator
 
-The game must run as a Debug build with `ATELIER_ART_PATH` set to the full path of `Art/Atelier/atelier-art.json`. For Bap, one command does it all:
+**In the Mac app,** open the project's **Overview** and find **Live preview**. Click **Set it up**. Atelier says what it will run and asks first. Then it builds the game and opens it in the Simulator. The first time takes a few minutes. It never needs an administrator password.
+
+**To do it yourself,** run the game as a Debug build with `ATELIER_ART_PATH` set to the full path of `Art/Atelier/atelier-art.json`. For Bap, one command does it all:
 
 ```
 ~/Projects/Atelier/scripts/mac.sh bap

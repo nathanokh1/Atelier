@@ -36,7 +36,9 @@ export function ProjectMenu({ project, onRemoved }: { project: SpriteProject; on
     { label: "Open Library", icon: <Grid3x3 size={icon} />, onClick: () => router.push(studioPath(project.id, "library")) },
     { label: "Open Overview", icon: <LayoutDashboard size={icon} />, onClick: () => router.push(studioPath(project.id)) },
     ...(!sandbox && !project.game?.connected ? [{ label: "Connect a game", icon: <Gamepad2 size={icon} />, onClick: () => router.push(studioPath(project.id)) }] : []),
-    ...(project.game?.repo ? [{ label: "View on GitHub", icon: <Github size={icon} />, onClick: () => void window.open(`https://github.com/${project.game!.repo}`, "_blank", "noopener") }] : []),
+    ...(sandbox ? [] : project.game?.github
+      ? [{ label: "View on GitHub", icon: <Github size={icon} />, onClick: () => void window.open(`https://github.com/${project.game!.repo}`, "_blank", "noopener") }]
+      : [{ label: "Connect GitHub", icon: <Github size={icon} />, onClick: () => router.push(`${studioPath(project.id)}?connect=github`) }]),
     ...(!sandbox ? [{ label: "Rename", icon: <Pencil size={icon} />, separator: true, onClick: () => setDialog("rename") }] : []),
     { label: "Duplicate", icon: <Copy size={icon} />, separator: sandbox, onClick: () => void work("Duplicating…", () => duplicateProject(project.id)) },
     { label: "Save a file to share", icon: <Share2 size={icon} />, onClick: () => void work("Saving…", () => downloadProject(project.id)) },

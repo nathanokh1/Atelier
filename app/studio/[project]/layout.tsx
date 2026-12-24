@@ -10,17 +10,18 @@ import { useGame } from "@/state/game-store";
 import { ensureSandbox, SANDBOX_ID, studioPath } from "@/state/studio";
 import { Resizer } from "@/components/ui/Resizer";
 import { DEFAULT_LAYOUT, LIMITS, usePanels } from "@/state/panel-layout";
+import { AskAtelier } from "@/components/assist/AskAtelier";
 import { StudioSwitch } from "@/components/studio/StudioSwitch";
 import { Loading } from "@/components/ui/Loading";
 import { cn } from "@/components/ui/cn";
 
 const NAV = [
   { page: undefined, label: "Overview", icon: LayoutDashboard },
-  { page: "library", label: "Library", icon: Grid3x3 },
   { page: "plan", label: "Plan", icon: FileText },
+  { page: "library", label: "Library", icon: Grid3x3 },
   { page: "sprite", label: "Sprite editor", icon: Pencil },
-  { page: "export", label: "Export", icon: Download },
   { page: "review", label: "Review", icon: Eye },
+  { page: "export", label: "Export", icon: Download },
 ] as const;
 
 /**
@@ -118,6 +119,7 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
           ) : null}
         </nav>
         <div className="ml-auto flex items-center gap-3">
+          <AskAtelier />
           <StudioSwitch current="studio" />
           <Link href={`/help/${articleForScreen(activePage)}`} target="_blank" aria-label="Help with this page" title="Help with this page" className="text-ink-dim hover:text-ink"><CircleHelp size={18} /></Link>
           <Link href="/settings" aria-label="Settings" title="Settings" className="text-ink-dim hover:text-ink"><Settings size={18} /></Link>

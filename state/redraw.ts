@@ -1,8 +1,10 @@
 import { drawCents, drawSprite, rowsToGrid } from "@/components/home/ai-draw";
 import { PROVIDER_NAMES, activeProviders, loadAi, type AiProvider } from "@/components/home/ai-settings";
 import { MAX_DRAW_PIXELS, describeSprite, guessTokens, indexFrames, planRedraw, slotSpec, type Handshake, type RedrawPlan, type SlotFrames } from "@/core/game";
-import type { SpriteSlot } from "./projects";
+import { guideText } from "./guides";
+import { getProject, loadHandshake, type SpriteSlot } from "./projects";
 import { addToInbox, type InboxItem } from "./review-inbox";
+import { loadSlotFrames } from "./slot-frames";
 
 /** One sprite, what to do to it, and what it looks like now. */
 export interface RedrawAsk {
@@ -48,13 +50,14 @@ function order(ask: RedrawAsk, plan: RedrawPlan) {
   const note = ask.note.trim();
   const prompt = note ? `${ask.prompt.trim()}\n\n${append ? "What the new frames show" : "Change this, even where it goes against the description above"}: ${note}` : ask.prompt.trim();
   // A blank sprite has nothing to start from.
-  return { prompt, width: plan.width, height: plan.height, frames: plan.frames, start: start?.palette.length ? start : undefined, mode: append ? ("append" as const) : ("redraw" as const) };
+  return { prompt, width: plan.width, height: plan.height, frames: plan.frames, start: start?.palette.length ? start : undefined, mode: append ? ("append" as const) : ("redraw" as const), projectId: ask.projectId, category: ask.slot.category };
 }
 
 /** About what a draw costs, in cents. */
 export function guessCents(ask: RedrawAsk, provider: AiProvider): number {
   const model = provider === "openai" ? "openai" : loadAi().model;
-  const { input, output } = guessTokens(order(ask, planFor(ask)), model === "sonnet");
+  const draw = order(ask, planFor(ask));
+  const { input, output } = guessTokens({ ...draw, guide: guideText(ask.projectId, draw) }, model === "sonnet");
   return drawCents(model, input, output);
 }
 
@@ -101,4 +104,27 @@ export async function redraw(ask: RedrawAsk, provider: AiProvider): Promise<Redr
   } catch {
     return { error: "Review is full. Keep or discard some drawings there, then try again." };
   }
+}
+
+/** How many draw at once. More trips the provider's limit on requests a minute. */
+const AT_ONCE = 3;
+
+/** What it takes to draw these sprites, from how each one looks now. `frames` says how many a new one gets. */
+export async function asksFor(projectId: string, slots: SpriteSlot[], o: { note?: string | ((slot: SpriteSlot) => string); source: string; frames?: (slot: SpriteSlot) => number | undefined }): Promise<RedrawAsk[]> {
+  const project = getProject(projectId);
+  const handshake = project?.game ? await loadHandshake(projectId) : null;
+  const colors = handshake?.palette.colors ?? project?.palette ?? [];
+  return Promise.all(slots.map(async (slot) => {
+    const { art } = await loadSlotFrames(projectId, slot, handshake?.sprites ?? [], colors);
+    const frames = o.frames?.(slot) ?? (art?.images.length || (slot.sequence === "animation" ? 4 : 1));
+    return { projectId, slot, art, handshake, prompt: startingPrompt(slot, art, handshake), note: (typeof o.note === "function" ? o.note(slot) : o.note) ?? "", frames, source: o.source };
+  }));
+}
+
+/** Draw several, a few at a time. `stopped` is asked before each one starts. */
+export async function redrawAll(asks: RedrawAsk[], provider: AiProvider, onEach: (ask: RedrawAsk, result: RedrawResult) => void, stopped: () => boolean): Promise<void> {
+  const queue = [...asks];
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, async () => {
+    for (let ask = queue.shift(); ask && !stopped(); ask = queue.shift()) onEach(ask, await redraw(ask, provider));
+  }));
 }

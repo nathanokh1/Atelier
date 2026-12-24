@@ -6,37 +6,27 @@
  * can only touch that folder and run build and test commands.
  */
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { accessSync, constants, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
+import { guidePrompt } from "../../core/assist/requests";
 import { inAppSetupPrompt, developerInstructions } from "../../core/game/developer-step";
 import { HANDSHAKE_FILE } from "../../core/game/handshake";
-import type { SetupResult } from "../../core/desktop";
+import type { SetupResult, StepResult } from "../../core/desktop";
+import { findTool, toolEnv } from "./tools";
 
 const run = promisify(execFile);
 const BRANCH = "atelier-setup";
 const TIME_LIMIT_MS = 45 * 60_000;
-/** Apps opened from Finder get a bare PATH, without the places developer tools live. */
-const TOOL_DIRS = [path.join(homedir(), ".local/bin"), path.join(homedir(), ".claude/local"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
 
+const READ_ONLY = "Read,Glob,Grep";
 const TOOLS = "Read,Edit,Write,Glob,Grep,Bash";
 const ALLOWED = "Read,Edit,Write,Glob,Grep,Bash(swift build *),Bash(swift build),Bash(swift test *),Bash(swift test),Bash(swift run *),Bash(swift package *),Bash(xcodebuild *),Bash(xcrun simctl list *)";
 
-export function findClaude(): string | null {
-  const places = process.env.ATELIER_CLAUDE ? [process.env.ATELIER_CLAUDE] : TOOL_DIRS.map((d) => path.join(d, "claude"));
-  return places.find((p) => {
-    try {
-      accessSync(p, constants.X_OK);
-      return true;
-    } catch {
-      return false;
-    }
-  }) ?? null;
-}
+export const findClaude = () => findTool("claude", process.env.ATELIER_CLAUDE);
 
 function env(): NodeJS.ProcessEnv {
-  const out: NodeJS.ProcessEnv = { ...process.env, PATH: [...TOOL_DIRS, process.env.PATH ?? ""].join(":") };
+  const out = toolEnv();
   // Use the user's Claude sign-in, never a key that happens to be around, and don't look like a nested session.
   for (const k of Object.keys(out)) if (k === "ANTHROPIC_API_KEY" || k === "CLAUDECODE" || k.startsWith("CLAUDE_CODE_")) delete out[k];
   return out;
@@ -98,6 +88,22 @@ export class ClaudeSetup {
     }
   }
 
+  /** Reads the game and answers with its guide. Its only tools are for reading, so it can't change a file. */
+  async guide(dir: string, say: (line: string) => void): Promise<StepResult> {
+    const claude = findClaude();
+    if (!claude) return { ok: false, message: "Claude Code isn't installed on this computer." };
+    if (this.busy) return { ok: false, message: "Claude Code is already working on a game." };
+    this.busy = true;
+    this.stopped = false;
+    try {
+      const { message, failed } = await this.runClaude(claude, dir, guidePrompt(path.basename(dir), null), say, READ_ONLY, READ_ONLY);
+      return this.stopped ? { ok: false, message: "Stopped." } : { ok: !failed, message: message || "Claude Code stopped before it finished." };
+    } finally {
+      this.busy = false;
+      this.child = null;
+    }
+  }
+
   private async work(dir: string, game: string, folder: string, say: (line: string) => void): Promise<SetupResult> {
     const claude = findClaude();
     if (!claude) return { ok: false, message: "Claude Code isn't installed on this computer." };
@@ -123,7 +129,7 @@ export class ClaudeSetup {
     mkdirSync(art, { recursive: true });
     writeFileSync(path.join(art, "ATELIER.md"), developerInstructions({ game, folder }));
     say("Starting Claude Code");
-    const { message, failed } = await this.runClaude(claude, dir, inAppSetupPrompt(game, folder), say);
+    const { message, failed } = await this.runClaude(claude, dir, inAppSetupPrompt(game, folder), say, TOOLS, ALLOWED);
 
     // The branch began clean, so everything new is from this run.
     let saved = true;
@@ -143,9 +149,9 @@ export class ClaudeSetup {
     return { ok: true, branch, from, message: message + where };
   }
 
-  private runClaude(claude: string, cwd: string, prompt: string, say: (line: string) => void): Promise<{ message: string; failed: boolean }> {
+  private runClaude(claude: string, cwd: string, prompt: string, say: (line: string) => void, tools: string, allowed: string): Promise<{ message: string; failed: boolean }> {
     return new Promise((resolve) => {
-      const child = spawn(claude, ["-p", prompt, "--restricted", "--strict-mcp-config", "--tools", TOOLS, "--allowedTools", ALLOWED, "--permission-mode", "dontAsk", "--permission-prompts", "none", "--model", "sonnet", "--output-format", "stream-json", "--verbose"], { cwd, env: env(), detached: true, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(claude, ["-p", prompt, "--restricted", "--strict-mcp-config", "--tools", tools, "--allowedTools", allowed, "--permission-mode", "dontAsk", "--permission-prompts", "none", "--model", "sonnet", "--output-format", "stream-json", "--verbose"], { cwd, env: env(), detached: true, stdio: ["ignore", "pipe", "pipe"] });
       this.child = child;
       if (this.stopped) this.stop();
       const limit = setTimeout(() => this.stop(), TIME_LIMIT_MS);

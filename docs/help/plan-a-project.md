@@ -3,8 +3,8 @@ title: Start a project and plan its sprites
 summary: Make a project and fill it with a starter list of sprites.
 section: Start here
 order: 3
-minutes: 4
-tags: new project, setup, rename, duplicate, copy, share, delete, remove, project file, plan, starter set, platformer, brick breaker, rpg, slots
+minutes: 5
+tags: new project, list, describe, game notes, setup, rename, duplicate, copy, share, delete, remove, project file, plan, starter set, platformer, brick breaker, rpg, slots
 ---
 A project is one game's sprites and the palette they share. Already have a game with art in its code? Go to [Connect a game](/help/connect-a-game) instead.
 
@@ -16,29 +16,47 @@ On Home, click **+ New Project**, name it, then click **Create project**.
 
 ## 2. Go through setup
 
-A new project starts with three short steps. For this tutorial:
+A new project starts with five short steps: your game, AI drawing, the [Game Guide](/help/game-guide), [live preview](/help/live-preview) and your first sprites. For this tutorial:
 
-1. Click **I don't have a game yet**.
-2. Click **Skip this step** to leave AI drawing for later.
-3. Click **Pick a starter set**.
+1. Click **New game**.
+2. Click **Skip this step** until you reach **First sprites**.
+3. Click **Make a list**.
 
-![The last setup step, with Pick a starter set circled](/learn/shots/plan-setup.jpg)
+![The last setup step, with Make a list circled](/learn/shots/plan-setup.jpg)
 
 Already know your way around? **Skip setup** is at the top of every step.
 
-## 3. Choose a set
+## 3. Choose where to start
 
-Each set lists the sprites that kind of game usually needs. You can load your own notes or a filled [sprite sheet](/help/sprite-sheet) here too.
+Each card fills the same list. For this tutorial, click **Platformer**.
 
-![The Platformer starter set](/learn/shots/plan-starter.jpg)
+![The Plan page with Platformer picked](/learn/shots/plan-starter.jpg)
 
-## 4. Add them to the Library
+| Card | Use it when |
+| --- | --- |
+| Describe it | You know what you need. AI turns your words into a list |
+| From your game | Your game is connected, and you want AI to redraw its sprites |
+| Game notes | You have a design document or a README |
+| From another AI | Another AI chat already knows your game. Copy a prompt, then paste its answer |
+| Spreadsheet | You have a long list. See [Plan sprites in a spreadsheet](/help/sprite-sheet) |
+| Brick breaker and the others | You want a ready-made list for that kind of game |
 
-Click **Add 8 to the Library**. Sprites the project already has are skipped.
+Point at a card's **?** to learn more about it.
+
+## 4. Check the list
+
+Change any name, kind, size or number of frames. Untick what you don't need. **What it looks like** is optional, and AI uses it when it draws.
+
+## 5. Draw, or add them for later
+
+![The Draw step](/learn/shots/plan-draw.jpg)
+
+- **Add 8 to the Library only** costs nothing. Draw them yourself later.
+- **Draw 8 with AI** shows the cost first. The drawings wait on **Review**.
 
 ## Check it worked
 
-The Library shows 8 sprites marked **Planned**. They're empty until you draw them.
+Click **Add 8 to the Library only**. The Library shows 8 sprites marked **Planned**. They're empty until you draw them.
 
 ![The Library with 8 planned sprites](/learn/shots/plan-library.jpg)
 
@@ -46,6 +64,7 @@ The Library shows 8 sprites marked **Planned**. They're empty until you draw the
 
 Click **…** beside a project on Home, on the Studio page or on its Overview.
 
+- **Connect GitHub** links the project to your game on GitHub. Once it's connected, this says **View on GitHub**.
 - **Duplicate** makes a separate copy. The copy isn't linked to your game's folder, so it can't overwrite the game's art.
 - **Save a file to share** saves the whole project as one file. The other person clicks **Open a project file** on their Studio page. Your AI key and folder locations aren't in the file.
 - **Remove** deletes the project from Atelier. Your game's folder isn't touched.

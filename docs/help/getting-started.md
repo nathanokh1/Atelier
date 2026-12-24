@@ -22,7 +22,8 @@ Type a name, pick a category and a size, then click **Create sprite**. With no p
 
 ## 3. Find your way around
 
-- **Left:** the project's pages: Overview, Library, Plan, Sprite editor, Export and Review.
+- **Left:** the project's pages: Overview, Plan, Library, Sprite editor, Review and Export.
+- **Top:** [Ask Atelier](/help/ask-atelier), which can do things for you.
 - **Middle:** the canvas, with drawing tools beside it.
 - **Right:** the sprite's type and status, then Preview, Palette and Layers.
 - **Bottom:** the Timeline, for animation.

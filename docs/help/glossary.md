@@ -1,10 +1,10 @@
 ---
 title: What the words mean
-summary: Animated sprite, frame, sprite sheet, handshake and the rest, in plain words.
+summary: Animated sprite, frame, sprite sheet, sprite list and the rest, in plain words.
 section: Reference
 order: 7
 minutes: 2
-tags: glossary, words, terms, keywords, definition, meaning, sprite, animated sprite, frame, sprite sheet, handshake, cel, slot, manifest
+tags: glossary, game guide, game notes, sprite list, words, terms, keywords, definition, meaning, sprite, animated sprite, frame, sprite sheet, handshake, cel, slot, manifest
 ---
 ## Sprites and animation
 
@@ -31,7 +31,10 @@ tags: glossary, words, terms, keywords, definition, meaning, sprite, animated sp
 | --- | --- |
 | Project | One game's sprites and their palette |
 | Slot | One sprite's place in a project, drawn or not |
-| Handshake | The file a game writes to tell Atelier about its art |
+| Sprite list from your game | The file a connected game writes to tell Atelier about its art, `atelier-handshake.json`. It used to be called the handshake |
+| Game notes | Any document about your game, such as a README or a design document |
+| Game Guide | A short page about how your game's art should look. It goes with every AI drawing |
+| Ask Atelier | The helper that does things in Atelier when you ask in plain words |
 | Manifest | The file Atelier writes to tell the game what it sent |
 | Live preview | The Simulator showing your art without a rebuild |
 | Agent | An AI app, such as Claude Code, that works in Atelier for you |
