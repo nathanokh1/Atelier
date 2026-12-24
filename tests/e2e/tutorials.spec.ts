@@ -167,8 +167,13 @@ test("plan-a-project", async ({ page }) => {
   await page.getByRole("button", { name: "+ New Project" }).click();
   const dialog = page.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("Project name").fill("My Platformer");
-  await shot(page, "plan-new-project", dialog.getByRole("button", { name: "Create and plan" }));
-  await dialog.getByRole("button", { name: "Create and plan" }).click();
+  await shot(page, "plan-new-project", dialog.getByRole("button", { name: "Create project" }));
+  await dialog.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "I don't have a game yet" }).click();
+  await page.getByRole("button", { name: "Skip this step" }).click();
+  const starter = page.getByRole("button", { name: /^Pick a starter set/ });
+  await shot(page, "plan-setup", starter);
+  await starter.click();
   await page.waitForURL("**/plan");
   await page.getByRole("button", { name: /^Platformer/ }).click();
   const add = page.getByRole("button", { name: "Add 8 to the Library" });

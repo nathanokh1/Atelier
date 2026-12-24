@@ -151,9 +151,9 @@ test("a real game folder connects, and Atelier can still save there after a rest
   await page.goto(`http://127.0.0.1:${PORT}/studio`);
   await page.getByLabel("New project name").fill("Brick Pop");
   await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByText("Connect your game")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your game" }).getByText("Connect your game")).toBeVisible();
   // The Mac's folder window needs a person. Dropping the folder gives the page the same thing.
-  const box = (await page.getByText("Connect your game").boundingBox())!;
+  const box = (await page.getByRole("region", { name: "Your game" }).getByText("Connect your game").boundingBox())!;
   const cdp = await app!.context().newCDPSession(page);
   const drop = async (folder: string) => {
     const data = { items: [], files: [folder], dragOperationsMask: 1 };
@@ -205,8 +205,8 @@ async function dropNewGame(mode: string, answer: number) {
   await page.goto(`http://127.0.0.1:${PORT}/studio`);
   await page.getByLabel("New project name").fill("New Game");
   await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByText("Connect your game")).toBeVisible();
-  const box = (await page.getByText("Connect your game").boundingBox())!;
+  await expect(page.getByRole("region", { name: "Your game" }).getByText("Connect your game")).toBeVisible();
+  const box = (await page.getByRole("region", { name: "Your game" }).getByText("Connect your game").boundingBox())!;
   const cdp = await app!.context().newCDPSession(page);
   for (const type of ["dragEnter", "dragOver", "drop"] as const) await cdp.send("Input.dispatchDragEvent", { type, x: box.x + 20, y: box.y + 10, data: { items: [], files: [game], dragOperationsMask: 1 } });
   await expect(page.getByText("new-game needs a one-time setup")).toBeVisible();

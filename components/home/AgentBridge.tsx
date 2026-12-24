@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { agentUrl } from "@/core/desktop";
 import { capStatus, loadAi } from "./ai-settings";
-import { loadProjects, saveProjects, type SpriteProject } from "@/state/projects";
+import { loadProjects, removedProjectIds, saveProjects, type SpriteProject } from "@/state/projects";
 
 
 export function AgentBridge() {
@@ -16,12 +16,14 @@ export function AgentBridge() {
         const health = (await healthRes.json()) as { permissions?: { atelierDraw?: boolean } };
         const ai = loadAi();
         const sendKey = Boolean(health.permissions?.atelierDraw);
+        const sent = JSON.stringify(loadProjects());
         const res = await fetch(`${agentUrl()}/sync`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             origin: window.location.origin,
-            projects: loadProjects(),
+            projects: JSON.parse(sent) as SpriteProject[],
+            removed: removedProjectIds(),
             keys: sendKey
               ? {
                   anthropicKey: ai.anthropicKey,
@@ -37,9 +39,11 @@ export function AgentBridge() {
         if (!res.ok || stop) return;
         const data = (await res.json()) as { projects?: SpriteProject[] };
         if (!data.projects) return;
-        const current = JSON.stringify(loadProjects());
-        const next = JSON.stringify(data.projects);
-        if (current !== next) saveProjects(data.projects);
+        // Something changed here while the answer was on its way: it is out of date. The next one won't be.
+        if (JSON.stringify(loadProjects()) !== sent) return;
+        const removed = new Set(removedProjectIds());
+        const next = data.projects.filter((p) => !removed.has(p.id));
+        if (JSON.stringify(next) !== sent) saveProjects(next);
       } catch {
         /* The agent server is off until Settings starts it. */
       }

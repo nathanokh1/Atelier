@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Trash2 } from "lucide-react";
 import { ConnectGame } from "@/components/game/ConnectGame";
 import { ConnectionPill } from "@/components/game/ConnectionPill";
-import { useGame } from "@/state/game-store";
-import { getProject, onProjectsChange, removeProject, saveProject, statusLabel, type SpriteProject, type SlotStatus } from "@/state/projects";
+import { ProjectMenu } from "@/components/studio/ProjectMenu";
+import { ProjectSetup } from "@/components/studio/ProjectSetup";
+import { renameProject } from "@/state/project-actions";
+import { getProject, onProjectsChange, statusLabel, type SpriteProject, type SlotStatus } from "@/state/projects";
 import { SANDBOX_ID, studioPath } from "@/state/studio";
 
 const ORDER: SlotStatus[] = ["in-game-code", "planned", "in-progress", "ready", "changed", "exported"];
@@ -22,7 +23,6 @@ export default function StudioOverviewPage() {
   const router = useRouter();
   const [project, setProject] = useState<SpriteProject | undefined>(() => getProject(id));
   const [name, setName] = useState(project?.name ?? "");
-  const [confirmRemove, setConfirmRemove] = useState(false);
   useEffect(() => {
     const read = () => {
       const p = getProject(id);
@@ -30,10 +30,10 @@ export default function StudioOverviewPage() {
       if (p) setName(p.name);
     };
     read();
-    setConfirmRemove(false);
     return onProjectsChange(read);
   }, [id]);
   if (!project) return null;
+  if (project.setup !== undefined && id !== SANDBOX_ID) return <ProjectSetup project={project} />;
 
   const live = project.slots.filter((s) => !s.archived);
   const counts = ORDER.map((status) => ({ status, n: live.filter((s) => s.status === status).length })).filter((c) => c.n > 0);
@@ -44,19 +44,8 @@ export default function StudioOverviewPage() {
   const sandbox = id === SANDBOX_ID;
 
   const rename = () => {
-    const clean = name.trim();
-    if (!clean || clean === project.name) return setName(project.name);
-    saveProject({ ...project, name: clean });
-    // The game store holds its own copy of the linked project.
-    const game = useGame.getState();
-    if (game.project?.id === id) void game.updateProject({ name: clean });
-  };
-
-  const remove = async () => {
-    const game = useGame.getState();
-    if (game.project?.id === id) useGame.setState({ project: null, handshake: null, folder: null, folderWritable: false, heartbeatAt: null, connectionError: null });
-    await removeProject(id);
-    router.push("/studio");
+    if (!name.trim()) return setName(project.name);
+    renameProject(id, name);
   };
 
   return (
@@ -96,22 +85,7 @@ export default function StudioOverviewPage() {
               )}
             </dl>
           </div>
-          {!sandbox && (
-            <div className="flex flex-col items-end gap-2">
-              {confirmRemove ? (
-                <div role="alertdialog" aria-label="Remove project" className="w-72 rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-xs">
-                  <p className="text-ink">Remove {project.name}?</p>
-                  <p className="mt-1 text-ink-dim">Its {project.slots.length} sprites and plans leave Atelier. Nothing in the game&apos;s folder changes.</p>
-                  <div className="mt-2 flex gap-2">
-                    <button type="button" onClick={() => void remove()} className="rounded-md bg-red-500/80 px-2.5 py-1 font-medium text-white">Remove project</button>
-                    <button type="button" onClick={() => setConfirmRemove(false)} className="rounded-md border border-panel-border px-2.5 py-1">Cancel</button>
-                  </div>
-                </div>
-              ) : (
-                <button type="button" onClick={() => setConfirmRemove(true)} className="flex items-center gap-1.5 text-xs text-ink-faint hover:text-red-300"><Trash2 size={13} /> Remove project</button>
-              )}
-            </div>
-          )}
+          <ProjectMenu project={project} onRemoved={() => router.push("/studio")} />
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link href={studioPath(id, "library")} className="rounded-xl border border-panel-border bg-panel-sunken px-4 py-3">

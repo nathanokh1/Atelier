@@ -35,6 +35,8 @@ export interface SpriteProject {
   palette: string[];
   game: GameLink | null;
   slots: SpriteSlot[];
+  /** The first-time setup step a new project is on. Missing once setup is finished or skipped. */
+  setup?: number;
 }
 
 export const CATEGORIES = ["Character", "Tile", "Item", "UI", "Effect"] as const;
@@ -84,6 +86,7 @@ export function normalizeProject(raw: Partial<SpriteProject> & { id: string }, m
     palette: Array.isArray(raw.palette) ? raw.palette : [],
     game,
     slots: (raw.slots ?? []).filter((s) => s && typeof s.name === "string").map((s) => normalizeSlot(s, makeId)),
+    ...(Number.isInteger(raw.setup) && raw.setup! >= 0 && raw.setup! <= 2 ? { setup: raw.setup } : {}),
   };
 }
 

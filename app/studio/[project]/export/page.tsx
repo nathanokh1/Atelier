@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ExportView } from "@/components/studio/ExportView";
+import { Loading } from "@/components/ui/Loading";
+import { getProject } from "@/state/projects";
 import { useGame } from "@/state/game-store";
 import { studioPath } from "@/state/studio";
 
@@ -11,6 +13,8 @@ export default function StudioExportPage() {
   const id = decodeURIComponent(useParams<{ project: string }>().project);
   const ready = useGame((s) => s.project?.id === id && Boolean(s.handshake));
   const linked = useGame((s) => s.project?.id === id);
+  // The layout is still reading this project's game.
+  if (!linked && getProject(id)?.game) return <Loading label="Opening your game…" className="min-h-[50vh]" />;
   if (!ready) {
     return (
       <div className="p-5">

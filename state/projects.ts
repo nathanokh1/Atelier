@@ -33,6 +33,8 @@ const GAME_MIGRATED_KEY = "atelier-projects-migrated-game";
 /** The old gamepad store's single project (IndexedDB). */
 const LEGACY_GAME_KEY = "active-project";
 const HANDSHAKE_KEY = "handshake:";
+/** Ids of removed projects, so the agent server's copy can't bring them back. */
+const REMOVED_KEY = "atelier-removed-projects";
 
 export function newId(): string {
   return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -99,7 +101,7 @@ function mutate(projectId: string, fn: (project: SpriteProject) => void): Sprite
   return project;
 }
 
-export function createGameProject(input: Omit<SpriteProject, "id" | "blurb" | "brief" | "game"> & Partial<Pick<SpriteProject, "blurb" | "brief" | "game">>): SpriteProject {
+export function createGameProject(input: Omit<SpriteProject, "id" | "blurb" | "brief" | "game" | "setup"> & Partial<Pick<SpriteProject, "blurb" | "brief" | "game" | "setup">>): SpriteProject {
   const project = normalizeProject(
     { blurb: "", brief: "", game: null, ...input, id: newId(), slots: input.slots.map((slot) => ({ ...slot, id: slot.id || newId() })) },
     newId,
@@ -108,7 +110,25 @@ export function createGameProject(input: Omit<SpriteProject, "id" | "blurb" | "b
   return project;
 }
 
+/** Move a new project's setup to a step, or finish it with null. */
+export function setProjectSetup(projectId: string, step: number | null): void {
+  mutate(projectId, (project) => {
+    if (step === null) delete project.setup;
+    else project.setup = step;
+  });
+}
+
+export function removedProjectIds(): string[] {
+  try {
+    const ids = JSON.parse(storage()?.getItem(REMOVED_KEY) ?? "[]") as unknown;
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function removeProject(projectId: string): Promise<void> {
+  storage()?.setItem(REMOVED_KEY, JSON.stringify([...removedProjectIds().filter((id) => id !== projectId), projectId].slice(-500)));
   saveProjects(loadProjects().filter((p) => p.id !== projectId));
   if (getActiveProjectId() === projectId) setActiveProjectId(null);
   await saveGameValue(HANDSHAKE_KEY + projectId, null);

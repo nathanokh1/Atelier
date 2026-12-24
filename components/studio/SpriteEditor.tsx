@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Loading } from "@/components/ui/Loading";
 import { useEditor } from "@/state/editor-store";
 import { getProject } from "@/state/projects";
 import { openStudioSprite, studioPath } from "@/state/studio";
 
 const EditorShell = dynamic(() => import("@/components/editor/EditorShell").then((m) => m.EditorShell), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-sm text-ink-dim">Loading the Sprite editor…</div>,
+  loading: () => <Loading label="Opening the Sprite editor…" className="h-full" />,
 });
 
 /**
@@ -75,6 +76,7 @@ export function SpriteEditor({ projectId, slot }: { projectId: string; slot?: st
   return (
     <div className="relative h-full">
       <EditorShell variant="sprite" projectId={projectId} />
+      {state === "loading" && <Loading label={slot ? `Opening ${slot}…` : "Opening the Sprite editor…"} className="absolute inset-0 z-40 bg-panel-sunken" />}
       {overlay && (
         <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-2 bg-panel-sunken">
           {overlay}

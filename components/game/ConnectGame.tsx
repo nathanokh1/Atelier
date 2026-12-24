@@ -45,7 +45,9 @@ export function ConnectGame({ projectId }: { projectId: string }) {
 function Choose({ projectId, error }: { projectId: string; error?: string }) {
   const connectGame = useGame((s) => s.connectGame);
   const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [can, setCan] = useState(true);
+  const pick = () => { setBusy(true); void connectGame(projectId).finally(() => setBusy(false)); };
   useEffect(() => setCan(canLinkFolders()), []);
   return (
     <div
@@ -59,7 +61,7 @@ function Choose({ projectId, error }: { projectId: string; error?: string }) {
       {error && <p role="alert" className="flex max-w-lg items-start gap-2 text-left text-sm text-amber-300"><TriangleAlert size={16} className="mt-0.5 shrink-0" />{error}</p>}
       {can ? (
         <>
-          <button type="button" onClick={() => void connectGame(projectId)} className={PRIMARY}><FolderOpen size={16} /> Choose game folder</button>
+          <button type="button" disabled={busy} onClick={pick} className={PRIMARY}>{busy ? <Loader2 size={16} className="animate-spin" /> : <FolderOpen size={16} />} {busy ? "Waiting for your folder…" : "Choose game folder"}</button>
           <p className="text-xs text-ink-faint">Or drag the folder here. Connecting doesn&apos;t change your game&apos;s files.</p>
         </>
       ) : (
@@ -73,10 +75,19 @@ function Choose({ projectId, error }: { projectId: string; error?: string }) {
 function HandshakeFile({ projectId }: { projectId: string }) {
   const connectFile = useGame((s) => s.connectFile);
   const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const read = async (f: File) => {
+    setBusy(true);
+    try {
+      await connectFile(projectId, await f.text());
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
-      <button type="button" onClick={() => input.current?.click()} className="text-xs text-ink-dim underline hover:text-ink">Load a handshake file instead</button>
-      <input ref={input} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => connectFile(projectId, t)); e.target.value = ""; }} />
+      <button type="button" onClick={() => input.current?.click()} className="text-xs text-ink-dim underline hover:text-ink">{busy ? "Reading the file…" : "Load a handshake file instead"}</button>
+      <input ref={input} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); e.target.value = ""; }} />
     </>
   );
 }

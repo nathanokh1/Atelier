@@ -42,6 +42,7 @@ const config: Config = {
       },
       animation: {
         "fade-in": "fade-in 120ms ease-out",
+        loading: "fade-in 200ms ease-out 200ms both",
       },
     },
   },

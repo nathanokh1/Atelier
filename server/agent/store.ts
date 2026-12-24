@@ -165,9 +165,11 @@ export function mergeProjects(client: SpriteProject[], current: SpriteProject[])
   return merged;
 }
 
-export function syncProjects(client: SpriteProject[]): SpriteProject[] {
+/** `removed`: projects deleted in this copy of Atelier, which the kept list must drop too. */
+export function syncProjects(client: SpriteProject[], removed: string[] = []): SpriteProject[] {
   const state = readState();
-  state.projects = mergeProjects(client, state.projects);
+  const gone = new Set(removed);
+  state.projects = mergeProjects(client, state.projects.filter((project) => !gone.has(project.id)));
   writeState(state);
   return state.projects;
 }
