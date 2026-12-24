@@ -13,6 +13,7 @@ import {
   saveDocThumb,
   saveGameArt,
   saveGamePreview,
+  type GamePreview,
   saveSession,
 } from "./persistence";
 import { LayerGraph, loadProject } from "@/core";
@@ -46,17 +47,57 @@ function gameOf(engine: EditorEngine): NonNullable<DocumentMeta["game"]> | null 
   return engine.graph.getMeta().game ?? null;
 }
 
-async function storeGameArt(engine: EditorEngine, blob?: Blob): Promise<void> {
+/** Frames bigger than this in all are read from the art when needed, not kept twice. */
+const PREVIEW_PIXELS = 262_144;
+
+/** The first frame, and all of them when they are small. */
+export function previewOf(graph: LayerGraph): GamePreview | null {
+  const frames = graph.getFrames();
+  if (!frames.length) return null;
+  const { width, height } = graph.getCanvasSize();
+  const read = (id: string) => compositeFrame(graph, id, readPixelImage);
+  const first = read(frames[0].id);
+  if (width * height * frames.length > PREVIEW_PIXELS) return first;
+  return { ...first, frames: frames.map((f, i) => ({ data: (i ? read(f.id) : first).data, durationMs: f.durationMs })) };
+}
+
+export async function storeGameArt(engine: EditorEngine, blob?: Blob): Promise<void> {
   const game = gameOf(engine);
   if (!game) return;
   await saveGameArt(game.projectId, game.slot, blob ?? (await engine.serialize()));
-  // A small RGBA copy of the first frame so the Library can show closed sprites.
+  // A small RGBA copy so the Library can show closed sprites and their frames.
   try {
-    const first = engine.graph.getFrames()[0];
-    if (first) await saveGamePreview(game.projectId, game.slot, engine.readFramePixels(first.id));
+    const preview = previewOf(engine.graph);
+    if (preview) await saveGamePreview(game.projectId, game.slot, preview);
   } catch {
     // a preview is a nicety; the art itself is saved
   }
+}
+
+export interface GameSlotSource {
+  projectId: string;
+  slot: string;
+  spec: SlotSpec;
+  palette: Palette | null;
+  coded?: HandshakeSprite;
+  allCoded?: HandshakeSprite[];
+}
+
+/** A slot's sprite, not shown anywhere yet: its saved art, else the game's coded pixels or a blank one. */
+export async function gameSlotEngine({ projectId, slot, spec, palette, coded, allCoded }: GameSlotSource): Promise<EditorEngine> {
+  const engine = new EditorEngine({ width: spec.width, height: spec.height }, slot);
+  const saved = await loadGameArt(projectId, slot);
+  if (saved) {
+    try {
+      await engine.deserialize(saved);
+      return engine;
+    } catch {
+      // unreadable saved art: start again from the coded pixels
+    }
+  }
+  const starter = starterLayers(spec, coded, allCoded);
+  engine.loadGameSprite({ name: slot, width: spec.width, height: spec.height, durations: starter.durations, layers: starter.layers, palette, game: { projectId, slot, spec } });
+  return engine;
 }
 
 /** Open docs that are slots in a connected game. */
@@ -172,14 +213,7 @@ interface EditorState {
    * Open a game slot's sprite: its open tab, else its saved art, else a new
    * document started from the game's coded pixels. Returns the tab id.
    */
-  openGameSlot: (opts: {
-    projectId: string;
-    slot: string;
-    spec: SlotSpec;
-    palette: Palette | null;
-    coded?: HandshakeSprite;
-    allCoded?: HandshakeSprite[];
-  }) => Promise<string>;
+  openGameSlot: (opts: GameSlotSource) => Promise<string>;
 
   layers: LayerView[]; // top-most first (UI order)
   activeLayerId: string | null;
@@ -619,29 +653,7 @@ export const useEditor = create<EditorState>((set, get) => {
       activateDoc(open.docId);
       return open.docId;
     }
-    const engine = new EditorEngine({ width: spec.width, height: spec.height }, slot);
-    const saved = await loadGameArt(projectId, slot);
-    let loaded = false;
-    if (saved) {
-      try {
-        await engine.deserialize(saved);
-        loaded = true;
-      } catch {
-        // unreadable saved art: start again from the coded pixels
-      }
-    }
-    if (!loaded) {
-      const starter = starterLayers(spec, coded, allCoded);
-      engine.loadGameSprite({
-        name: slot,
-        width: spec.width,
-        height: spec.height,
-        durations: starter.durations,
-        layers: starter.layers,
-        palette,
-        game: { projectId, slot, spec },
-      });
-    }
+    const engine = await gameSlotEngine({ projectId, slot, spec, palette, coded, allCoded });
     const id = createDoc(engine);
     rebuildDocsView();
     activateDoc(id);

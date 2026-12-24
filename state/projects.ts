@@ -260,6 +260,45 @@ export function appendPromptToAll(projectId: string, note: string): number {
   return project?.slots.length ?? 0;
 }
 
+/** What a bulk action did, and the way back. */
+export interface BulkResult {
+  changed: number;
+  undo: () => void;
+}
+
+/**
+ * Change several sprites in one go. Undo puts back only what this changed, and
+ * only where nothing else has changed it since.
+ */
+export function updateSlots(projectId: string, ids: string[], fn: (slot: SpriteSlot) => void): BulkResult {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const steps: { id: string; key: keyof SpriteSlot; before: unknown; after: unknown }[] = [];
+  mutate(projectId, (project) => {
+    for (const slot of project.slots) {
+      if (!ids.includes(slot.id)) continue;
+      const before = structuredClone(slot);
+      fn(slot);
+      for (const key of new Set([...Object.keys(before), ...Object.keys(slot)]) as Set<keyof SpriteSlot>) {
+        if (!same(before[key], slot[key])) steps.push({ id: slot.id, key, before: before[key], after: structuredClone(slot[key]) });
+      }
+    }
+  });
+  return {
+    changed: new Set(steps.map((s) => s.id)).size,
+    undo: () => void mutate(projectId, (project) => {
+      for (const { id, key, before, after } of steps) {
+        const slot = project.slots.find((s) => s.id === id);
+        if (!slot || !same(slot[key], after)) continue;
+        if (before === undefined) delete slot[key];
+        else Object.assign(slot, { [key]: before });
+      }
+    }),
+  };
+}
+
+/** A label as it is stored: lower case, dashes for spaces. */
+export const cleanLabel = (label: string) => label.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 32);
+
 function mutateSlot(projectId: string, slotId: string, fn: (slot: SpriteSlot) => void): void {
   mutate(projectId, (project) => {
     const slot = project.slots.find((s) => s.id === slotId);
@@ -349,7 +388,7 @@ export function keepAgentResult(item: {
 
 /** Add a free label to a slot (trimmed, lower case, no duplicates). */
 export function addSlotLabel(projectId: string, slotId: string, label: string): void {
-  const clean = label.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 32);
+  const clean = cleanLabel(label);
   if (!clean) return;
   mutate(projectId, (project) => {
     const slot = project.slots.find((s) => s.id === slotId);

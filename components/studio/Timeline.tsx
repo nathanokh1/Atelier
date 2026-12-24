@@ -1,22 +1,26 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Copy, Eye, EyeOff, Link2, Pause, Play, Plus, SkipBack, SkipForward, Trash2, Unlink } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Copy, Eye, EyeOff, Link2, Pause, Play, Plus, SkipBack, SkipForward, Sparkles, Trash2, Unlink } from "lucide-react";
 import { celMark, playOrder, tagFrames, type EditorEngine, type FrameTag, type TagDirection } from "@/core";
+import { PixelPreview } from "@/components/game/PixelPreview";
 import { cn } from "@/components/ui/cn";
+import type { PixelImage } from "@/core/file-io/pixel-ops";
 import { useEditor } from "@/state/editor-store";
 import { usePanels } from "@/state/panel-layout";
 import { useTimeline } from "@/state/timeline-store";
+import { boxScale } from "./Frames";
 
 const DIRECTIONS: { id: TagDirection; label: string }[] = [
   { id: "forward", label: "Forward" },
   { id: "reverse", label: "Reverse" },
   { id: "pingpong", label: "Ping-pong" },
 ];
-const COL = 28; // px per frame column
+const COL = 44; // px per frame column
+const PICTURE = 36;
 
 /** Re-render when the document changes. */
-function useDocTick(engine: EditorEngine | null): number {
+export function useDocTick(engine: EditorEngine | null): number {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!engine) return;
@@ -31,6 +35,50 @@ function useDocTick(engine: EditorEngine | null): number {
     };
   }, [engine]);
   return tick;
+}
+
+/**
+ * A small picture of every frame. Edits replace a cel's pixels whole, so a frame
+ * whose cels and layers are the same objects and settings as last time keeps its
+ * picture, and only frames that changed are read again.
+ */
+function useFramePictures(engine: EditorEngine | null, tick: number): Map<string, PixelImage> {
+  const [pictures, setPictures] = useState<Map<string, PixelImage>>(new Map());
+  const seen = useRef<{ engine: EditorEngine | null; parts: Map<string, unknown[]>; pictures: Map<string, PixelImage> }>({ engine: null, parts: new Map(), pictures: new Map() });
+  useEffect(() => {
+    if (!engine || engine.graph.getKind() !== "sprite") return;
+    const read = () => {
+      const { graph } = engine;
+      const last = seen.current.engine === engine ? seen.current : { parts: new Map<string, unknown[]>(), pictures: new Map<string, PixelImage>() };
+      const layers = graph.getLayers();
+      const { width, height } = graph.getCanvasSize();
+      const active = graph.getActiveFrameId();
+      const parts = new Map<string, unknown[]>(), next = new Map<string, PixelImage>();
+      let changed = seen.current.engine !== engine;
+      for (const frame of graph.getFrames()) {
+        const now: unknown[] = [width, height];
+        for (const l of layers) {
+          const cel = graph.resolveCel(l.id, frame.id);
+          now.push(l.id, l.visible, l.opacity, l.blendMode, l.mask, l.transform.x, l.transform.y, l.transform.scaleX, l.transform.scaleY, l.transform.rotation, l.parentId, l.maskEnabled, l.clip, cel?.offsetX, cel?.offsetY, cel?.opacity, cel?.frameId === active && cel.layerId === l.id && l.type !== "group" ? l.source : cel?.source);
+        }
+        const before = last.parts.get(frame.id);
+        const kept = last.pictures.get(frame.id);
+        parts.set(frame.id, now);
+        if (kept && before?.length === now.length && before.every((v, i) => v === now[i])) next.set(frame.id, kept);
+        else {
+          next.set(frame.id, engine.readFramePixels(frame.id));
+          changed = true;
+        }
+      }
+      changed ||= next.size !== last.pictures.size;
+      seen.current = { engine, parts, pictures: next };
+      if (changed) setPictures(next);
+    };
+    // A brush stroke changes the sprite many times a second; the pictures can follow a moment later.
+    const t = setTimeout(read, seen.current.engine === engine ? 120 : 0);
+    return () => clearTimeout(t);
+  }, [engine, tick]);
+  return pictures;
 }
 
 /** The frames the Timeline plays right now: the Loop tag's, else all of them. */
@@ -57,6 +105,7 @@ export function Timeline() {
   const tall = usePanels((s) => s.layout.timeline !== null);
   const tick = useDocTick(engine);
   const { playing, playheadId, onion, loopTagId, setPlaying, setPlayhead, setOnion, setLoopTag } = useTimeline();
+  const pictures = useFramePictures(engine, tick);
   const { order, tag: loopTag } = useLoopOrder(engine, tick);
   const [editTagId, setEditTagId] = useState<string | null>(null);
   const [msDraft, setMsDraft] = useState<string | null>(null);
@@ -124,7 +173,7 @@ export function Timeline() {
   const icon = "flex h-7 w-7 items-center justify-center rounded border border-panel-border text-ink-dim hover:text-ink disabled:opacity-40";
 
   return (
-    <section aria-label="Timeline" className={cn("flex flex-col border-t border-panel-border bg-panel text-ink", tall ? "h-full" : "max-h-64")}>
+    <section aria-label="Timeline" className={cn("flex flex-col border-t border-panel-border bg-panel text-ink", tall ? "h-full" : "max-h-72")}>
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5">
         <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">Timeline</span>
@@ -181,6 +230,11 @@ export function Timeline() {
         <button type="button" className={btn} onClick={() => engine.addFrame()} title="New empty frame after this one (Alt+N)"><Plus size={12} /> Frame</button>
         <button type="button" className={btn} aria-label="Duplicate frame" title="Copy this frame after it" onClick={() => engine.duplicateFrame(activeId)}><Copy size={12} /> Duplicate</button>
         <button type="button" className={btn} aria-label="Delete frame" title="Delete this frame" disabled={frames.length <= 1} onClick={() => engine.deleteFrame(activeId)}><Trash2 size={12} /></button>
+        <button type="button" className={btn} title="Have AI draw the next frames" onClick={() => {
+          const { layout, change } = usePanels.getState();
+          change({ hidden: layout.hidden.filter((p) => p !== "side"), collapsed: layout.collapsed.filter((s) => s !== "animator") });
+          requestAnimationFrame(() => document.querySelector("[data-section=animator]")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+        }}><Sparkles size={12} /> Animator</button>
         {activeCel?.linkedTo ? (
           <button type="button" className={btn} onClick={() => activeLayerId && engine.unlinkCel(activeLayerId, activeId)} title="Give this cel its own copy of the pixels"><Unlink size={12} /> Unlink cel</button>
         ) : (
@@ -246,7 +300,7 @@ export function Timeline() {
             </div>
           )}
 
-          {/* Frame numbers */}
+          {/* Frames: a picture and a number each */}
           <div className="flex items-center">
             <div className="w-36 shrink-0" />
             {frames.map((f, i) => (
@@ -258,12 +312,15 @@ export function Timeline() {
                 onClick={() => go(i)}
                 title={`Frame ${i + 1} · ${f.durationMs} ms`}
                 className={cn(
-                  "h-6 shrink-0 rounded-sm text-[10px]",
+                  "flex shrink-0 flex-col items-center gap-0.5 rounded-sm py-1 text-[10px]",
                   f.id === activeId ? "bg-accent/25 text-ink" : "text-ink-faint hover:text-ink",
                   playing && f.id === playheadId && "ring-1 ring-accent",
                 )}
                 style={{ width: COL }}
               >
+                <span className="flex items-center justify-center" style={{ width: PICTURE, height: PICTURE }}>
+                  {pictures.has(f.id) && <PixelPreview image={pictures.get(f.id)!} scale={boxScale(pictures.get(f.id)!, PICTURE)} />}
+                </span>
                 {i + 1}
               </button>
             ))}

@@ -1,5 +1,5 @@
-import type { SlotSequence } from "@/core/game";
-import { addSlot, getProject, rememberPalette, saveProject } from "./projects";
+import { slotSpec, type PendingFrames, type SlotSequence } from "@/core/game";
+import { addSlot, getProject, rememberPalette, saveProject, type SpriteSlot } from "./projects";
 
 const KEY = "atelier-review";
 const EVENT = "atelier-review-changed";
@@ -19,6 +19,13 @@ export interface InboxItem {
   prompt: string;
   palette: string[];
   grid: number[][];
+  /** Every frame drawn, and what Keep does with them. `grid` is the first. */
+  frames?: number[][][];
+  mode?: "replace" | "append";
+  /** Keep turns a one-picture sprite into an animated one. */
+  animate?: boolean;
+  /** What was asked for, when that isn't the sprite's own prompt. */
+  about?: string;
   createdAt: string;
 }
 
@@ -65,17 +72,32 @@ export function onInboxChange(fn: () => void): () => void {
  * becomes Changed. A name the project doesn't have yet becomes a new slot.
  * Returns the slot's name, or an error.
  */
-export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "name" | "category" | "width" | "height" | "sequence" | "prompt" | "palette" | "grid">): { name?: string; error?: string } {
+export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "name" | "category" | "width" | "height" | "sequence" | "prompt" | "palette" | "grid"> & Pick<Partial<InboxItem>, "frames" | "mode" | "animate">): { name?: string; error?: string } {
   const project = getProject(item.projectId);
   if (!project) return { error: "That project is gone." };
   const slot = project.slots.find((s) => (item.slotId ? s.id === item.slotId : false)) ?? project.slots.find((s) => s.name === item.name);
   if (slot) {
+    const waiting = slot.pendingFrames ?? [];
+    const { width, height, palette, animate } = item;
+    let art: Partial<SpriteSlot>;
+    if (item.frames?.length) {
+      const step: PendingFrames = { mode: item.mode ?? "replace", width, height, palette, frames: item.frames, ...(animate ? { animate } : {}) };
+      if (step.mode === "append") art = { pendingFrames: [...waiting, step] };
+      else art = { grid: item.grid, palette, pendingGrid: undefined, pendingFrames: [step], width, height };
+      if (step.mode === "replace" || animate) {
+        const spec = slotSpec(slot);
+        const type = animate && spec.type === "fixed" ? ("frames" as const) : spec.type;
+        if (animate) art.sequence = "animation";
+        if (slot.spec || type !== spec.type) art.spec = { ...spec, ...(step.mode === "replace" ? { width, height } : {}), type };
+      }
+    } else if (waiting.length) art = { pendingFrames: [...waiting, { mode: "picture", width, height, palette: palette.length ? palette : slot.palette ?? project.palette, frames: [item.grid] }] };
+    else art = { grid: item.grid, palette: palette.length ? palette : slot.palette, pendingGrid: true };
     const settled = slot.status === "ready" || slot.status === "exported" || slot.status === "changed";
     saveProject({
       ...project,
       slots: project.slots.map((s) =>
         s.id === slot.id
-          ? { ...s, grid: item.grid, palette: item.palette.length ? item.palette : s.palette, prompt: item.prompt || s.prompt, status: settled ? "changed" : "in-progress", pendingGrid: true }
+          ? { ...s, ...art, prompt: item.prompt || s.prompt, status: settled ? "changed" : "in-progress", plan: s.plan === "keep" ? "replace-pixels" : s.plan }
           : s,
       ),
     });

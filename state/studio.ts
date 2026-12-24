@@ -4,9 +4,9 @@
 // A sprite is always a slot in a project; sprites with no project go in the
 // built-in Sandbox project.
 
-import type { Palette } from "@/core";
+import type { EditorEngine, Palette } from "@/core";
 import { gamePalette } from "./game-store";
-import { useEditor } from "./editor-store";
+import { gameSlotEngine, openGameDocs, storeGameArt, useEditor } from "./editor-store";
 import { loadGameArt } from "./persistence";
 import {
   addSlot,
@@ -18,7 +18,7 @@ import {
   type SpriteProject,
   type SpriteSlot,
 } from "./projects";
-import { slotSpec, type HandshakeSprite } from "@/core/game";
+import { gridImage, slotSpec, type HandshakeSprite } from "@/core/game";
 
 export const SANDBOX_ID = "sandbox";
 
@@ -81,6 +81,35 @@ function hexPalette(project: SpriteProject, slot: SpriteSlot): Palette | null {
   return { id: `project-${project.id}`, name: project.name, colors: [...colors], ramps: [] };
 }
 
+/** Put pixels kept on Review onto the sprite, each as one undo step. */
+function applyPending(engine: EditorEngine, slot: SpriteSlot, palette: Palette | null): void {
+  const colors = slot.palette?.length ? slot.palette : palette?.colors;
+  if (slot.pendingGrid && slot.grid?.length && colors) engine.applyIndexGrid(colors, slot.grid);
+  for (const step of slot.pendingFrames ?? []) {
+    if (step.mode === "picture") engine.applyIndexGrid(step.palette, step.frames[0]);
+    else engine.applyFrames({ mode: step.mode, width: step.width, height: step.height, animate: step.animate, images: step.frames.map((g) => gridImage(g, step.palette, step.width, step.height)) });
+  }
+}
+
+/**
+ * Put kept pixels on a sprite without opening it, so an export right after
+ * Keep sends the new art. Does nothing when none are waiting.
+ */
+export async function settlePending(projectId: string, name: string): Promise<void> {
+  const project = getProject(projectId);
+  const slot = project?.slots.find((s) => s.name === name);
+  if (!project || !slot || !(slot.pendingGrid || slot.pendingFrames?.length) || slotSpec(slot).type === "code") return;
+  const handshake = project.game ? await loadHandshake(projectId) : null;
+  const palette = handshake ? gamePalette(project, handshake) : hexPalette(project, slot);
+  const open = openGameDocs().find((d) => d.projectId === projectId && d.slot === name)?.engine;
+  const engine = open ?? (await gameSlotEngine({ projectId, slot: name, spec: slotSpec(slot), palette, coded: handshake?.sprites.find((s) => s.name === name), allCoded: handshake?.sprites ?? [] }));
+  applyPending(engine, slot, palette);
+  await storeGameArt(engine);
+  if (!open) engine.destroy();
+  const fresh = getProject(projectId);
+  if (fresh) saveProject({ ...fresh, slots: fresh.slots.map((s) => (s.id === slot.id ? { ...s, pendingGrid: undefined, pendingFrames: undefined } : s)) });
+}
+
 /**
  * Open a slot's sprite in the editor: its open tab, else its saved art, else a
  * new document from the game's coded pixels or the slot's planned pixels.
@@ -103,9 +132,9 @@ export async function openStudioSprite(projectId: string, name: string): Promise
   const docId = await editor.openGameSlot({ projectId, slot: name, spec, palette, coded, allCoded: handshake?.sprites ?? [] });
   // A planned or AI-drafted slot carries palette-index pixels: start from them.
   // Pixels kept on the Review page go onto the sprite the next time it opens, as one undo step.
-  if (slot.grid?.length && palette && (slot.pendingGrid || (!hadArt && !coded && slot.plan !== "replace-empty"))) {
-    useEditor.getState().engine?.applyIndexGrid(slot.palette?.length && slot.pendingGrid ? slot.palette : palette.colors, slot.grid);
-  }
+  const engine = useEditor.getState().engine;
+  if (engine && slot.grid?.length && palette && !slot.pendingGrid && !hadArt && !coded && slot.plan !== "replace-empty") engine.applyIndexGrid(palette.colors, slot.grid);
+  if (engine) applyPending(engine, slot, palette);
   const fresh = getProject(projectId);
   if (fresh) {
     saveProject({
@@ -116,6 +145,7 @@ export async function openStudioSprite(projectId: string, name: string): Promise
               ...s,
               docId,
               pendingGrid: undefined,
+              pendingFrames: undefined,
               status: s.status === "in-game-code" || s.status === "planned" ? "in-progress" : s.status,
               plan: s.plan === "keep" ? "replace-pixels" : s.plan,
             }

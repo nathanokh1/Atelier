@@ -1,10 +1,10 @@
 ---
 title: Find and organize sprites
-summary: Search, filter and decide which sprites Atelier replaces.
+summary: Look closely at a sprite, see its frames, and change several at once.
 section: Make art
 order: 1
-minutes: 3
-tags: library, search, filter, status, labels, category, archive, replace, keep in game code
+minutes: 5
+tags: library, search, filter, status, labels, category, archive, replace, details, preview, list, grid, select, multiple, bulk, undo, keep in game code
 ---
 The Library lists every sprite in a project.
 
@@ -18,7 +18,21 @@ Types say how the game uses the art. [Sprite types](/help/sprite-types) explains
 
 ![Filtering by 9-Slice](/learn/shots/library-filter.jpg)
 
-## 3. Decide what happens to each sprite
+## 3. Look closely at one
+
+Click a sprite's picture once. It plays, and you see every frame, its size, its type and its prompt. Click a frame to stop on it.
+
+![A sprite's details](/learn/shots/library-details.jpg)
+
+**Open in editor** takes you to the drawing. A double-click on the picture goes straight there.
+
+## 4. See the frames side by side
+
+**List** shows each sprite with its first four frames. **+2** means there are two more, and clicking it shows them all.
+
+![The List view](/learn/shots/library-list.jpg)
+
+## 5. Decide what happens to each sprite
 
 Use the menu at the bottom of a card.
 
@@ -30,6 +44,23 @@ Use the menu at the bottom of a card.
 | Ready to export | It's finished. Send it with the next export. |
 
 ![The plan menu on a card](/learn/shots/library-plan.jpg)
+
+## 6. Change several at once
+
+Tick the box on each sprite, or tick one and **Shift-click** another to take everything in between. **Select all** takes every sprite you can see.
+
+![Several sprites selected](/learn/shots/library-select.jpg)
+
+| Button | What it does |
+| --- | --- |
+| Update with AI | Redraws them all from one prompt. See [Draw with AI](/help/draw-with-ai). |
+| Mark Ready, Back to In progress | Decides what goes out with the next export |
+| Add label, Remove label | Sorts them |
+| Add to prompts | Adds the same words to each one's prompt |
+| Export only these | Opens Export with only these ticked |
+| Archive | Hides them |
+
+A message says what changed, with an **Undo** button.
 
 ## What the statuses mean
 

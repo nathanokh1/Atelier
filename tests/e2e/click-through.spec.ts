@@ -30,7 +30,7 @@ const EXCEPTIONS: { name: string | RegExp; reason: string }[] = [
   { name: /^Archive /, reason: "Hides the sprite for the rest of the run; Library archive/restore is checked on its own below." },
   { name: "Open file", reason: "Opens the OS file picker, which a headless browser can't show. Same picker as Load handshake file." },
   { name: /^Choose /, reason: "Link folder opens the OS folder picker (showDirectoryPicker), which a headless browser can't show. Seeded with a handshake file instead. The folder flow has its own tests in connect-game.spec.ts." },
-  { name: /^Move (Sprite|Preview|Palette|Layers|Draft from a prompt)$/, reason: "A drag handle: a plain click has nothing to do. Dragging and its arrow keys are tested in panels.spec.ts." },
+  { name: /^Move (Sprite|Preview|Palette|Layers|Animator|Draft from a prompt)$/, reason: "A drag handle: a plain click has nothing to do. Dragging and its arrow keys are tested in panels.spec.ts." },
   { name: "Reset to default", reason: "Already the default here. Tested in panels.spec.ts." },
 ];
 
@@ -148,8 +148,8 @@ test("a sprite archives and restores from the Library", async ({ page }) => {
 });
 
 async function open(page: Page, path: string) {
-  // A panel folded by the last click must not hide the next control.
-  await page.evaluate(() => localStorage.removeItem("atelier-panels")).catch(() => undefined);
+  // A panel folded or a view switched by the last click must not hide the next control.
+  await page.evaluate(() => { localStorage.removeItem("atelier-panels"); localStorage.removeItem("atelier-library-layout"); }).catch(() => undefined);
   await page.goto(path);
   await page.waitForLoadState("networkidle").catch(() => undefined);
   await page.waitForTimeout(path.includes("/sprite/") ? 2500 : 600);

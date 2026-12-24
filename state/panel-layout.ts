@@ -10,7 +10,7 @@ export const PANELS = ["nav", "tools", "side", "timeline"] as const;
 export type PanelId = (typeof PANELS)[number];
 export const PANEL_LABEL: Record<PanelId, string> = { nav: "Project menu", tools: "Tools", side: "Sprite panels", timeline: "Timeline" };
 
-export const SECTIONS = ["sprite", "preview", "palette", "layers", "draft"] as const;
+export const SECTIONS = ["sprite", "preview", "palette", "layers", "animator", "draft"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
 export interface PanelLayout {
@@ -38,13 +38,13 @@ export const LIMITS = {
 export const toolColumns = (width: number) => Math.max(1, Math.round((width - 12) / 44));
 export const snapTools = (width: number) => 12 + 44 * toolColumns(width);
 
-export const DEFAULT_LAYOUT: PanelLayout = { nav: 208, tools: 56, side: 288, timeline: null, hidden: [], order: [...SECTIONS], collapsed: ["draft"], heights: {} };
+export const DEFAULT_LAYOUT: PanelLayout = { nav: 208, tools: 56, side: 288, timeline: null, hidden: [], order: [...SECTIONS], collapsed: ["animator", "draft"], heights: {} };
 
 export const PRESETS: { name: string; hint: string; layout: PanelLayout }[] = [
   { name: "Default", hint: "How Atelier comes", layout: DEFAULT_LAYOUT },
   { name: "Big canvas", hint: "Just the tools and your sprite", layout: { ...DEFAULT_LAYOUT, hidden: ["nav", "side", "timeline"] } },
-  { name: "Animation", hint: "Tall Timeline, large preview", layout: { ...DEFAULT_LAYOUT, side: 340, timeline: 240, hidden: ["nav"], order: ["preview", "sprite", "palette", "layers", "draft"], heights: { preview: 260 } } },
-  { name: "Color and layers", hint: "Wide palette and layers on top", layout: { ...DEFAULT_LAYOUT, side: 400, order: ["palette", "layers", "preview", "sprite", "draft"] } },
+  { name: "Animation", hint: "Tall Timeline, large preview", layout: { ...DEFAULT_LAYOUT, side: 340, timeline: 240, hidden: ["nav"], order: ["preview", "animator", "sprite", "palette", "layers", "draft"], collapsed: ["draft"], heights: { preview: 260 } } },
+  { name: "Color and layers", hint: "Wide palette and layers on top", layout: { ...DEFAULT_LAYOUT, side: 400, order: ["palette", "layers", "preview", "sprite", "animator", "draft"] } },
 ];
 
 export interface SavedLayout {

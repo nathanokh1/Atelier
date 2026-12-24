@@ -458,6 +458,7 @@ export const useGame = create<GameState>((set, get) => {
         for (const slot of project.slots) {
           if (slot.archived || !exportableStatus(slot.status) || slotSpec(slot).type === "code") continue;
           if (opts?.skip?.includes(slot.name)) continue;
+          if (slot.pendingGrid || slot.pendingFrames?.length) await (await import("./studio")).settlePending(project.id, slot.name);
           const snap = await gameArtSnapshot(project.id, slot.name);
           if (!snap) {
             problems.push({ slot: slot.name, errors: ["No art drawn yet"] });

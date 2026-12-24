@@ -1,5 +1,7 @@
 import {
   AddFrameCommand,
+  InsertFrameCommand,
+  SetCelSourceCommand,
   AddLayerWithCelsCommand,
   CompositeCommand,
   SetSequencesCommand,
@@ -9,6 +11,7 @@ import {
   SetFrameDurationCommand,
   SetTagsCommand,
   AddLayerCommand,
+  type Command,
   CommandBus,
   DeleteLayerCommand,
   GroupLayersCommand,
@@ -1514,6 +1517,52 @@ export class EditorEngine {
     );
     this.history.clear();
     this.renderer?.fitToView();
+  }
+
+  /**
+   * Put drawn frames on the sprite as one undo step. "append" adds them after
+   * the last frame; "replace" makes them all of its frames. A sprite with one
+   * plain layer is drawn on; with more, the drawing gets a layer of its own and
+   * a replace hides the rest, so nothing drawn by hand is lost.
+   */
+  applyFrames(opts: { mode: "replace" | "append"; images: PixelImage[]; width: number; height: number; animate?: boolean }): void {
+    if (this.graph.getKind() !== "sprite" || !opts.images.length) return;
+    const append = opts.mode === "append";
+    const label = append ? `Add ${opts.images.length} ${opts.images.length === 1 ? "frame" : "frames"}` : "New version";
+    const sources = opts.images.map((image) => writePixelSource(image));
+    const frames = [...this.graph.getFrames()];
+    const lastMs = frames[frames.length - 1].durationMs;
+    const layers = this.graph.getLayers().filter((l) => l.type !== "group");
+    const only = layers[0];
+    const plain = layers.length === 1 && only.type === "raster" && only.visible && !only.locked && only.opacity === 1 && !only.mask && !only.transform.x && !only.transform.y;
+    const cmds: Command[] = [];
+    const size = this.graph.getCanvasSize();
+    const resized = !append && (size.width !== opts.width || size.height !== opts.height);
+    if (resized) cmds.push(new SetCanvasSizeCommand({ width: opts.width, height: opts.height }));
+    const game = this.graph.getMeta().game;
+    if (game && (resized || (opts.animate && game.spec.type === "fixed"))) {
+      cmds.push(new SetGameMetaCommand({ ...game, spec: { ...game.spec, ...(resized ? { width: opts.width, height: opts.height } : {}), type: opts.animate && game.spec.type === "fixed" ? "frames" : game.spec.type } }));
+    }
+    let layerId = only?.id;
+    if (!plain) {
+      const layer = this.graph.createRasterLayer(append ? "Animator" : "New version", writePixelSource(createImage(opts.width, opts.height)), { x: 0, y: 0 });
+      layerId = layer.id;
+      cmds.push(new AddLayerCommand(layer));
+      const shown = layers.filter((l) => l.visible).map((l) => l.id);
+      if (!append && shown.length) cmds.push(new SetLayersPropsCommand(shown, { visible: false }, label));
+      // On the frames that were there, the new layer starts empty.
+      if (append) for (const frame of frames) cmds.push(new SetCelSourceCommand(layerId, frame.id, null));
+    }
+    const kept = append ? frames.length : Math.min(frames.length, sources.length);
+    // Random, not the time: two results can go on within the same millisecond.
+    const stamp = Math.random().toString(36).slice(2);
+    if (!append) for (let i = 0; i < kept; i++) cmds.push(new SetCelSourceCommand(layerId, frames[i].id, sources[i]));
+    sources.slice(append ? 0 : kept).forEach((source, i) => {
+      cmds.push(new InsertFrameCommand({ id: `frame_${stamp}_${i}`, durationMs: lastMs }, kept + i, layerId, source));
+    });
+    if (!append) for (const frame of frames.slice(kept)) cmds.push(new DeleteFrameCommand(frame.id));
+    this.bus.dispatch(new CompositeCommand(cmds, label));
+    if (resized) this.renderer?.fitToView();
   }
 
   /**

@@ -5,6 +5,8 @@ import { agentUrl } from "@/core/desktop";
 import Link from "next/link";
 import type { SlotSequence } from "@/core/game";
 import { PixelBox } from "@/components/home/PixelBox";
+import { PlayingSprite } from "./Frames";
+import { resultArt } from "./RedrawForm";
 import { getProject } from "@/state/projects";
 import { keepInLibrary, loadInbox, onInboxChange, removeFromInbox, type InboxItem } from "@/state/review-inbox";
 import { studioPath } from "@/state/studio";
@@ -43,7 +45,7 @@ function asCard(a: AgentItem, palette: string[]): Card {
 
 /**
  * The project's Review page (NOK-395): one inbox for every AI-made sprite,
- * from Generate, the editor's Draft and agents over MCP. Keep puts it in the
+ * from Generate, a sprite's details, Animator, the editor's Draft and agents over MCP. Keep puts it in the
  * Library as In progress; Discard drops it. Nothing AI-made reaches the
  * Library, or an export, without passing here.
  */
@@ -108,14 +110,21 @@ export function ReviewView({ projectId }: { projectId: string }) {
     }
   };
 
+  // The newest drawing of each sprite. Older ones stay, so nothing is lost by keeping all.
+  const newest = cards.filter((c, i) => c.item.grid.length && cards.findIndex((o) => o.item.grid.length && o.item.name === c.item.name) === i);
+  const keepAll = async () => {
+    for (const card of newest) await decide(card, true);
+  };
+
   return (
     <div className="mx-auto max-w-5xl p-5">
       <div className="flex items-baseline gap-3">
         <h1 className="text-xl font-bold">Review</h1>
         <span className="text-sm text-ink-faint">{cards.length} waiting</span>
+        {newest.length > 1 && <button type="button" title="Keeps the newest drawing of each sprite" onClick={() => void keepAll()} className="ml-auto rounded-lg bg-[#ffb38a] px-3 py-1.5 text-sm font-semibold text-black">Keep all {newest.length}</button>}
       </div>
       <p className="mt-1 text-sm text-ink-dim">
-        Everything AI makes for {project?.name ?? "this project"} waits here first: Generate, Draft from a prompt in the editor, and agents over MCP.
+        Everything AI makes for {project?.name ?? "this project"} waits here first: Generate, Regenerate, Animator, Draft from a prompt, and agents over MCP.
         Keep puts it in the Library as In progress. Discard drops it.
       </p>
       <p className="mt-1 text-xs text-ink-faint">
@@ -143,11 +152,15 @@ export function ReviewView({ projectId }: { projectId: string }) {
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((card) => (
             <article key={card.key} className="flex gap-3 rounded-xl border border-panel-border bg-panel p-3" aria-label={`Review ${card.item.name}`}>
-              <PixelBox width={card.item.width} height={card.item.height} grid={card.item.grid.length ? card.item.grid : undefined} palette={card.item.palette} label={`${card.item.name} draft`} max={72} />
+              {card.item.frames && card.item.frames.length > 1 ? (
+                <div className="shrink-0"><PlayingSprite art={resultArt(null, card.item)} label={`${card.item.name} draft`} maxW={72} maxH={72} /></div>
+              ) : (
+                <PixelBox width={card.item.width} height={card.item.height} grid={card.item.grid.length ? card.item.grid : undefined} palette={card.item.palette} label={`${card.item.name} draft`} max={72} />
+              )}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold">{card.item.name}</div>
-                <p className="text-xs text-ink-faint">{card.item.source} · {card.item.width}×{card.item.height} · {new Date(card.item.createdAt).toLocaleString()}</p>
-                <p className="mt-1 line-clamp-2 text-xs text-ink-dim">{card.note || card.item.prompt}</p>
+                <p className="text-xs text-ink-faint">{card.item.source} · {card.item.width}×{card.item.height}{card.item.frames && card.item.frames.length > 1 ? ` · ${card.item.frames.length}${card.item.mode === "append" ? " more" : ""} frames` : ""} · {new Date(card.item.createdAt).toLocaleString()}</p>
+                <p className="mt-1 line-clamp-2 text-xs text-ink-dim">{card.note || card.item.about || card.item.prompt}</p>
                 <div className="mt-2 flex gap-2">
                   <button type="button" className="rounded bg-[#ffb38a] px-2 py-1 text-xs font-semibold text-black" aria-label={`${card.item.grid.length ? "Keep" : "Dismiss"} ${card.item.name}`} onClick={() => void decide(card, true)}>
                     {card.item.grid.length ? "Keep" : "Dismiss"}

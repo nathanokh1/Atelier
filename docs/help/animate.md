@@ -1,14 +1,14 @@
 ---
 title: Animate a sprite
-summary: Add frames, use onion skin and play the result.
+summary: Add frames yourself or with AI, use onion skin and play the result.
 section: Make art
 order: 4
-minutes: 5
-tags: animation, frames, timeline, onion skin, tags, sequences, upgrades, duration, cel, play
+minutes: 6
+tags: animation, frames, timeline, onion skin, tags, sequences, upgrades, duration, cel, play, animator, ai frames
 ---
 ## 1. Find the Timeline
 
-It's under the canvas. Each column is a frame, and a filled dot means that frame has pixels.
+It's under the canvas. Each column is a frame, with a picture of it on top. A filled dot means that layer has pixels on that frame.
 
 ![The Timeline](/learn/shots/animate-timeline.jpg)
 
@@ -30,7 +30,15 @@ Press **Enter** to play or stop. Use **,** and **.** to step through frames.
 
 **+ Tag** names a group of frames, such as "spin". The **Loop** menu then plays just that group.
 
-## 6. Check Sequences
+## 6. Let AI draw the next frames
+
+Click **Animator** on the Timeline. Say what the sprite should do and how many new frames you want, then click **Make frames**. It needs [an AI key](/help/add-your-ai-key).
+
+![Animator](/learn/shots/animate-animator.jpg)
+
+**Keep** adds them after your last frame. **Undo** takes them off again.
+
+## 7. Check Sequences
 
 **Sequences** shows every animation, upgrade and state side by side, and lists exactly what export will write. Use **New sequence** to add an upgrade, such as a stronger version of a character built on extra layers.
 
