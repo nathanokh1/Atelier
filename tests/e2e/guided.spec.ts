@@ -101,3 +101,61 @@ test("Suggest: a thin guide, ideas that are saved, a bad answer, and none at all
   await page.getByRole("button", { name: "Suggest with a note" }).click();
   await expect(page.getByLabel("A note for the AI (optional)")).toBeFocused();
 });
+
+test("Choose: AI's picks, prices, the limit, and Start makes the lines", async ({ page }) => {
+  await fakeAsk(page, [{ ideas: [
+    { name: "Coin", group: "Money", sprite: "coin", stat: "Coin value", tiers: [{ from: 0, look: "as it is" }, { from: 10, look: "silver" }, { from: 25, look: "add a frost ring" }] },
+    { name: "Ball", group: "Ball", sprite: "ball", stat: "Ball speed", tiers: [{ from: 0, look: "as it is" }, { from: 10, look: "forked tail" }] },
+    IDEAS.ideas[1],
+  ] }]);
+  const project = await demo(page);
+  await page.goto(`${project}/upgrades/guided`);
+  await page.getByRole("button", { name: /^Suggest ideas/ }).click();
+  await page.getByRole("button", { name: "Next: choose and see cost" }).click();
+  await expect(page.getByRole("heading", { name: "2 lines, 3 steps" })).toBeVisible();
+  const coin = page.getByRole("region", { name: "Coin", exact: true }), ball = page.getByRole("region", { name: "Ball", exact: true });
+  await expect(coin.getByLabel("T2 method")).toHaveValue("recolor");
+  await expect(coin.getByLabel("T3 method")).toHaveValue("add-on");
+  await expect(coin.getByLabel("T3 method").locator("option:checked")).toHaveText("Add-on (AI pick)");
+  // Off by default: AI doesn't pick Redraw by itself.
+  await expect(ball).toContainText("T2 Recolor");
+  await page.getByLabel("AI may pick Redraw by itself").check();
+  await expect(ball).toContainText("T2 Redraw with AI");
+
+  // A sprite from the Library makes the add-on free.
+  await expect(coin.getByText(/3 steps|2 steps · under/)).toBeVisible();
+  await coin.getByLabel("T3 add-on").selectOption({ label: "ball, free" });
+  await expect(coin.getByText("2 steps · free")).toBeVisible();
+  await expect(coin.getByLabel("T3 method").locator("option:checked")).toHaveText("Add-on");
+
+  // Levels that can't work hold Start back.
+  await coin.getByLabel("T3 level").fill("5");
+  await expect(page.getByText("T3 has to start after level 10, where T2 starts.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await coin.getByLabel("T3 level").fill("30");
+  await coin.getByLabel("T2 look").fill("cold silver");
+
+  // Nothing left this month: it says so, and offers a way out.
+  await page.evaluate(() => { const ai = JSON.parse(localStorage.getItem("atelier-ai")!); localStorage.setItem("atelier-ai", JSON.stringify({ ...ai, spentCents: 1000 })); });
+  await page.reload();
+  await expect(page.getByText(/more than you have left this month/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start anyway" })).toBeEnabled();
+  await page.getByRole("button", { name: /^Switch 1 tier to Recolor/ }).click();
+  await expect(page.getByText(/more than you have left this month/)).toHaveCount(0);
+
+  // No starting art: parked, unless you add it.
+  const comet = page.getByRole("region", { name: "Comet trail" });
+  await comet.getByRole("button", { name: "Add, draw T1 first" }).click();
+  await expect(comet.getByText("Drawn with AI first")).toBeVisible();
+  await comet.getByRole("button", { name: "Park until the game has art" }).click();
+  await expect(comet.getByText(/^Parked: it has no starting art/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByRole("region", { name: "The list" })).toContainText("0 of 3 done");
+  await expect(page.getByRole("listitem").filter({ hasText: "Parked until the game has art" })).toHaveCount(2);
+  const saved = await stored(page);
+  expect(saved.upgrades.map((l: { name: string }) => l.name)).toEqual(["Coin", "Ball"]);
+  expect(saved.upgrades[0].tiers.map((t: { from: number; look?: string }) => [t.from, t.look])).toEqual([[0, "as it is"], [10, "cold silver"], [30, "add a frost ring"]]);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "The list" })).toContainText("0 of 3 done");
+});

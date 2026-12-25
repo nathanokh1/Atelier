@@ -17,7 +17,7 @@ const BTN = "rounded-lg border border-panel-border bg-panel-sunken px-3 py-1.5 t
 const FROM = "AI, for Guided upgrades";
 
 /** Step 1: one text call reads the project and comes back with ideas to tick. Nothing is drawn. */
-export function Suggest({ projectId, run }: { projectId: string; run?: GuidedRun }) {
+export function Suggest({ projectId, run, onNext }: { projectId: string; run?: GuidedRun; onNext: () => void }) {
   const [source, setSource] = useState<IdeaSource | null>(null);
   const [guide, setGuide] = useState<GameGuide | null>(null);
   const [note, setNote] = useState(run?.note ?? "");
@@ -129,11 +129,14 @@ export function Suggest({ projectId, run }: { projectId: string; run?: GuidedRun
         ) : ideas.length ? (
           <section aria-label="Ideas">
             <h2 className="font-semibold">{ideas.length} {ideas.length === 1 ? "idea" : "ideas"} for {source?.game ?? "your game"}</h2>
-            <p className="text-xs text-ink-dim">Tick the ones you want. Your ticks are saved.</p>
+            <p className="text-xs text-ink-dim">Tick the ones you want. You can edit everything on the next step.</p>
             <div className="mt-3 space-y-2">
               {ideas.map((idea) => <Idea key={idea.id} idea={idea} on={Boolean(run?.picks.some((p) => p.idea === idea.id))} onToggle={() => changeRun(projectId, (r) => togglePick(r, idea.id))} />)}
             </div>
-            <p className="mt-3 text-sm text-ink-dim">{picked} of {ideas.length} picked</p>
+            <div className="mt-3 flex items-center gap-3">
+              <p className="text-sm text-ink-dim">{picked} of {ideas.length} picked</p>
+              <button type="button" disabled={!picked} onClick={onNext} className={cn(PRIMARY, "ml-auto")}>Next: choose and see cost</button>
+            </div>
           </section>
         ) : run ? (
           <div className="rounded-xl border border-panel-border bg-panel p-8 text-center text-sm">

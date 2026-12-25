@@ -13,7 +13,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/slice1.test.ts tests/game.test.ts tests/handshake.test.ts tests/agent-store.test.ts tests/sprite-sheet.test.ts tests/projects.test.ts tests/timeline.test.ts tests/sequences.test.ts tests/review.test.ts tests/help.test.ts tests/guide.test.ts tests/desktop-tools.test.ts tests/ai-eval.test.ts tests/panel-layout.test.ts tests/redraw.test.ts tests/upgrades.test.ts tests/guided.test.ts tests/guided-ideas.test.ts",
+    "test": "tsx --test tests/slice1.test.ts tests/game.test.ts tests/handshake.test.ts tests/agent-store.test.ts tests/sprite-sheet.test.ts tests/projects.test.ts tests/timeline.test.ts tests/sequences.test.ts tests/review.test.ts tests/help.test.ts tests/guide.test.ts tests/desktop-tools.test.ts tests/ai-eval.test.ts tests/panel-layout.test.ts tests/redraw.test.ts tests/upgrades.test.ts tests/guided.test.ts tests/guided-ideas.test.ts tests/guided-methods.test.ts",
     "test:e2e": "playwright test",
     "learn:shots": "LEARN_SHOTS=1 playwright test tutorials",
     "eval:ai": "tsx scripts/ai-eval/run.ts"
