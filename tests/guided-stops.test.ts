@@ -28,7 +28,7 @@ async function begin(id: string, ideas: GuidedIdea[], also: (r: import("../core/
   store.set("atelier-ai", JSON.stringify({ anthropicKey: "sk-ant-fake", model: "haiku", monthlyCap: 10, spentCents: 0 }));
   calls = 0;
   answer = "good";
-  saveProject(normalizeProject({ id, name: "Pop", palette: ["#800000", "#004000", "#ff0000"], slots: [{ id: `${id}-s`, name: "spark", category: "Item", width: 2, height: 2, plan: "new", sequence: "fixed", ...pixels("#800000") }] }, () => "x"));
+  saveProject(normalizeProject({ id, name: "Pop", palette: ["#800000", "#004000", "#ff0000"], slots: [{ id: `${id}-s`, name: "spark", category: "Item", width: 2, height: 2, plan: "new", sequence: "still", ...pixels("#800000") }] }, () => "x"));
   changeRun(id, (r) => also(withIdeas(r, ideas)));
   await startRun(id);
   const run = () => peekRun(id)!;
