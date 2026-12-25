@@ -497,7 +497,7 @@ test("upgrade-tiers", async ({ page }) => {
 test("guided-upgrades", async ({ page }) => {
   await fakeAi(page, true);
   const answer = { ideas: [
-    { name: "Coin", group: "Money", sprite: "coin", stat: "Coin value", tiers: [{ from: 0, look: "plain gold" }, { from: 10, look: "silver" }, { from: 25, look: "bright red" }] },
+    { name: "Coin", group: "Money", sprite: "coin", stat: "Coin value", tiers: [{ from: 0, look: "plain gold" }, { from: 10, look: "silver", colors: { "#ffe27a": "#8d93a8", "#ffb347": "#4a4f66" } }, { from: 25, look: "bright red", colors: { "#ffe27a": "#ff5d73", "#ffb347": "#b8324f" } }] },
     { name: "Ball", group: "Ball", sprite: "ball", stat: "Ball power", tiers: [{ from: 0, look: "plain" }, { from: 10, look: "darker" }] },
     { name: "Comet trail", group: "Ball", sprite: "comet", stat: "Ball speed", tiers: [{ from: 0, look: "short" }, { from: 10, look: "longer" }] },
   ] };
@@ -516,6 +516,7 @@ test("guided-upgrades", async ({ page }) => {
   await start.click();
   const step = page.getByRole("region", { name: "This step" });
   await expect(step.getByRole("group", { name: /beside T1$/ })).toBeVisible();
+  await expect(step.getByText("Change any of them.", { exact: false })).toBeVisible();
   await shot(page, "guided-step", page.getByRole("button", { name: "Keep and go to next" }));
   await page.getByRole("button", { name: "Keep and go to next" }).click();
   await expect(page.getByRole("region", { name: "The list" })).toContainText("Coin T2 · kept");

@@ -59,7 +59,7 @@ test("Suggest: a thin guide, ideas that are saved, a bad answer, and none at all
   const asked = await fakeAsk(page, [{ upgrades: "Each tier adds one spark.", colors: "Bright on dark.", style: "Not asked for." }, IDEAS, "Couldn't read the ideas. Try again.", { ideas: [{ odd: true }] }, { ideas: [] }]);
   const project = await demo(page);
   await page.goto(`${project}/upgrades`);
-  await page.getByRole("link", { name: "Guided upgrades" }).click();
+  await page.getByRole("link", { name: "Suggest upgrade ideas" }).click();
   await page.waitForURL("**/upgrades/guided");
   await expect(page.getByText("This month: $10.00 left of $10")).toBeVisible();
   await expect(page.getByText("7 sprites: sizes, animations, tiers you already have")).toBeVisible();

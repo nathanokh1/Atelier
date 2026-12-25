@@ -50,7 +50,7 @@ export function BesideParent({ projectId, item, size = 100, from, actions = true
   };
   const redo = () => { if (getProject(projectId)) router.push(`${studioPath(projectId, "upgrades", before.line.id)}?tier=${before.tier}`); };
   return (
-    <div className="w-full space-y-2 border-t border-panel-border pt-2" role="group" aria-label={`${item.name} beside ${before.label}`}>
+    <div className={`w-full space-y-2 pt-2 ${actions ? "border-t border-panel-border" : ""}`} role="group" aria-label={`${item.name} beside ${before.label}`}>
       <div className="flex items-end justify-center gap-4 text-center text-[11px] text-ink-faint">
         {over ? <div className="relative"><PixelPreview image={now} scale={scale} /><div className="absolute left-0 top-0 opacity-50"><PixelPreview image={was} scale={scale} className="!bg-none" /></div></div> : (
           <><div><PixelPreview image={was} scale={scale} />{before.label}</div><div><PixelPreview image={now} scale={scale} />{tierLabel(before.line, before.tier)}, new</div></>
