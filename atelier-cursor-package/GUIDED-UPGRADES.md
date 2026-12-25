@@ -33,7 +33,7 @@ Mockups: `mockups/guided-upgrades/` (PNGs plus `source/*.dc.html`). Live canvas 
 
 | Card | What |
 |---|---|
-| NOK-435 Guided 0 | Quality test (Nathan, manual). Blocks the rest. |
+| NOK-435 Guided 0 | Quality test (Nathan, manual). Its verdict sets the Redraw switch in Guided 3. Guided 1 and 2 can be built meanwhile. |
 | NOK-436 Guided 1 | Saved run: ideas, picks, the list, step states, interrupted marker, `look` text on tiers. |
 | NOK-437 Guided 2 | Suggest screen and prompt, thin-guide check, no-art flag. |
 | NOK-438 Guided 3 | Choose screen, method picker, estimate, monthly limit, Start. |
