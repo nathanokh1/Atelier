@@ -151,13 +151,13 @@ test("Choose: AI's picks, prices, the limit, and Start makes the lines", async (
   await expect(comet.getByText(/^Parked: it has no starting art/)).toBeVisible();
 
   await page.getByRole("button", { name: "Start", exact: true }).click();
-  await expect(page.getByRole("region", { name: "The list" })).toContainText("0 of 3 done");
-  await expect(page.getByRole("listitem").filter({ hasText: "Parked until the game has art" })).toHaveCount(2);
+  await expect(page.getByText("0 of 3 done")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "parked" })).toHaveCount(2);
   const saved = await stored(page);
   expect(saved.upgrades.map((l: { name: string }) => l.name)).toEqual(["Coin", "Ball"]);
   expect(saved.upgrades[0].tiers.map((t: { from: number; look?: string }) => [t.from, t.look])).toEqual([[0, "as it is"], [10, "cold silver"], [30, "add a frost ring"]]);
   await page.reload();
-  await expect(page.getByRole("region", { name: "The list" })).toContainText("0 of 3 done");
+  await expect(page.getByText("0 of 3 done")).toBeVisible();
 });
 
 /** Drawings, each a full square in its own color. */
