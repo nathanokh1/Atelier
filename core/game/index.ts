@@ -3,6 +3,7 @@ export * from "./redraw";
 export * from "./upgrades";
 export * from "./guided";
 export * from "./guided-ideas";
+export * from "./guided-methods";
 export * from "./guide";
 export * from "./sprite-list";
 export * from "./draw-request";

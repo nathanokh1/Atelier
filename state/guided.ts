@@ -3,9 +3,11 @@
 // A project's guided run (core/game/guided.ts). It lives on the project, so it
 // is saved the moment anything changes and comes back after a restart.
 
-import { applyPick, buildSteps, markInterrupted, newRun, type GuidedPick, type GuidedRun, type GuidedTier, type ListItem, type UpgradeRow } from "@/core/game";
-import { getProject, newId, saveProject, type SpriteProject } from "./projects";
-import { createLine, hasLook, lineOf, readUpgrades } from "./upgrades";
+import { applyPick, buildSteps, markInterrupted, newRun, type GuidedRun, type GuidedTier, type ListItem, type UpgradeRow } from "@/core/game";
+import { NEW_SIZE, hasPixels, pricer, spriteFor } from "./guided-plan";
+import { getProject, newId, saveProject } from "./projects";
+import { createStudioSprite } from "./studio";
+import { createLine, lineOf, readUpgrades } from "./upgrades";
 
 /** Runs with a drawing under way in this window. Anything else marked as drawing never came back. */
 const live = new Set<string>();
@@ -36,22 +38,27 @@ export function removeRun(projectId: string): void {
   saveProject(rest);
 }
 
-const spriteOf = (project: SpriteProject, run: GuidedRun, pick: GuidedPick) => {
-  const name = run.ideas.find((i) => i.id === pick.idea)?.sprite;
-  return project.slots.find((s) => s.name === name && !s.archived);
-};
-
-/** Start: picks become upgrade lines, and the lines become the list. */
-export async function startRun(projectId: string, cents: (item: ListItem, tier: GuidedTier, row: UpgradeRow) => number): Promise<GuidedRun | undefined> {
+/**
+ * Start: picks become upgrade lines, and the lines become the list. Art that is
+ * already drawn stays. `cents` prices a step; without it, today's AI prices.
+ */
+export async function startRun(projectId: string, cents?: (item: ListItem, tier: GuidedTier, row: UpgradeRow) => number): Promise<GuidedRun | undefined> {
   const run = peekRun(projectId);
   if (!run?.picks.length) return run;
   const lines = new Map<string, string>();
   for (const pick of run.picks) {
     const project = getProject(projectId);
-    const slot = project && spriteOf(project, run, pick);
     const idea = run.ideas.find((i) => i.id === pick.idea)!;
-    if (!slot || pick.noArt === "park") continue;
-    const line = lineOf(project, slot.id) ?? (await createLine(projectId, { slotId: slot.id, name: idea.name, group: idea.group, drivenBy: pick.drivenBy, max: pick.max }));
+    if (!project || pick.noArt === "park") continue;
+    let slot = spriteFor(project, run, pick);
+    if (!slot) {
+      if (pick.noArt !== "draw") continue;
+      // Nothing to draw T1 on yet, so it gets an empty sprite.
+      slot = createStudioSprite({ name: idea.sprite, width: NEW_SIZE, height: NEW_SIZE, category: "Effect", projectId }).slot;
+      const { name } = slot;
+      changeRun(projectId, (r) => ({ ...r, ideas: r.ideas.map((i) => (i.id === idea.id ? { ...i, sprite: name } : i)) }));
+    }
+    const line = lineOf(getProject(projectId), slot.id) ?? (await createLine(projectId, { slotId: slot.id, name: idea.name, group: idea.group, drivenBy: pick.drivenBy, max: pick.max }));
     if (line) lines.set(pick.idea, line.id);
   }
   const project = getProject(projectId);
@@ -64,5 +71,5 @@ export async function startRun(projectId: string, cents: (item: ListItem, tier: 
   const view = await readUpgrades(projectId);
   if (!view) return undefined;
   const items = run.picks.map((pick): ListItem => ({ pick, line: view.project.upgrades?.find((l) => l.id === lines.get(pick.idea)) }));
-  return changeRun(projectId, (now) => ({ ...now, stage: "steps", steps: buildSteps(now, items, { has: hasLook(view), cents, makeId: newId }) }));
+  return changeRun(projectId, (now) => ({ ...now, stage: "steps", steps: buildSteps(now, items, { has: hasPixels(view), cents: cents ?? pricer(view), makeId: newId }) }));
 }

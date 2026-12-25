@@ -18,6 +18,8 @@ export interface AiSettings {
   spentMonth: string;
   /** Set once the "both on by default" change has been applied to saved settings (NOK-397). */
   bothDefault?: boolean;
+  /** Guided upgrades: AI may pick Redraw for a tier by itself. Off until its drawings have been tested (NOK-435). */
+  guidedRedraw?: boolean;
 }
 
 const EMPTY: AiSettings = {
