@@ -46,7 +46,7 @@ export function GuidedView({ projectId }: { projectId: string }) {
         </ol>
         <MonthLeft />
       </div>
-      {run && stage === "choose" ? <Choose projectId={projectId} run={run} /> : run && stage === "steps" ? <Steps run={run} /> : <Suggest projectId={projectId} run={run} onNext={() => goTo(projectId, "choose")} />}
+      {run && stage === "choose" ? <Choose projectId={projectId} run={run} /> : run && stage === "steps" ? <Steps projectId={projectId} run={run} /> : <Suggest projectId={projectId} run={run} onNext={() => goTo(projectId, "choose")} />}
     </div>
   );
 }

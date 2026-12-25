@@ -151,11 +151,85 @@ test("Choose: AI's picks, prices, the limit, and Start makes the lines", async (
   await expect(comet.getByText(/^Parked: it has no starting art/)).toBeVisible();
 
   await page.getByRole("button", { name: "Start", exact: true }).click();
-  await expect(page.getByRole("region", { name: "The list" })).toContainText("0 of 3 done");
-  await expect(page.getByRole("listitem").filter({ hasText: "Parked until the game has art" })).toHaveCount(2);
+  await expect(page.getByText("0 of 3 done")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "parked" })).toHaveCount(2);
   const saved = await stored(page);
   expect(saved.upgrades.map((l: { name: string }) => l.name)).toEqual(["Coin", "Ball"]);
   expect(saved.upgrades[0].tiers.map((t: { from: number; look?: string }) => [t.from, t.look])).toEqual([[0, "as it is"], [10, "cold silver"], [30, "add a frost ring"]]);
   await page.reload();
-  await expect(page.getByRole("region", { name: "The list" })).toContainText("0 of 3 done");
+  await expect(page.getByText("0 of 3 done")).toBeVisible();
+});
+
+/** Drawings, each a full square in its own color. */
+async function fakeDraw(page: Page) {
+  const drawn: { prompt: string; frames: number }[] = [];
+  await page.route("**/api/sprite-draft", async (route) => {
+    const body = route.request().postDataJSON() as { prompt: string; frames: number; width: number; height: number };
+    drawn.push(body);
+    const rows = Array.from({ length: body.height }, () => "0".repeat(body.width));
+    await route.fulfill({ json: { grid: { palette: [`#ff00${(16 + drawn.length).toString(16)}`], rows }, frames: Array.from({ length: body.frames }, () => rows), inputTokens: 1000, outputTokens: 1000 } });
+  });
+  return drawn;
+}
+
+test("One at a time: keep, redo with a note, skip, fix by hand, and come back later", async ({ page }) => {
+  await fakeAsk(page, [{ ideas: [{ name: "Coin", group: "Money", sprite: "coin", stat: "Coin value", tiers: [{ from: 0, look: "as it is" }, { from: 10, look: "silver" }, { from: 25, look: "taller" }, { from: 40, look: "taller again" }, { from: 60, look: "giant" }] }] }]);
+  const drawn = await fakeDraw(page);
+  const project = await demo(page);
+  await page.goto(`${project}/upgrades/guided`);
+  await page.getByRole("button", { name: /^Suggest ideas/ }).click();
+  await page.getByRole("button", { name: "Next: choose and see cost" }).click();
+  await page.getByLabel("AI may pick Redraw by itself").check();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  const list = page.getByRole("region", { name: "The list" }), step = page.getByRole("region", { name: "This step" });
+
+  // T2 is a recolor: made straight away, free, and still waits for Keep.
+  await expect(step.getByRole("group", { name: /beside T1$/ })).toBeVisible();
+  await expect(step.getByRole("list", { name: "Checks" })).toContainText("4 frames, same as T1");
+  await expect(step.getByRole("region", { name: "Colors" })).toBeVisible();
+  expect(drawn.length).toBe(0);
+  await step.getByLabel(/^New color for/).first().fill("#ff0000");
+  await expect.poll(async () => Object.keys((await stored(page)).guided.picks[0].tiers[1].colors ?? {}).length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Keep and go to next" }).click();
+
+  // T3 costs, and Keep started it. Then a redo with a note.
+  await expect(step.getByRole("heading", { name: "Coin T3" })).toBeVisible();
+  await expect(step.getByRole("group", { name: /beside T2$/ })).toBeVisible();
+  expect(drawn.length).toBe(1);
+  await expect(page.getByText("Skip: T4 will build on T2 instead, and the game shows T2 for T3's levels.")).toBeVisible();
+  await page.getByLabel("Redo with a note").fill("less tall");
+  await page.getByRole("button", { name: /^Redo · / }).click();
+  await expect(step.getByText("You asked: less tall")).toBeVisible();
+  await expect.poll(() => drawn.length).toBe(2);
+  expect(drawn[1].prompt).toContain("less tall");
+
+  // It waits here, not on Review.
+  await expect(step.getByRole("group", { name: /beside T2$/ })).toBeVisible();
+  await page.goto(`${project}/review`);
+  await expect(page.getByText("coin.t3")).toHaveCount(0);
+  await page.goto(`${project}/upgrades/guided`);
+  await expect(step.getByRole("group", { name: /beside T2$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Keep and go to next" }).click();
+  await expect(list).toContainText("Coin T3 · kept after 1 redo");
+
+  // Skip T4: T5 builds on T3.
+  await expect(step.getByRole("heading", { name: "Coin T4" })).toBeVisible();
+  await expect(step.getByRole("group", { name: /beside T3$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Skip this tier" }).click();
+  await expect(step.getByRole("heading", { name: "Coin T5" })).toBeVisible();
+  await expect(step.getByRole("group", { name: /beside T3$/ })).toBeVisible();
+  expect(drawn.length).toBe(4);
+
+  // Fix it by hand, and back.
+  await page.getByRole("button", { name: "Fix by hand in the Sprite editor" }).click();
+  await page.waitForURL("**/sprite/coin.t5");
+  await page.getByRole("link", { name: "Done with Coin T5: back to Guided upgrades" }).click();
+  const done = page.getByRole("region", { name: "All done" });
+  await expect(done).toContainText("2 kept, 1 fixed by hand, 1 skipped");
+  await expect(list).toContainText("Coin T4 · skipped");
+  const saved = await stored(page);
+  expect(saved.guided.steps.map((s: { state: string; builtOn?: string }) => [s.state, s.builtOn])).toEqual([["kept", "t1"], ["kept", "t2"], ["skipped", "t3"], ["fixed", "t3"]]);
+  expect(saved.upgrades[0].looks.map((l: { tier: string }) => l.tier)).toEqual(["t1", "t2", "t3", "t5"]);
+  await page.goto(`${project}/upgrades`);
+  await expect(page.getByRole("region", { name: "Coin" })).toBeVisible();
 });

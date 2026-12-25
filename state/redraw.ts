@@ -1,4 +1,4 @@
-import { drawCents, drawSprite, rowsToGrid } from "@/components/home/ai-draw";
+import { drawCents, drawSprite, rowsToGrid, type DrawResult } from "@/components/home/ai-draw";
 import { PROVIDER_NAMES, activeProviders, loadAi, type AiProvider } from "@/components/home/ai-settings";
 import { MAX_DRAW_PIXELS, describeSprite, guessTokens, indexFrames, planRedraw, slotSpec, type Handshake, type LookMethod, type RedrawPlan, type SlotFrames } from "@/core/game";
 import { guideText } from "./guides";
@@ -21,6 +21,8 @@ export interface RedrawAsk {
   append?: boolean;
   /** This draws the next upgrade tier from `art`. */
   upgrade?: { method: LookMethod; madeFrom: Record<string, string> };
+  /** The guided step it is for. */
+  guided?: string;
   source: string;
 }
 
@@ -67,16 +69,22 @@ export interface RedrawResult {
   item?: InboxItem;
   error?: string;
   needKey?: boolean;
+  /** What it really cost, good or not. */
+  cents?: number;
 }
+
+/** Only the drawing, for something that is finished off before it is shown. */
+export const drawOnly = (ask: RedrawAsk, provider: AiProvider): Promise<DrawResult> => drawSprite(order(ask, planFor(ask)), provider);
 
 /** Draw it and put the result on Review. Nothing changes on the sprite until it's kept. */
 export async function redraw(ask: RedrawAsk, provider: AiProvider): Promise<RedrawResult> {
   const plan = planFor(ask);
   if (plan.problem) return { error: plan.problem };
   const { slot, append } = ask;
-  const drawn = await drawSprite(order(ask, plan), provider);
-  if (!drawn.frames || !drawn.palette) return { error: drawn.error || "Draft failed.", needKey: drawn.needKey };
-  if (drawn.frames.length < plan.frames) return { error: `The model drew ${drawn.frames.length} of ${plan.frames} frames.` };
+  const drawn = await drawOnly(ask, provider);
+  const { cents } = drawn;
+  if (!drawn.frames || !drawn.palette) return { error: drawn.error || "Draft failed.", needKey: drawn.needKey, cents };
+  if (drawn.frames.length < plan.frames) return { error: `The model drew ${drawn.frames.length} of ${plan.frames} frames.`, cents };
   const grids = drawn.frames.map(rowsToGrid);
   const note = ask.note.trim();
   const typed = ask.prompt.trim();
@@ -85,7 +93,9 @@ export async function redraw(ask: RedrawAsk, provider: AiProvider): Promise<Redr
   const total = append ? (ask.art?.images.length ?? 0) + grids.length : grids.length;
   try {
     return {
+      cents,
       item: addToInbox({
+        ...(ask.guided ? { guided: ask.guided } : {}),
         source: activeProviders().length > 1 ? `${ask.source} · ${PROVIDER_NAMES[provider]}` : ask.source,
         projectId: ask.projectId,
         slotId: slot.id,
@@ -105,7 +115,7 @@ export async function redraw(ask: RedrawAsk, provider: AiProvider): Promise<Redr
       }),
     };
   } catch {
-    return { error: "Review is full. Keep or discard some drawings there, then try again." };
+    return { error: "Review is full. Keep or discard some drawings there, then try again.", cents };
   }
 }
 

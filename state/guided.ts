@@ -6,6 +6,7 @@
 import { applyPick, buildSteps, markInterrupted, newRun, type GuidedRun, type GuidedTier, type ListItem, type UpgradeRow } from "@/core/game";
 import { NEW_SIZE, hasPixels, pricer, spriteFor } from "./guided-plan";
 import { getProject, newId, saveProject } from "./projects";
+import { guidedItem, removeFromInbox } from "./review-inbox";
 import { createStudioSprite } from "./studio";
 import { createLine, lineOf, readUpgrades } from "./upgrades";
 
@@ -34,6 +35,7 @@ export function changeRun(projectId: string, fn: (run: GuidedRun) => GuidedRun):
 export function removeRun(projectId: string): void {
   const project = getProject(projectId);
   if (!project?.guided) return;
+  for (const step of project.guided.steps) { const item = guidedItem(projectId, step.id); if (item) removeFromInbox(item.id); }
   const { guided: _, ...rest } = project;
   saveProject(rest);
 }

@@ -7,6 +7,7 @@ import { ChevronRight, CircleHelp, Download, Eye, FileText, Gamepad2, Grid3x3, L
 import { ensureProjectsMigrated, getProject, loadProjects, onProjectsChange, setActiveProjectId, type SpriteProject } from "@/state/projects";
 import { articleForScreen } from "@/core/help/articles";
 import { useGame } from "@/state/game-store";
+import { stepForSprite } from "@/state/guided-draw";
 import { ensureSandbox, SANDBOX_ID, studioPath } from "@/state/studio";
 import { Resizer } from "@/components/ui/Resizer";
 import { DEFAULT_LAYOUT, LIMITS, usePanels } from "@/state/panel-layout";
@@ -88,6 +89,8 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
   const slot = slotName ? project?.slots.find((s) => s.name === slotName) : undefined;
   const pageLabel = NAV.find((n) => n.page === activePage)?.label;
 
+  const guided = activePage === "sprite" && slotName ? stepForSprite(projectId, slotName) : null;
+
   if (project === null) {
     return (
       <div className="flex h-[100dvh] flex-col items-center justify-center gap-3 bg-panel-sunken text-ink">
@@ -155,7 +158,7 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
         </aside>
         <Resizer label="Resize project menu" axis="x" panel="before" limits={LIMITS.nav} share={0.25} value={navWidth} onChange={(nav) => usePanels.getState().change({ nav })} onReset={() => usePanels.getState().change({ nav: DEFAULT_LAYOUT.nav })} />
         </>)}
-        <main className="min-w-0 flex-1 overflow-y-auto">{project ? children : <Loading label="Opening your project…" className="h-full" />}</main>
+        <main className="relative min-w-0 flex-1 overflow-y-auto">{guided && <Link href={studioPath(projectId, "upgrades", "guided")} className="absolute bottom-10 left-1/2 z-40 -translate-x-1/2 rounded-full bg-[#ffb38a] px-4 py-2 text-xs font-semibold text-black shadow-lg">Done with {guided.label}: back to Guided upgrades</Link>}{project ? children : <Loading label="Opening your project…" className="h-full" />}</main>
       </div>
     </div>
   );

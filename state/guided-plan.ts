@@ -4,7 +4,7 @@
 // from the same code as every other AI drawing (state/redraw.ts).
 
 import { activeProviders } from "@/components/home/ai-settings";
-import { applyPick, buildSteps, findLook, slotSpec, trunk, type GuidedPick, type GuidedRun, type GuidedStep, type GuidedTier, type ListItem, type UpgradeLine, type UpgradeLook, type UpgradeRow } from "@/core/game";
+import { applyPick, buildSteps, findLook, slotSpec, trunk, type GuidedPick, type GuidedRun, type GuidedStep, type GuidedTier, type ListItem, type SlotFrames, type UpgradeLine, type UpgradeLook, type UpgradeRow } from "@/core/game";
 import { normalizeSlot } from "@/core/project/model";
 import { getProject, newId, type SpriteProject, type SpriteSlot } from "./projects";
 import { guessCents, startingPrompt, type RedrawAsk } from "./redraw";
@@ -24,6 +24,15 @@ export const hasPixels = (view: UpgradeView) => (look: UpgradeLook): boolean => 
   return Boolean(slot && !slot.archived && view.facts.has(slot.id) && slotSpec(slot).type !== "code");
 };
 
+/** Ask for only the thing to add: one see-through picture the size of the sprite, laid over every frame. */
+export function pieceAsk(view: UpgradeView, slot: SpriteSlot, art: SlotFrames, look: string): RedrawAsk {
+  const one = { images: art.images.slice(0, 1), durations: art.durations.slice(0, 1) };
+  return {
+    projectId: view.project.id, slot: { ...slot, width: one.images[0].width, height: one.images[0].height }, art: one, handshake: view.handshake, prompt: startingPrompt(slot, art, view.handshake), frames: 1, upgrade: { method: "add-on", madeFrom: {} }, source: "Add-on",
+    note: `Draw only what is added on top: ${look}. Leave out the sprite itself. Every pixel that isn't part of the addition stays see-through, and the addition sits where it belongs over the sprite given.`,
+  };
+}
+
 /** About what one step costs, in cents. Recolor, by hand and putting a sprite you have on top are free. */
 export function pricer(view: UpgradeView): (item: ListItem, tier: GuidedTier, row: UpgradeRow) => number {
   const provider = activeProviders()[0] ?? "anthropic";
@@ -32,10 +41,9 @@ export function pricer(view: UpgradeView): (item: ListItem, tier: GuidedTier, ro
     const root = findLook(line, { ...row, tier: trunk(line)[0] });
     const slot = view.project.slots.find((s) => s.id === root?.slot) ?? normalizeSlot({ name: pick.idea, category: "Effect", width: NEW_SIZE, height: NEW_SIZE }, newId);
     const art = (root && view.arts.get(root.slot)) ?? null;
-    // The piece to add is one picture, laid over every frame.
-    const shown = art && tier.method === "add-on" ? { images: art.images.slice(0, 1), durations: art.durations.slice(0, 1) } : art;
+    if (art && tier.method === "add-on") return guessCents(pieceAsk(view, slot, art, tier.look), provider);
     const size = art ? { width: art.images[0].width, height: art.images[0].height } : {};
-    const ask: RedrawAsk = { projectId: view.project.id, slot: { ...slot, ...size }, art: shown, handshake: view.handshake, prompt: startingPrompt(slot, art, view.handshake), note: tier.look, frames: shown?.images.length ?? 1, upgrade: { method: "ai", madeFrom: {} }, source: "Upgrade" };
+    const ask: RedrawAsk = { projectId: view.project.id, slot: { ...slot, ...size }, art, handshake: view.handshake, prompt: startingPrompt(slot, art, view.handshake), note: tier.look, frames: art?.images.length ?? 1, upgrade: { method: "ai", madeFrom: {} }, source: "Upgrade" };
     return guessCents(ask, provider);
   };
 }

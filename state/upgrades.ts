@@ -224,14 +224,14 @@ const about = (line: UpgradeLine, key: LookKey, note: string) => {
 };
 
 /** Put pictures made without AI on Review. Nothing reaches the sprites until they're kept. */
-export function sendLooks(projectId: string, line: UpgradeLine, made: { job: LookJob; art: FlatFrames }[], method: "recolor" | "add-on"): { count: number; error?: string } {
+export function sendLooks(projectId: string, line: UpgradeLine, made: { job: LookJob; art: FlatFrames }[], method: "recolor" | "add-on", guided?: string): { count: number; error?: string } {
   let count = 0;
   for (const { job, art } of made) {
     const slot = ensureLook(projectId, line.id, job.key, method, job.from);
     if (!slot) continue;
     try {
       addToInbox({
-        source: method === "recolor" ? "Recolor" : "Add-on", projectId, slotId: slot.id, name: slot.name, category: slot.category, width: art.frames[0][0].length, height: art.frames[0].length, sequence: slot.sequence, prompt: "", about: about(line, job.key, ""),
+        ...(guided ? { guided } : {}), source: method === "recolor" ? "Recolor" : "Add-on", projectId, slotId: slot.id, name: slot.name, category: slot.category, width: art.frames[0][0].length, height: art.frames[0].length, sequence: slot.sequence, prompt: "", about: about(line, job.key, ""),
         palette: art.palette, grid: art.frames[0], frames: art.frames, durations: art.durations, mode: "replace", madeFrom: job.madeFrom, method, ...(art.frames.length > 1 && slotSpec(slot).type === "fixed" ? { animate: true } : {}),
       });
       count++;
@@ -240,6 +240,14 @@ export function sendLooks(projectId: string, line: UpgradeLine, made: { job: Loo
     }
   }
   return { count };
+}
+
+/** A look nobody drew after all: its empty sprite goes, so nothing is left to finish. One with any art stays. */
+export function dropEmptyLook(projectId: string, view: UpgradeView, line: UpgradeLine, key: LookKey): void {
+  const look = findLook(line, key);
+  const slot = look && getProject(projectId)?.slots.find((s) => s.id === look.slot);
+  if (!slot || slot.status !== "planned" || slot.grid || slot.pendingFrames?.length || view.facts.has(slot.id)) return;
+  change(projectId, (p) => ({ ...p, slots: p.slots.filter((s) => s.id !== slot.id), upgrades: p.upgrades?.map((l) => (l.id === line.id ? { ...l, looks: l.looks.filter((k) => k.slot !== slot.id) } : l)) }));
 }
 
 /** A copy of the tier before, ready to draw on. Returns the sprites' names. */
