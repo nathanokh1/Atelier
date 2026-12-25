@@ -241,6 +241,7 @@ test("Ask Atelier: draws in the open sprite, and typing never sets off the edito
   await expect(page.getByRole("button", { name: "Pencil", exact: true })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
   const frames = page.getByRole("region", { name: "Timeline" }).locator("button[aria-label^='Frame '] canvas");
+  await expect(frames).toHaveCount(1);
   const before = await frames.count();
   await say(page, "add a frame");
   await expect(frames).toHaveCount(before + 1);

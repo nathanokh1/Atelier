@@ -460,3 +460,36 @@ test("connect-claude-code", async ({ page }) => {
   await expect(page.getByText("claude mcp add --transport http atelier")).toBeVisible();
   await shot(page, "agents-claude-code", page.getByRole("button", { name: "Copy setup" }));
 });
+
+test("upgrade-tiers", async ({ page }) => {
+  const project = await connectDemo(page);
+  await page.goto(`${project}/upgrades`);
+  await page.getByRole("button", { name: "New upgrade line" }).click();
+  const form = page.getByRole("dialog", { name: "New upgrade line" });
+  await form.getByLabel("What gets better").selectOption({ label: "coin" });
+  await form.getByLabel("Which stat upgrades it").fill("Coin value");
+  await shot(page, "upgrades-new", form);
+  await form.getByRole("button", { name: "Make upgradable" }).click();
+  await page.waitForURL("**/upgrades/*");
+  await page.getByRole("button", { name: "Tier after T1" }).click();
+  await page.getByRole("button", { name: "Tier after T2" }).click();
+  const edge = page.getByRole("slider", { name: "T2 starts at level" });
+  await expect(edge).toHaveAttribute("aria-valuenow", "10");
+  await edge.press("ArrowLeft");
+  await expect(edge).toHaveAttribute("aria-valuenow", "9");
+  await shot(page, "upgrades-tiers", page.getByRole("region", { name: "Levels" }));
+  await page.getByRole("button", { name: /^coin T2/ }).click();
+  const make = page.getByRole("region", { name: "Make this tier" });
+  await make.getByRole("button", { name: "darker" }).click();
+  await shot(page, "upgrades-make", make);
+  await make.getByRole("button", { name: "Send T2 to Review" }).click();
+  await make.getByRole("link", { name: "Open Review" }).click();
+  await page.waitForURL("**/review");
+  const card = page.getByRole("article", { name: "Review coin.t2" });
+  await expect(card.getByRole("group", { name: "coin.t2 beside T1" })).toBeVisible();
+  await shot(page, "upgrades-review", card);
+  await card.getByRole("button", { name: "Lay over" }).click();
+  await card.getByRole("button", { name: "Keep coin.t2" }).click();
+  await page.goto(`${project}/upgrades`);
+  await expect(page.getByRole("button", { name: /^coin T2/ }).getByRole("img", { name: "Done" })).toBeVisible();
+});

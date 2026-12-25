@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Send } from "lucide-react";
-import { ART_JSON_FILE, ART_SWIFT_FILE, MANIFEST_FILE, OUTPUT_FORMAT_LABEL, SLOT_STATUS_LABEL, SPRITE_TYPES, slotSpec, sourceFileName, type GameSlot, type SpriteType } from "@/core/game";
+import { ART_JSON_FILE, ART_SWIFT_FILE, MANIFEST_FILE, OUTPUT_FORMAT_LABEL, SLOT_STATUS_LABEL, SPRITE_TYPES, resolveLook, rowLabel, slotSpec, sourceFileName, tierLabel, type GameSlot, type SpriteType, type UpgradeLook } from "@/core/game";
 import { ConnectionPill } from "@/components/game/ConnectionPill";
 import { TypeBadge } from "@/components/game/badges";
 import { cn } from "@/components/ui/cn";
+import type { SpriteProject } from "@/state/projects";
 import { isWatching, useGame } from "@/state/game-store";
 
 type Filter = "all" | "ready" | "code" | "exported";
@@ -147,6 +148,8 @@ export function ExportView() {
             <p className="mt-2 text-[11px] text-ink-faint">Ticked and already-exported sprites go out together; unticked ones are left out. Sprites still in code are untouched, so the game keeps drawing them itself.</p>
           </section>
 
+          <UpgradeSummary project={project} going={new Set(outgoing.map((s) => s.id))} unticked={unticked} setUnticked={setUnticked} />
+
           <section className="rounded-xl border border-panel-border bg-panel p-4">
             <div className="flex items-center gap-2">
               <h2 className="font-semibold">Live preview</h2>
@@ -197,6 +200,38 @@ export function ExportView() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Upgrade lines in this export: tick a whole line, and see which tiers show another one. */
+function UpgradeSummary({ project, going, unticked, setUnticked }: { project: SpriteProject; going: Set<string>; unticked: Set<string>; setUnticked: (s: Set<string>) => void }) {
+  if (!project.upgrades?.length) return null;
+  return (
+    <section aria-label="Upgrades" className="rounded-xl border border-panel-border bg-panel p-4">
+      <h2 className="font-semibold">Upgrades</h2>
+      <ul className="mt-1 space-y-2 text-xs">
+        {project.upgrades.map((line) => {
+          const mine = project.slots.filter((s) => tickable(s) && !s.archived && line.looks.some((l) => l.slot === s.id));
+          const on = mine.length > 0 && mine.every((s) => !unticked.has(s.name));
+          const has = (l: UpgradeLook) => going.has(l.slot);
+          const sent = line.looks.filter(has).length;
+          const back = line.tiers.flatMap((t) => line.rows.flatMap((r) => {
+            const look = resolveLook(line, { ...r, tier: t.id }, has);
+            return look?.tier === t.id ? [] : [`${tierLabel(line, t.id)}${line.rows.length > 1 ? ` ${rowLabel(r)}` : ""} shows ${look ? tierLabel(line, look.tier) : "the game's own art"}`];
+          }));
+          return (
+            <li key={line.id}>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" aria-label={`Send all of ${line.name}`} disabled={!mine.length} checked={on} onChange={() => { const next = new Set(unticked); for (const s of mine) if (on) next.add(s.name); else next.delete(s.name); setUnticked(next); }} className="h-4 w-4 accent-[#ffb38a] disabled:invisible" />
+                {line.name}<span className="text-xs text-ink-faint">{sent} of {line.looks.length} looks go out</span>
+              </label>
+              {sent > 0 && back.length > 0 && <p className="ml-6 text-ink-dim">{back.join(". ")}.</p>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 text-[11px] text-ink-faint">The levels are written to {MANIFEST_FILE}. The game needs code that reads them before tiers change on their own.</p>
+    </section>
   );
 }
 

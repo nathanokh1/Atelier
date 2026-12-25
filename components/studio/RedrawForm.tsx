@@ -120,7 +120,7 @@ export function RedrawForm({ ask, button, ready = true, onKept }: { ask: RedrawA
 /** A result as the sprite would look with it kept: new frames play after the ones it has. */
 export function resultArt(art: SlotFrames | null, item: InboxItem): SlotFrames {
   const { width, height, palette } = item;
-  return withPending(item.mode === "append" ? art : null, { pendingFrames: [{ mode: item.mode ?? "replace", width, height, palette, frames: item.frames ?? [item.grid] }] })!;
+  return withPending(item.mode === "append" ? art : null, { pendingFrames: [{ mode: item.mode ?? "replace", width, height, palette, durations: item.durations, frames: item.frames ?? [item.grid] }] })!;
 }
 
 /** Animator: AI draws the frames that come next. Used in the editor and in a sprite's details. */

@@ -17,7 +17,7 @@ export interface ActionDef {
   anywhere?: true;
 }
 
-export const PAGES = ["home", "projects", "overview", "plan", "library", "sprite", "review", "export", "settings", "help"] as const;
+export const PAGES = ["home", "projects", "overview", "plan", "library", "upgrades", "sprite", "review", "export", "settings", "help"] as const;
 export type PageId = (typeof PAGES)[number];
 
 export const ACTIONS = {
@@ -125,7 +125,7 @@ export function readAnswer(raw: Record<string, unknown> | null): Answer | null {
 // Plain requests that need no AI, so they're free and instant
 // ---------------------------------------------------------------------------
 
-const PAGE_WORDS: [RegExp, PageId][] = [[/^home( page)?$/, "home"], [/^(my |all )?projects$/, "projects"], [/^(the )?overview$/, "overview"], [/^(the )?plan$/, "plan"], [/^(the |my )?library$/, "library"], [/^(the )?(sprite )?editor$/, "sprite"], [/^(the )?review$/, "review"], [/^(the )?export$/, "export"], [/^(the |my )?settings$/, "settings"], [/^(the )?(help|learning center)$/, "help"]];
+const PAGE_WORDS: [RegExp, PageId][] = [[/^home( page)?$/, "home"], [/^(my |all )?projects$/, "projects"], [/^(the )?overview$/, "overview"], [/^(the )?plan$/, "plan"], [/^(the |my )?library$/, "library"], [/^(the )?upgrades$/, "upgrades"], [/^(the )?(sprite )?editor$/, "sprite"], [/^(the )?review$/, "review"], [/^(the )?export$/, "export"], [/^(the |my )?settings$/, "settings"], [/^(the )?(help|learning center)$/, "help"]];
 const STATUS_WORDS: [RegExp, string][] = [[/\b(unfinished|not (done|finished)|left to do|to ?do)\b/, "unfinished"], [/\bplanned\b/, "planned"], [/\bin progress\b/, "in-progress"], [/\bready\b/, "ready"], [/\bchanged\b/, "changed"], [/\bexported\b/, "exported"], [/\barchived\b/, "archived"], [/\bin (the )?(game )?code\b/, "in-game-code"]];
 
 /** What a short, clear request means, or null when it needs a model. */

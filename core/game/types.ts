@@ -5,6 +5,7 @@
 // Framework-agnostic: no React, DOM or Next.js imports.
 
 import type { PendingFrames } from "./redraw";
+import type { ManifestLine } from "./upgrades";
 
 /** How a sprite slot is drawn in Atelier and handed back to the game (NOK-310). */
 export type SpriteType = "fixed" | "frames" | "nineSlice" | "states" | "parts" | "code";
@@ -105,12 +106,20 @@ export interface HandshakeSprite extends SlotSpec {
   partImages?: { name: string; rgba: string }[];
 }
 
+export interface HandshakeStat {
+  name: string;
+  /** The highest level, when there is one. */
+  max?: number;
+}
+
 export interface Handshake {
   format: "atelier-handshake";
   version: 1;
   game: { name: string; engine?: string; language?: string };
   palette: HandshakePalette;
   sprites: HandshakeSprite[];
+  /** Things in the game that level up, so an upgrade line can follow one. */
+  stats?: HandshakeStat[];
   generatedAt?: string;
 }
 
@@ -185,6 +194,8 @@ export interface ArtManifest {
   sprites: ManifestSprite[];
   /** Coded sprites that now come from Atelier. */
   overrides: string[];
+  /** Which sprite shows at which upgrade level. Left out when no tier was written. */
+  upgradeLines?: ManifestLine[];
 }
 
 // ---------------------------------------------------------------------------

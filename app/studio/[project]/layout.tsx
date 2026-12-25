@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { ChevronRight, CircleHelp, Download, Eye, FileText, Gamepad2, Grid3x3, LayoutDashboard, Pencil, Settings } from "lucide-react";
+import { ChevronRight, CircleHelp, Download, Eye, FileText, Gamepad2, Grid3x3, LayoutDashboard, Pencil, TrendingUp, Settings } from "lucide-react";
 import { ensureProjectsMigrated, getProject, loadProjects, onProjectsChange, setActiveProjectId, type SpriteProject } from "@/state/projects";
 import { articleForScreen } from "@/core/help/articles";
 import { useGame } from "@/state/game-store";
@@ -19,6 +19,7 @@ const NAV = [
   { page: undefined, label: "Overview", icon: LayoutDashboard },
   { page: "plan", label: "Plan", icon: FileText },
   { page: "library", label: "Library", icon: Grid3x3 },
+  { page: "upgrades", label: "Upgrades", icon: TrendingUp },
   { page: "sprite", label: "Sprite editor", icon: Pencil },
   { page: "review", label: "Review", icon: Eye },
   { page: "export", label: "Export", icon: Download },

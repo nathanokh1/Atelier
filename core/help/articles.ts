@@ -26,6 +26,7 @@ export const SCREEN_ARTICLES = {
   overview: "connect-a-real-game",
   library: "use-the-library",
   plan: "plan-a-project",
+  upgrades: "upgrade-tiers",
   sprite: "draw-a-sprite",
   export: "export-to-a-game",
   review: "draw-with-ai",

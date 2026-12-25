@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Loader2, X } from "lucide-react";
 import { StatusChip, TypeBadge } from "@/components/game/badges";
-import { SPRITE_TYPE_HELP, cannotRedraw, slotSpec, type Handshake, type SlotFrames } from "@/core/game";
-import { updateSlotPrompt, type SpriteSlot } from "@/state/projects";
+import { SPRITE_TYPE_HELP, cannotRedraw, slotSpec, tierLabel, type Handshake, type SlotFrames } from "@/core/game";
+import { getProject, updateSlotPrompt, type SpriteSlot } from "@/state/projects";
 import { compiledPrompt, startingPrompt } from "@/state/redraw";
+import { studioPath } from "@/state/studio";
 import { FrameStrip, PlayingSprite } from "./Frames";
 import { AnimatorForm, FIELD, RedrawForm } from "./RedrawForm";
 
@@ -80,6 +82,7 @@ export function SpriteDetails({ projectId, slot, art, loading, handshake, canOpe
           <div key={name} className="contents"><dt className="text-ink-faint">{name}</dt><dd>{value}</dd></div>
         ))}
       </dl>
+      <UpgradeLink projectId={projectId} slot={slot} />
       <h3 className="mt-5 text-sm font-semibold">Draw it again</h3>
       {blocked ? <p className="mt-1 text-xs text-ink-dim">{blocked}</p> : loading ? null : (
         <>
@@ -93,6 +96,16 @@ export function SpriteDetails({ projectId, slot, art, loading, handshake, canOpe
         </>
       )}
     </div>
+  );
+}
+
+function UpgradeLink({ projectId, slot }: { projectId: string; slot: SpriteSlot }) {
+  const line = getProject(projectId)?.upgrades?.find((l) => l.looks.some((k) => k.slot === slot.id));
+  const look = line?.looks.find((k) => k.slot === slot.id);
+  return (
+    <p className="mt-3 text-xs">
+      <Link href={line ? `${studioPath(projectId, "upgrades", line.id)}?tier=${look!.tier}` : `${studioPath(projectId, "upgrades")}?new=${slot.id}`} className="text-accent underline">{line ? `${tierLabel(line, look!.tier)} of ${line.name}` : "Make upgradable"}</Link>
+    </p>
   );
 }
 

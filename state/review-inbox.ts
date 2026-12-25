@@ -1,4 +1,4 @@
-import { slotSpec, type PendingFrames, type SlotSequence } from "@/core/game";
+import { slotSpec, type LookMethod, type PendingFrames, type SlotSequence } from "@/core/game";
 import { learnFromKeep } from "./guides";
 import { addSlot, getProject, rememberPalette, saveProject, type SpriteSlot } from "./projects";
 
@@ -27,6 +27,11 @@ export interface InboxItem {
   animate?: boolean;
   /** What was asked for, when that isn't the sprite's own prompt. */
   about?: string;
+  /** How long each frame shows, when the drawing says. */
+  durations?: number[];
+  /** For an upgrade look: the art it was made from, remembered once it is kept. */
+  madeFrom?: Record<string, string>;
+  method?: LookMethod;
   createdAt: string;
 }
 
@@ -73,7 +78,7 @@ export function onInboxChange(fn: () => void): () => void {
  * becomes Changed. A name the project doesn't have yet becomes a new slot.
  * Returns the slot's name, or an error.
  */
-export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "name" | "category" | "width" | "height" | "sequence" | "prompt" | "palette" | "grid"> & Pick<Partial<InboxItem>, "frames" | "mode" | "animate" | "about">): { name?: string; error?: string } {
+export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "name" | "category" | "width" | "height" | "sequence" | "prompt" | "palette" | "grid"> & Pick<Partial<InboxItem>, "frames" | "mode" | "animate" | "about" | "durations" | "madeFrom" | "method">): { name?: string; error?: string } {
   const project = getProject(item.projectId);
   if (!project) return { error: "That project is gone." };
   const slot = project.slots.find((s) => (item.slotId ? s.id === item.slotId : false)) ?? project.slots.find((s) => s.name === item.name);
@@ -82,7 +87,7 @@ export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "na
     const { width, height, palette, animate } = item;
     let art: Partial<SpriteSlot>;
     if (item.frames?.length) {
-      const step: PendingFrames = { mode: item.mode ?? "replace", width, height, palette, frames: item.frames, ...(animate ? { animate } : {}) };
+      const step: PendingFrames = { mode: item.mode ?? "replace", width, height, palette, frames: item.frames, ...(item.durations ? { durations: item.durations } : {}), ...(animate ? { animate } : {}) };
       if (step.mode === "append") art = { pendingFrames: [...waiting, step] };
       else art = { grid: item.grid, palette, pendingGrid: undefined, pendingFrames: [step], width, height };
       if (step.mode === "replace" || animate) {
@@ -96,6 +101,7 @@ export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "na
     const settled = slot.status === "ready" || slot.status === "exported" || slot.status === "changed";
     saveProject({
       ...project,
+      ...(item.madeFrom && project.upgrades ? { upgrades: project.upgrades.map((line) => ({ ...line, looks: line.looks.map((l) => (l.slot === slot.id ? { ...l, madeFrom: item.madeFrom, method: item.method } : l)) })) } : {}),
       slots: project.slots.map((s) =>
         s.id === slot.id
           ? { ...s, ...art, prompt: item.prompt || s.prompt, status: settled ? "changed" : "in-progress", plan: s.plan === "keep" ? "replace-pixels" : s.plan }
@@ -103,7 +109,8 @@ export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "na
       ),
     });
     rememberPalette(project.id, item.palette);
-    learnFromKeep(project.id, item.about, slot.name);
+    // What a tier asked for is about that tier, not a rule for the whole game.
+    if (!item.madeFrom) learnFromKeep(project.id, item.about, slot.name);
     return { name: slot.name };
   }
   const made = addSlot(project.id, {

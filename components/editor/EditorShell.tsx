@@ -30,6 +30,7 @@ import { useSpriteColors } from "@/state/sprite-colors";
 import { useGame } from "@/state/game-store";
 import { getActiveProjectId } from "@/state/projects";
 import { SANDBOX_ID, createStudioSprite, studioPath } from "@/state/studio";
+import { getProject } from "@/state/projects";
 import { takeHomeIntent } from "@/state/home-intent";
 import { PixelOptionsBar } from "./PixelOptionsBar";
 import { SliceOverlay, SliceStrip, SpriteTypeBar, useFitWithStrips } from "@/components/game/TypeEditors";
@@ -439,6 +440,12 @@ function onTimelineKey(e: KeyboardEvent): boolean {
 function SpriteViewSwitch() {
   const view = useSpriteView((s) => s.view);
   const setView = useSpriteView((s) => s.setView);
+  const router = useRouter();
+  const doc = useEditor((s) => s.docs.find((d) => d.id === s.activeDocId));
+  const project = doc?.projectId ? getProject(doc.projectId) : undefined;
+  const slot = project?.slots.find((s) => s.name === doc?.slot);
+  const line = slot && project?.upgrades?.find((l) => l.looks.some((k) => k.slot === slot.id));
+  const upgrades = project && slot && (line ? `${studioPath(project.id, "upgrades", line.id)}?tier=${line.looks.find((k) => k.slot === slot.id)!.tier}` : `${studioPath(project.id, "upgrades")}?new=${slot.id}`);
   const btn = (id: "canvas" | "sequences", label: string) => (
     <button
       type="button"
@@ -453,6 +460,7 @@ function SpriteViewSwitch() {
     <div className="my-1 mr-2 flex overflow-hidden rounded-md border border-panel-border" role="group" aria-label="Sprite view">
       {btn("canvas", "Canvas")}
       {btn("sequences", "Sequences")}
+      {upgrades && <button type="button" onClick={() => router.push(upgrades)} className="px-3 text-xs text-ink-dim hover:text-ink">Upgrades</button>}
     </div>
   );
 }

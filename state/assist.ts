@@ -204,7 +204,7 @@ function goTo(page: string): string {
   else if (page === "help") place.go("/help");
   else if (!id) return cannot("Make a project first.");
   else if (page === "overview") place.go(studioPath(id));
-  else if (["plan", "library", "review", "export", "sprite"].includes(page)) place.go(studioPath(id, page as "plan"));
+  else if (["plan", "library", "upgrades", "review", "export", "sprite"].includes(page)) place.go(studioPath(id, page as "plan"));
   else return cannot("There's no such page.");
   return `Opened ${page === "sprite" ? "the Sprite editor" : page === "home" ? "Home" : page === "projects" ? "your projects" : page[0].toUpperCase() + page.slice(1)}.`;
 }
