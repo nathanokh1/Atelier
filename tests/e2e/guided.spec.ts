@@ -233,3 +233,140 @@ test("One at a time: keep, redo with a note, skip, fix by hand, and come back la
   await page.goto(`${project}/upgrades`);
   await expect(page.getByRole("region", { name: "Coin" })).toBeVisible();
 });
+
+/** Coin with the given tiers, started and on the One at a time screen. "taller" is a drawing, a color is free. */
+async function begin(page: Page, looks: string[]): Promise<string> {
+  await fakeAsk(page, [{ ideas: [{ name: "Coin", group: "Money", sprite: "coin", stat: "Coin value", tiers: [{ from: 0, look: "as it is" }, ...looks.map((look, i) => ({ from: (i + 1) * 10, look }))] }] }]);
+  const project = await demo(page);
+  await page.goto(`${project}/upgrades/guided`);
+  await page.getByRole("button", { name: /^Suggest ideas/ }).click();
+  await page.getByRole("button", { name: "Next: choose and see cost" }).click();
+  await page.getByLabel("AI may pick Redraw by itself").check();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByRole("region", { name: "The list" })).toBeVisible();
+  return project;
+}
+const spend = (page: Page, cents: number) => page.evaluate((n) => { const ai = JSON.parse(localStorage.getItem("atelier-ai")!); localStorage.setItem("atelier-ai", JSON.stringify({ ...ai, spentCents: n })); }, cents);
+
+test("the monthly limit stops before a drawing it can't pay for, and free steps still work", async ({ page }) => {
+  const drawn = await fakeDraw(page);
+  const project = await begin(page, ["taller", "silver"]);
+  await expect(page.getByRole("button", { name: /^Make it/ })).toBeVisible();
+  await spend(page, 999.99);
+  await page.reload();
+  const bar = page.getByRole("region", { name: "Paused: $10.00 of $10 used" });
+  await expect(bar).toContainText("2 steps left");
+  await expect(bar.getByRole("link", { name: "Raise limit" })).toBeVisible();
+  // The free tier would be built on the one that isn't decided, so it isn't offered yet.
+  await expect(bar.getByRole("button", { name: "Do free steps" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Make it/ })).toHaveCount(0);
+  await page.goto(`${project}/upgrades`);
+  await expect(page.getByRole("region", { name: "Guided run" })).toContainText("Continue: 0 of 2 done");
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("link")).toHaveCount(0);
+  await expect(page.getByText("Guided · waiting")).toBeVisible();
+  await page.getByRole("link", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Skip this tier" }).click();
+  await expect(page.getByRole("group", { name: /beside T1$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
+  await expect(page.getByRole("region", { name: "All done" })).toContainText("1 kept, 0 fixed by hand, 1 skipped");
+  expect(drawn.length).toBe(0);
+});
+
+test("offline: nothing is sent, and what was asked for goes when the internet is back", async ({ page, context }) => {
+  const drawn = await fakeDraw(page);
+  await begin(page, ["silver", "taller"]);
+  await expect(page.getByRole("group", { name: /beside T1$/ })).toBeVisible();
+  await context.setOffline(true);
+  const bar = page.getByRole("region", { name: "Offline. Drawing is paused." });
+  await expect(bar).toBeVisible();
+  await page.getByRole("button", { name: "Keep and go to next" }).click();
+  await expect(page.getByRole("region", { name: "The list" })).toContainText("Coin T2 · kept");
+  expect(drawn.length).toBe(0);
+  await context.setOffline(false);
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("group", { name: /beside T2$/ })).toBeVisible();
+  expect(drawn.length).toBe(1);
+});
+
+test("closed while drawing: it says so once, and doesn't draw again by itself", async ({ page }) => {
+  let sent = 0;
+  await page.route("**/api/sprite-draft", () => { sent++; });
+  const project = await begin(page, ["taller"]);
+  await page.getByRole("button", { name: /^Make it/ }).click();
+  await expect(page.getByRole("region", { name: "This step" })).toContainText("Drawing Coin T2");
+  await expect.poll(() => sent).toBe(1);
+  await page.goto(`${project}/upgrades`);
+  const bar = page.getByRole("region", { name: "1 drawing didn't finish" });
+  await expect(bar).toContainText("Your key may have been charged");
+  await page.getByRole("link", { name: "Continue", exact: true }).click();
+  await expect(bar.getByRole("button", { name: /^Try again · / })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Skip it" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /^Try again · / })).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  expect(sent).toBe(1);
+});
+
+test("a drawing that fails twice pauses the run; an earlier change offers Redraw?", async ({ page }) => {
+  let bad = 2, sent = 0;
+  await page.route("**/api/sprite-draft", async (route) => {
+    sent++;
+    const { width, height, frames } = route.request().postDataJSON() as { width: number; height: number; frames: number };
+    const rows = Array.from({ length: height }, () => "0".repeat(width));
+    await route.fulfill(bad-- > 0 ? { status: 500, json: { error: "Overloaded." } } : { json: { grid: { palette: [`#ff00${(16 + sent).toString(16)}`], rows }, frames: Array.from({ length: frames }, () => rows), inputTokens: 1000, outputTokens: 1000 } });
+  });
+  const project = await begin(page, ["taller", "taller again"]);
+  await page.getByRole("button", { name: /^Make it/ }).click();
+  const failed = page.getByRole("region", { name: "The drawing failed" });
+  await expect(failed).toContainText("Overloaded. You weren't charged.");
+  await failed.getByRole("button", { name: /^Try again/ }).click();
+  const paused = page.getByRole("region", { name: "Paused: 2 drawings failed in a row" });
+  await expect(paused).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fix by hand in the Sprite editor" })).toBeEnabled();
+  await paused.getByRole("button", { name: /^Try again/ }).click();
+  await expect(page.getByRole("group", { name: /beside T1$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Keep and go to next" }).click();
+  await expect(page.getByRole("group", { name: /beside T2$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
+  await expect(page.getByRole("region", { name: "All done" })).toBeVisible();
+  expect(sent).toBe(4);
+
+  // T2 is recolored on its own page, so T3 is out of date.
+  await page.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem("atelier-projects-v2")!);
+    const slot = all[0].slots.find((s: { name: string }) => s.name === "coin.t2");
+    slot.pendingFrames = [{ mode: "replace", width: 16, height: 16, palette: ["#00ff00"], frames: [Array.from({ length: 16 }, () => Array(16).fill(0))], durations: [100] }];
+    localStorage.setItem("atelier-projects-v2", JSON.stringify(all));
+  });
+  await page.goto(`${project}/upgrades`);
+  const changed = page.getByRole("region", { name: "1 look may be out of date" });
+  await expect(changed).toBeVisible();
+  await page.goto(`${project}/upgrades/guided`);
+  await expect(page.getByRole("region", { name: "The list" })).toContainText("Coin T3 · Redraw?");
+  expect(sent).toBe(4);
+  await changed.getByRole("button", { name: "Keep as it is" }).click();
+  await expect(changed).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "The list" })).not.toContainText("Redraw?");
+});
+
+test("an idea with no art is parked, and T1 can be drawn or the idea removed", async ({ page }) => {
+  await fakeAsk(page, [IDEAS]);
+  const drawn = await fakeDraw(page);
+  const project = await demo(page);
+  await page.goto(`${project}/upgrades`);
+  await expect(page.getByText("No upgrade lines yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "New line by hand" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the Game Guide" })).toBeVisible();
+  await page.getByRole("link", { name: "Suggest upgrade ideas" }).click();
+  await page.getByRole("button", { name: /^Suggest ideas/ }).click();
+  await page.getByLabel("Comet trail").check();
+  await page.getByRole("button", { name: "Next: choose and see cost" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  const parked = page.getByRole("region", { name: "Comet trail is parked" });
+  await expect(parked).toContainText("Waiting on Brick Pop");
+  await parked.getByRole("button", { name: "Draw T1 now" }).click();
+  await expect(parked).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "The list" })).toContainText("Comet trail T1");
+  expect(drawn.length).toBe(0);
+});

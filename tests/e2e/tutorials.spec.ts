@@ -464,7 +464,7 @@ test("connect-claude-code", async ({ page }) => {
 test("upgrade-tiers", async ({ page }) => {
   const project = await connectDemo(page);
   await page.goto(`${project}/upgrades`);
-  await page.getByRole("button", { name: "New upgrade line" }).click();
+  await page.getByRole("button", { name: "New line by hand" }).click();
   const form = page.getByRole("dialog", { name: "New upgrade line" });
   await form.getByLabel("What gets better").selectOption({ label: "coin" });
   await form.getByLabel("Which stat upgrades it").fill("Coin value");
@@ -492,4 +492,37 @@ test("upgrade-tiers", async ({ page }) => {
   await card.getByRole("button", { name: "Keep coin.t2" }).click();
   await page.goto(`${project}/upgrades`);
   await expect(page.getByRole("button", { name: /^coin T2/ }).getByRole("img", { name: "Done" })).toBeVisible();
+});
+
+test("guided-upgrades", async ({ page }) => {
+  await fakeAi(page, true);
+  const answer = { ideas: [
+    { name: "Coin", group: "Money", sprite: "coin", stat: "Coin value", tiers: [{ from: 0, look: "plain gold" }, { from: 10, look: "silver" }, { from: 25, look: "bright red" }] },
+    { name: "Ball", group: "Ball", sprite: "ball", stat: "Ball power", tiers: [{ from: 0, look: "plain" }, { from: 10, look: "darker" }] },
+    { name: "Comet trail", group: "Ball", sprite: "comet", stat: "Ball speed", tiers: [{ from: 0, look: "short" }, { from: 10, look: "longer" }] },
+  ] };
+  await page.route("**/api/ask", (route) => route.fulfill({ json: { answer, inputTokens: 1000, outputTokens: 300 } }));
+  const project = await connectDemo(page);
+  await page.goto(`${project}/upgrades`);
+  await page.getByRole("link", { name: "Suggest upgrade ideas" }).click();
+  await page.getByRole("button", { name: /^Suggest ideas/ }).click();
+  const ideas = page.getByRole("region", { name: "Ideas" });
+  await expect(ideas).toContainText("3 ideas");
+  await expect(page.getByLabel("Comet trail")).not.toBeChecked();
+  await shot(page, "guided-suggest", ideas);
+  await page.getByRole("button", { name: "Next: choose and see cost" }).click();
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await shot(page, "guided-choose", start);
+  await start.click();
+  const step = page.getByRole("region", { name: "This step" });
+  await expect(step.getByRole("group", { name: /beside T1$/ })).toBeVisible();
+  await shot(page, "guided-step", page.getByRole("button", { name: "Keep and go to next" }));
+  await page.getByRole("button", { name: "Keep and go to next" }).click();
+  await expect(page.getByRole("region", { name: "The list" })).toContainText("Coin T2 · kept");
+  await page.getByRole("link", { name: "Pause and come back" }).click();
+  const run = page.getByRole("region", { name: "Guided run" });
+  await expect(run).toContainText("Continue: 1 of 3 done");
+  await shot(page, "guided-continue", run);
+  await run.getByRole("link", { name: "Continue", exact: true }).click();
+  await expect(step).toBeVisible();
 });
