@@ -78,6 +78,20 @@ test("a sprite drawn in the app is still there after a restart", async () => {
   await expect(page.getByRole("button", { name: /gem/ }).first()).toBeVisible();
 });
 
+test("a guided run is still there after a restart", async () => {
+  let page = await open();
+  const guided = { id: "r1", createdAt: "2026-12-25T00:00:00.000Z", stage: "suggest", note: "Power-ups only", ideas: [], picks: [], steps: [] };
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem("atelier-projects-v2") ?? "[]").find((p: { guided?: unknown }) => p.guided)?.guided);
+  await page.evaluate((run) => {
+    const all = JSON.parse(localStorage.getItem("atelier-projects-v2") ?? "[]");
+    localStorage.setItem("atelier-projects-v2", JSON.stringify([{ id: "guided", name: "Guided", slots: [], palette: [], game: null, guided: run }, ...all]));
+  }, guided);
+  await page.waitForTimeout(1500);
+  await close();
+  page = await open();
+  expect(await read()).toEqual(guided);
+});
+
 test("the photo editor opens, and pages load their pictures and fonts", async () => {
   const page = await open();
   const failed: string[] = [];

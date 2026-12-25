@@ -8,7 +8,7 @@
 // the link to the game's folder, or where that folder is.
 
 import JSZip from "jszip";
-import { readHandshake, type Handshake } from "@/core/game";
+import { copyRun, readHandshake, type Handshake } from "@/core/game";
 import { newGameLink, normalizeProject } from "@/core/project/model";
 import { openGameDocs } from "./editor-store";
 import { useGame } from "./game-store";
@@ -114,6 +114,7 @@ export async function projectFromFile(blob: Blob): Promise<SpriteProject> {
     slots: clean.slots.map((s) => ({ ...s, id: ids.get(s.id)! })),
     // Upgrade lines name sprites by id, so they follow the new ones.
     ...(clean.upgrades ? { upgrades: clean.upgrades.map((line) => ({ ...line, looks: line.looks.flatMap((l) => (ids.has(l.slot) ? [{ ...l, slot: ids.get(l.slot)!, ...(l.madeFrom ? { madeFrom: Object.fromEntries(Object.entries(l.madeFrom).flatMap(([id, print]) => (ids.has(id) ? [[ids.get(id)!, print]] : []))) } : {}) }] : [])) })) } : {}),
+    ...(clean.guided ? { guided: copyRun(clean.guided, ids) } : {}),
   };
 
   const names = new Set(project.slots.map((s) => s.name));

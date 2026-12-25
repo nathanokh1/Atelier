@@ -44,6 +44,10 @@ Mockups: `mockups/guided-upgrades/` (PNGs plus `source/*.dc.html`). Live canvas 
 
 Ask Atelier starting a run, "draw the rest without asking", writing tier descriptions to a file in the game folder (NOK-441).
 
+## Settled while building
+
+What Add-on, Recolor, game notes and "same anchor" mean: see DECISIONS.md, section 6.
+
 ## Still open
 
 * The Guided 0 verdict (Redraw on by default, or only when I pick it).
