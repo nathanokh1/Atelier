@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guided upgrades: choose</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+p{margin:0}
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+input,select{background:#15161a;border:1px solid #3a3c44;border-radius:6px;color:#e9e9ee;font-size:12px;padding:6px 8px}
+</style>
+</helmet>
+<div style="width:1440px;height:760px;box-sizing:border-box;background:#15161a;color:#e9e9ee;display:flex;flex-direction:column">
+  <header style="height:52px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid #2a2c33;background:#1c1d22">
+    <span style="font-weight:700">Atelier</span>
+    <span style="color:#8b8d98;font-size:13px">Studio › Bap › Upgrades › Guided upgrades</span>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:#8b8d98">
+      <span>Mockup state:</span>
+      <button onClick="{{ showOk }}" style="border:1px solid #3a3c44;border-radius:999px;padding:5px 12px;font-size:12px;background:{{ okBg }};color:{{ okFg }}">Fits the limit</button>
+      <button onClick="{{ showOver }}" style="border:1px solid #3a3c44;border-radius:999px;padding:5px 12px;font-size:12px;background:{{ overBg }};color:{{ overFg }}">Over the limit</button>
+    </div>
+  </header>
+  <div style="height:52px;flex-shrink:0;display:flex;align-items:center;gap:24px;padding:0 36px;border-bottom:1px solid #2a2c33;font-size:13px">
+    <span style="color:#8b8d98">1 Suggest</span><span style="color:#5a5c66">›</span>
+    <span style="color:#ffc59a;font-weight:600">2 Choose</span><span style="color:#5a5c66">›</span>
+    <span style="color:#8b8d98">3 One at a time</span>
+  </div>
+
+  <div style="flex:1;display:flex;min-height:0">
+    <main style="flex:1;padding:24px 32px;display:flex;flex-direction:column;gap:12px;min-width:0">
+      <div style="display:flex;align-items:baseline;gap:12px">
+        <h1 style="margin:0;font-size:22px">{{ title }}</h1>
+        <span style="font-size:13px;color:#a9abb5">The AI picked the cheapest method that fits each tier. Change any of them.</span>
+      </div>
+
+      <section style="background:#1c1d22;border:1px solid #f4a261;border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:baseline;gap:10px"><span style="font-weight:600;font-size:15px">Fire ball</span><span style="font-size:12px;color:#a9abb5">Fire · driven by</span><select aria-label="Driven by"><option>Duration</option></select><span style="font-size:12px;color:#a9abb5">· animations: idle, hit</span><span style="margin-left:auto;font-size:13px;color:#c9cad2">{{ fireCost }}</span></div>
+        <div style="display:grid;grid-template-columns:50px 80px minmax(0,1fr) 190px 70px;gap:10px;font-size:12px;color:#a9abb5;padding:0 2px"><span>Tier</span><span>From level</span><span>What it should look like</span><span>How to make it</span><span>Est.</span></div>
+        <div style="display:grid;grid-template-columns:50px 80px minmax(0,1fr) 190px 70px;gap:10px;align-items:center;font-size:13px"><b>T1</b><span style="color:#a9abb5">0</span><span style="color:#a9abb5">Today's ball.fire (kept as is)</span><span style="color:#a9abb5">Already drawn</span><span style="color:#a9abb5">$0</span></div>
+        <div style="display:grid;grid-template-columns:50px 80px minmax(0,1fr) 190px 70px;gap:10px;align-items:center;font-size:13px"><b>T2</b><input aria-label="T2 level" value="10"><input aria-label="T2 look" value="Brighter core, longer flicker"><select aria-label="T2 method"><option>Recolor (AI pick)</option></select><span>$0</span></div>
+        <div style="display:grid;grid-template-columns:50px 80px minmax(0,1fr) 190px 70px;gap:10px;align-items:center;font-size:13px"><b>T3</b><input aria-label="T3 level" value="25"><input aria-label="T3 look" value="White-hot core, sparks fly off"><select aria-label="T3 method"><option>Add-on (AI pick)</option></select><span>$0.60</span></div>
+        <div style="display:grid;grid-template-columns:50px 80px minmax(0,1fr) 190px 70px;gap:10px;align-items:center;font-size:13px"><b>T4</b><input aria-label="T4 level" value="40"><input aria-label="T4 look" value="Blue-white flame, bigger glow"><select aria-label="T4 method"><option>Redraw with AI (AI pick)</option></select><span>$1.20</span></div>
+      </section>
+
+      <sc-for list="{{ lines }}" as="l" hint-placeholder-count="3">
+        <section style="background:#1c1d22;border:1px solid #2a2c33;border-radius:12px;padding:12px 18px;display:flex;align-items:center;gap:14px;font-size:13px">
+          <span style="color:#8b8d98">›</span><span style="font-weight:600;width:150px">{{ l.name }}</span><span style="color:#a9abb5;flex:1">{{ l.detail }}</span><span style="color:#c9cad2">{{ l.cost }}</span>
+        </section>
+      </sc-for>
+
+      <section style="border:1px dashed #5c4a1f;border-radius:12px;padding:12px 18px;display:flex;align-items:center;gap:12px;font-size:13px">
+        <span style="color:#ffd36b;font-weight:600">Burn trail</span>
+        <span style="color:#c9cad2;flex:1">Not picked: no starting art (Bap draws it in code). If you add it, the first step is drawing T1.</span>
+        <button style="border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:7px 12px;font-size:12px">Add, draw T1 first</button>
+        <button style="border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:7px 12px;font-size:12px">Park until Bap has art</button>
+      </section>
+    </main>
+
+    <aside style="width:360px;flex-shrink:0;border-left:1px solid #2a2c33;padding:24px;display:flex;flex-direction:column;gap:16px;background:#18191d">
+      <span style="font-weight:600;font-size:16px">Before anything draws</span>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+        <div style="display:flex"><span style="color:#a9abb5">Steps</span><span style="margin-left:auto">24 animations</span></div>
+        <div style="display:flex"><span style="color:#a9abb5">Recolor</span><span style="margin-left:auto">{{ nRecolor }} · free</span></div>
+        <div style="display:flex"><span style="color:#a9abb5">Add-on</span><span style="margin-left:auto">{{ nAddon }}</span></div>
+        <div style="display:flex"><span style="color:#a9abb5">Redraw with AI</span><span style="margin-left:auto">{{ nRedraw }}</span></div>
+        <div style="display:flex;border-top:1px solid #2a2c33;padding-top:10px;font-size:15px"><b>Estimated total</b><b style="margin-left:auto">{{ total }}</b></div>
+        <p style="font-size:12px;color:#8b8d98">Redos cost extra. Each one shows its price first.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;font-size:12px;color:#a9abb5"><span>This month</span><span style="margin-left:auto">$8.60 used of $20</span></div>
+        <div style="height:10px;border-radius:5px;background:#3a3c44;display:flex;overflow:hidden"><div style="width:43%;background:#8b8d98"></div><div style="width:{{ barW }};background:{{ barColor }}"></div></div>
+        <p style="font-size:12px;color:#a9abb5">Grey is used. The colored part is this plan.</p>
+      </div>
+      <sc-if value="{{ isOver }}" hint-placeholder-val="{{ false }}">
+        <div style="background:#3a2222;border:1px solid #6b3434;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+          <b style="color:#ffb3b3;font-size:13px">$3.40 more than you have left this month</b>
+          <p style="font-size:12px;color:#f0d0d0;line-height:1.5">You can start anyway. It pauses before the drawing that would go over, and keeps your place.</p>
+          <button style="border:1px solid #6b3434;background:transparent;color:#ffb3b3;border-radius:8px;padding:8px;font-size:12px">Switch 4 tiers to Recolor (saves about $3.60)</button>
+        </div>
+      </sc-if>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
+        <label for="order" style="color:#a9abb5;font-size:12px">Order</label>
+        <select id="order" style="font-size:13px;padding:8px"><option>One group at a time, all T2s then all T3s</option></select>
+      </div>
+      <button style="margin-top:auto;border:0;background:#f4a261;color:#1a1208;border-radius:10px;padding:14px;font-size:15px;font-weight:600">{{ startLabel }}</button>
+      <p style="font-size:12px;color:#8b8d98;text-align:center">Your picks are saved. You can leave and come back.</p>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { view: 'ok' }; }
+  renderVals() {
+    const over = this.state.view === 'over';
+    return {
+      isOver: over,
+      showOk: () => this.setState({ view: 'ok' }), showOver: () => this.setState({ view: 'over' }),
+      okBg: over ? 'transparent' : '#f4a261', okFg: over ? '#c9cad2' : '#1a1208',
+      overBg: over ? '#f4a261' : 'transparent', overFg: over ? '#1a1208' : '#c9cad2',
+      title: '4 lines, 24 steps',
+      fireCost: '6 steps · about $1.80',
+      lines: over ? [
+        { name: 'Ice ball', detail: 'Freeze radius · T2 Redraw, T3 Redraw, T4 Redraw · idle, hit', cost: '6 steps · about $4.80' },
+        { name: 'Lightning ball', detail: 'Chain length · T2 Redraw, T3 Redraw, T4 Redraw · idle, hit', cost: '6 steps · about $4.80' },
+        { name: 'Coin', detail: 'Coin value · T2 Redraw, T3 Recolor, T4 Add-on · spin, pickup', cost: '6 steps · about $3.40' }
+      ] : [
+        { name: 'Ice ball', detail: 'Freeze radius · T2 Recolor, T3 Add-on, T4 Redraw · idle, hit', cost: '6 steps · about $1.80' },
+        { name: 'Lightning ball', detail: 'Chain length · T2 Add-on, T3 Redraw, T4 Redraw · idle, hit', cost: '6 steps · about $3.00' },
+        { name: 'Coin', detail: 'Coin value · T2 Recolor, T3 Recolor, T4 Add-on · spin, pickup', cost: '6 steps · about $0.60' }
+      ],
+      nRecolor: over ? 4 : 10, nAddon: over ? 6 : 8, nRedraw: over ? 14 : 6,
+      total: over ? 'about $14.80' : 'about $7.20',
+      barW: over ? '57%' : '36%', barColor: over ? '#e05d5d' : '#f4a261',
+      startLabel: over ? 'Start anyway' : 'Start'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upgrades page with guided upgrades</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+p{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1440px;height:600px;box-sizing:border-box;background:#15161a;color:#e9e9ee;display:flex;flex-direction:column">
+  <header style="height:52px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid #2a2c33;background:#1c1d22">
+    <span style="font-weight:700">Atelier</span>
+    <span style="color:#8b8d98;font-size:13px">Studio › Bap › Upgrades</span>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:#8b8d98">
+      <span>Mockup state:</span>
+      <button onClick="{{ showRun }}" style="border:1px solid #3a3c44;border-radius:999px;padding:5px 12px;font-size:12px;background:{{ runBg }};color:{{ runFg }}">In progress</button>
+      <button onClick="{{ showEmpty }}" style="border:1px solid #3a3c44;border-radius:999px;padding:5px 12px;font-size:12px;background:{{ emptyBg }};color:{{ emptyFg }}">Empty project</button>
+    </div>
+  </header>
+  <div style="flex:1;display:flex;min-height:0">
+    <nav style="width:180px;flex-shrink:0;border-right:1px solid #2a2c33;padding:16px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px">
+      <span style="padding:8px 10px;color:#a9abb5">Overview</span>
+      <span style="padding:8px 10px;color:#a9abb5">Library</span>
+      <span style="padding:8px 10px;border-radius:8px;background:#3a2a1e;color:#ffc59a;font-weight:600">Upgrades</span>
+      <span style="padding:8px 10px;color:#a9abb5">Game Guide</span>
+      <span style="padding:8px 10px;color:#a9abb5">Review</span>
+      <span style="padding:8px 10px;color:#a9abb5">Export</span>
+    </nav>
+
+    <main style="flex:1;padding:28px 36px;display:flex;flex-direction:column;gap:20px;min-width:0">
+      <div style="display:flex;align-items:center;gap:12px">
+        <h1 style="margin:0;font-size:26px">Upgrades</h1>
+        <div style="margin-left:auto;display:flex;gap:10px">
+          <button style="border:1px solid #3a3c44;background:#1c1d22;color:#e9e9ee;border-radius:10px;padding:10px 16px;font-size:14px">+ New line by hand</button>
+          <button style="border:0;background:#f4a261;color:#1a1208;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600">Guided upgrades</button>
+        </div>
+      </div>
+
+      <sc-if value="{{ isRun }}" hint-placeholder-val="{{ true }}">
+        <section style="background:#22201c;border:1px solid #5a4630;border-radius:14px;padding:20px 24px;display:flex;gap:28px;align-items:center">
+          <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:baseline;gap:12px">
+              <span style="font-weight:700;font-size:18px">Continue: 7 of 24 done</span>
+              <span style="font-size:12px;color:#a9abb5">Paused Tuesday · Bap guided run</span>
+            </div>
+            <div style="height:8px;border-radius:4px;background:#3a3c44;overflow:hidden"><div style="width:29%;height:8px;background:#f4a261"></div></div>
+            <p style="font-size:13px;color:#c9cad2">Next: <b>Ice ball T2 · hit</b> (Add-on, about $0.30). Then Ice ball T3 · idle (Add-on, about $0.30).</p>
+            <p style="font-size:12px;color:#a9abb5">Spent $1.90 of about $7.20 · This month: $11.40 left of $20</p>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;width:180px">
+            <button style="border:0;background:#f4a261;color:#1a1208;border-radius:10px;padding:12px;font-size:14px;font-weight:600">Continue</button>
+            <button style="border:1px solid #3a3c44;background:transparent;color:#c9cad2;border-radius:10px;padding:9px;font-size:13px">See the full list</button>
+          </div>
+        </section>
+
+        <section style="background:#1c1d22;border:1px solid #2a2c33;border-radius:14px;overflow:hidden">
+          <div style="display:grid;grid-template-columns:2fr 1.4fr 1.4fr 1fr;padding:10px 20px;font-size:12px;color:#a9abb5;border-bottom:1px solid #2a2c33"><span>Line</span><span>Driven by</span><span>Tiers</span><span>Status</span></div>
+          <div style="display:grid;grid-template-columns:2fr 1.4fr 1.4fr 1fr;padding:12px 20px;font-size:13px;border-bottom:1px solid #2a2c33"><span>Fire › Fire ball</span><span style="color:#c9cad2">Duration</span><span style="color:#c9cad2">T1 T2 T3 T4</span><span style="color:#7bd88f">Guided · done (1 skipped)</span></div>
+          <div style="display:grid;grid-template-columns:2fr 1.4fr 1.4fr 1fr;padding:12px 20px;font-size:13px;border-bottom:1px solid #2a2c33"><span>Ice › Ice ball</span><span style="color:#c9cad2">Freeze radius</span><span style="color:#c9cad2">T1 · T2 in progress</span><span style="color:#ffd36b">Guided · 1 of 6</span></div>
+          <div style="display:grid;grid-template-columns:2fr 1.4fr 1.4fr 1fr;padding:12px 20px;font-size:13px;border-bottom:1px solid #2a2c33"><span>Lightning › Ball</span><span style="color:#c9cad2">Chain length</span><span style="color:#c9cad2">T1</span><span style="color:#a9abb5">Guided · waiting</span></div>
+          <div style="display:grid;grid-template-columns:2fr 1.4fr 1.4fr 1fr;padding:12px 20px;font-size:13px;border-bottom:1px solid #2a2c33"><span>Coin Rush › Coin</span><span style="color:#c9cad2">Coin value</span><span style="color:#c9cad2">T1</span><span style="color:#a9abb5">Guided · waiting</span></div>
+          <div style="display:grid;grid-template-columns:2fr 1.4fr 1.4fr 1fr;padding:12px 20px;font-size:13px"><span>Fire › Burn trail</span><span style="color:#c9cad2">Duration</span><span style="color:#8b8d98">No starting art</span><span style="color:#a9abb5">Waiting on Bap</span></div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+        <section style="flex:1;border:1px dashed #3a3c44;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:40px">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#f4a261" stroke-width="1.6" aria-hidden="true"><path d="M12 3v18M5 10l7-7 7 7"/></svg>
+          <span style="font-size:20px;font-weight:600">No upgrade lines yet</span>
+          <p style="font-size:14px;color:#a9abb5;max-width:520px;line-height:1.5">An upgrade line gives a sprite better looks as a game stat levels up. Let the AI suggest some from your Game Guide and sprites, or make one by hand.</p>
+          <div style="display:flex;gap:10px">
+            <button style="border:0;background:#f4a261;color:#1a1208;border-radius:10px;padding:12px 18px;font-size:14px;font-weight:600">Suggest upgrade ideas</button>
+            <button style="border:1px solid #3a3c44;background:#1c1d22;color:#e9e9ee;border-radius:10px;padding:12px 18px;font-size:14px">+ New line by hand</button>
+          </div>
+          <p style="font-size:12px;color:#ffd36b;background:#3a3220;border:1px solid #5c4a1f;border-radius:8px;padding:8px 12px">Your Game Guide has no Upgrades section yet. Ideas will be less on-style. <u>Open Game Guide</u></p>
+        </section>
+      </sc-if>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":600}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'run' }; }
+  renderVals() {
+    const run = this.state.view === 'run';
+    return {
+      isRun: run, isEmpty: !run,
+      showRun: () => this.setState({ view: 'run' }),
+      showEmpty: () => this.setState({ view: 'empty' }),
+      runBg: run ? '#f4a261' : 'transparent', runFg: run ? '#1a1208' : '#c9cad2',
+      emptyBg: run ? 'transparent' : '#f4a261', emptyFg: run ? '#c9cad2' : '#1a1208'
+    };
+  }
+}
+</script>
+</body>
+</html>

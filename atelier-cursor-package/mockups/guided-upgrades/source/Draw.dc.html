@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guided upgrades: one at a time</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+p{margin:0}
+button,textarea{font-family:inherit}
+button{cursor:pointer}
+svg{shape-rendering:crispEdges}
+</style>
+</helmet>
+<div style="width:1440px;height:720px;box-sizing:border-box;background:#15161a;color:#e9e9ee;display:flex;flex-direction:column">
+  <header style="height:52px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid #2a2c33;background:#1c1d22">
+    <span style="font-weight:700">Atelier</span>
+    <span style="color:#8b8d98;font-size:13px">Studio › Bap › Upgrades › Guided upgrades</span>
+    <span style="margin-left:auto;font-size:13px;color:#a9abb5">7 of 24 done · spent $1.90 of about $7.20 · $11.40 left this month</span>
+    <button style="border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:7px 12px;font-size:13px">Pause and come back</button>
+  </header>
+
+  <div style="flex:1;display:flex;min-height:0">
+    <aside style="width:270px;flex-shrink:0;border-right:1px solid #2a2c33;padding:20px 16px;display:flex;flex-direction:column;gap:4px;font-size:13px">
+      <span style="font-weight:600;font-size:14px;margin-bottom:6px">The list</span>
+      <span style="font-size:11px;color:#8b8d98;margin:6px 0 2px">FIRE · FIRE BALL</span>
+      <span style="color:#7bd88f">✓ T2 idle · kept</span>
+      <span style="color:#7bd88f">✓ T2 hit · kept</span>
+      <span style="color:#7bd88f">✓ T3 idle · kept after 1 redo</span>
+      <span style="color:#7bd88f">✓ T3 hit · fixed by hand</span>
+      <span style="color:#a9abb5">– T4 idle · skipped</span>
+      <span style="color:#7bd88f">✓ T4 hit · kept (built on T3)</span>
+      <span style="font-size:11px;color:#8b8d98;margin:10px 0 2px">ICE · ICE BALL</span>
+      <span style="color:#7bd88f">✓ T2 idle · kept</span>
+      <span style="background:#3a2a1e;color:#ffc59a;border-radius:6px;padding:6px 8px;font-weight:600">● T2 hit · now</span>
+      <span style="color:#a9abb5">○ T3 idle · Add-on</span>
+      <span style="color:#a9abb5">○ T3 hit · Add-on</span>
+      <span style="color:#a9abb5">○ T4 idle · Redraw</span>
+      <span style="color:#a9abb5">○ T4 hit · Redraw</span>
+      <span style="font-size:11px;color:#8b8d98;margin:10px 0 2px">LATER</span>
+      <span style="color:#a9abb5">○ Lightning ball · 6 steps</span>
+      <span style="color:#a9abb5">○ Coin · 6 steps</span>
+    </aside>
+
+    <main style="flex:1;padding:24px 28px;display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div>
+        <h1 style="margin:0;font-size:22px">Ice ball · T2 Frost ring · hit</h1>
+        <p style="margin-top:6px;font-size:13px;color:#a9abb5">Add-on: a frost ring layer on top of T1's 4 hit frames. "What it should look like": <span style="color:#e9e9ee">frost ring, same size, one new pale blue.</span></p>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+        <section style="background:#1c1d22;border:1px solid #2a2c33;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px">
+          <span style="font-size:13px;color:#a9abb5">T1 · kept</span>
+          <div style="height:250px;background:#0e0f12;border-radius:8px;display:flex;align-items:center;justify-content:center">
+            <svg viewBox="0 0 12 12" width="180" height="180" role="img" aria-label="T1 ice ball, plain blue"><rect x="4" y="2" width="4" height="1" fill="#4a90d9"/><rect x="3" y="3" width="6" height="6" fill="#4a90d9"/><rect x="2" y="4" width="8" height="4" fill="#4a90d9"/><rect x="4" y="9" width="4" height="1" fill="#2f6fb5"/><rect x="4" y="4" width="2" height="2" fill="#bfe1ff"/></svg>
+          </div>
+          <div style="display:flex;gap:8px"><span style="flex:1;height:44px;background:#0e0f12;border-radius:6px;border:1px solid #3a3c44;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 12 12" width="34" height="34" aria-hidden="true"><rect x="4" y="2" width="4" height="1" fill="#4a90d9"/><rect x="3" y="3" width="6" height="6" fill="#4a90d9"/><rect x="2" y="4" width="8" height="4" fill="#4a90d9"/><rect x="4" y="4" width="2" height="2" fill="#bfe1ff"/></svg></span><span style="flex:1;height:44px;background:#0e0f12;border-radius:6px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 12 12" width="34" height="34" aria-hidden="true"><rect x="4" y="3" width="4" height="1" fill="#4a90d9"/><rect x="3" y="4" width="6" height="5" fill="#4a90d9"/><rect x="2" y="5" width="8" height="3" fill="#4a90d9"/><rect x="4" y="5" width="2" height="2" fill="#bfe1ff"/></svg></span><span style="flex:1;height:44px;background:#0e0f12;border-radius:6px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 12 12" width="34" height="34" aria-hidden="true"><rect x="4" y="4" width="4" height="1" fill="#4a90d9"/><rect x="3" y="5" width="6" height="4" fill="#4a90d9"/><rect x="2" y="6" width="8" height="2" fill="#4a90d9"/><rect x="4" y="6" width="2" height="2" fill="#bfe1ff"/></svg></span><span style="flex:1;height:44px;background:#0e0f12;border-radius:6px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 12 12" width="34" height="34" aria-hidden="true"><rect x="4" y="3" width="4" height="1" fill="#4a90d9"/><rect x="3" y="4" width="6" height="5" fill="#4a90d9"/><rect x="2" y="5" width="8" height="3" fill="#4a90d9"/><rect x="4" y="5" width="2" height="2" fill="#bfe1ff"/></svg></span></div>
+        </section>
+        <section style="background:#1c1d22;border:1px solid #f4a261;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px">
+          <span style="font-size:13px;color:#ffc59a">T2 · new, waiting for you</span>
+          <div style="height:250px;background:#0e0f12;border-radius:8px;display:flex;align-items:center;justify-content:center">
+            <svg viewBox="0 0 12 12" width="180" height="180" role="img" aria-label="T2 ice ball with a pale frost ring"><rect x="4" y="2" width="4" height="1" fill="#4a90d9"/><rect x="3" y="3" width="6" height="6" fill="#4a90d9"/><rect x="2" y="4" width="8" height="4" fill="#4a90d9"/><rect x="4" y="9" width="4" height="1" fill="#2f6fb5"/><rect x="4" y="4" width="2" height="2" fill="#bfe1ff"/><rect x="4" y="1" width="4" height="1" fill="#e6f6ff"/><rect x="1" y="4" width="1" height="4" fill="#e6f6ff"/><rect x="10" y="4" width="1" height="4" fill="#e6f6ff"/><rect x="4" y="10" width="4" height="1" fill="#e6f6ff"/><rect x="2" y="2" width="1" height="1" fill="#e6f6ff"/><rect x="9" y="9" width="1" height="1" fill="#e6f6ff"/></svg>
+          </div>
+          <div style="display:flex;gap:8px"><span style="flex:1;height:44px;background:#0e0f12;border-radius:6px;border:1px solid #f4a261;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 12 12" width="34" height="34" aria-hidden="true"><rect x="4" y="2" width="4" height="1" fill="#4a90d9"/><rect x="3" y="3" width="6" height="6" fill="#4a90d9"/><rect x="2" y="4" width="8" height="4" fill="#4a90d9"/><rect x="4" y="4" width="2" height="2" fill="#bfe1ff"/><rect x="4" y="1" width="4" height="1" fill="#e6f6ff"/><rect x="1" y="4" width="1" height="4" fill="#e6f6ff"/><rect x="10" y="4" width="1" height="4" fill="#e6f6ff"/><rect x="4" y="10" width="4" height="1" fill="#e6f6ff"/></svg></span><span style="flex:1;height:44px;background:#0e0f12;border-radius:6px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 12 12" width="34" height="34" aria-hidden="true"><rect x="4" y="3" width="4" height="1" fill="#4a90d9"/><rect x="3" y="4" width="6" height="5" fill="#4a90d9"/><rect x="2" y="5" width="8" height="3" fill="#4a90d9"/><rect x="4" y="5" width="2" height="2" fill="#bfe1ff"/><rect x="4" y="2" width="4" height="1" fill="#e6f6ff"/><rect x="1" y="5" width="1" height="3" fill="#e6f6ff"/><rect x="10" y="5" width="1" height="3" fill="#e6f6ff"/><rect x="4" y="10" width="4" height="1" fill="#e6f6ff"/></svg></span><span style="flex:1;height:44px;background:#0e0f12;border-radius:6px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 12 12" width="34" height="34" aria-hidden="true"><rect x="4" y="4" width="4" height="1" fill="#4a90d9"/><rect x="3" y="5" width="6" height="4" fill="#4a90d9"/><rect x="2" y="6" width="8" height="2" fill="#4a90d9"/><rect x="4" y="6" width="2" height="2" fill="#bfe1ff"/><rect x="4" y="3" width="4" height="1" fill="#e6f6ff"/><rect x="1" y="6" width="1" height="2" fill="#e6f6ff"/><rect x="10" y="6" width="1" height="2" fill="#e6f6ff"/><rect x="4" y="10" width="4" height="1" fill="#e6f6ff"/></svg></span><span style="flex:1;height:44px;background:#0e0f12;border-radius:6px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 12 12" width="34" height="34" aria-hidden="true"><rect x="4" y="3" width="4" height="1" fill="#4a90d9"/><rect x="3" y="4" width="6" height="5" fill="#4a90d9"/><rect x="2" y="5" width="8" height="3" fill="#4a90d9"/><rect x="4" y="5" width="2" height="2" fill="#bfe1ff"/><rect x="4" y="2" width="4" height="1" fill="#e6f6ff"/><rect x="1" y="5" width="1" height="3" fill="#e6f6ff"/><rect x="10" y="5" width="1" height="3" fill="#e6f6ff"/><rect x="4" y="10" width="4" height="1" fill="#e6f6ff"/></svg></span></div>
+        </section>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+        <button style="border:1px solid #3a3c44;background:#1c1d22;color:#e9e9ee;border-radius:8px;padding:8px 14px">Pause playback</button>
+        <button style="border:1px solid #3a3c44;background:#1c1d22;color:#e9e9ee;border-radius:8px;padding:8px 14px">Overlay T1</button>
+        <span style="color:#a9abb5">Both play together at the game's speed (100 ms a frame)</span>
+      </div>
+      <div style="display:flex;gap:10px;font-size:12px">
+        <span style="background:#1f3326;color:#7bd88f;border-radius:999px;padding:5px 10px">✓ Same size 12×12</span>
+        <span style="background:#1f3326;color:#7bd88f;border-radius:999px;padding:5px 10px">✓ Same anchor</span>
+        <span style="background:#1f3326;color:#7bd88f;border-radius:999px;padding:5px 10px">✓ 4 frames, same as T1</span>
+        <span style="background:#1f3326;color:#7bd88f;border-radius:999px;padding:5px 10px">✓ One new color</span>
+      </div>
+    </main>
+
+    <aside style="width:340px;flex-shrink:0;border-left:1px solid #2a2c33;padding:24px;display:flex;flex-direction:column;gap:14px;background:#18191d">
+      <button style="border:0;background:#f4a261;color:#1a1208;border-radius:10px;padding:14px;font-size:15px;font-weight:600">Keep and go to next</button>
+      <div style="background:#1c1d22;border:1px solid #2a2c33;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px">
+        <label for="redo" style="font-weight:600;font-size:13px">Redo with a note</label>
+        <textarea id="redo" style="height:64px;resize:none;background:#15161a;border:1px solid #3a3c44;border-radius:8px;color:#e9e9ee;font-size:13px;padding:8px">Thinner ring, leave the bottom open</textarea>
+        <button style="border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:9px;font-size:13px">Redo · about $0.30</button>
+      </div>
+      <button style="border:1px solid #3a3c44;background:#1c1d22;color:#e9e9ee;border-radius:10px;padding:11px;font-size:13px">Fix by hand in the Sprite editor</button>
+      <button style="border:1px solid #3a3c44;background:transparent;color:#c9cad2;border-radius:10px;padding:11px;font-size:13px">Skip this tier</button>
+      <p style="font-size:12px;color:#8b8d98;line-height:1.5">Skip: T3 will build on T1 instead, and the game shows T1 for T2's levels.</p>
+      <div style="margin-top:auto;border-top:1px solid #2a2c33;padding-top:14px;display:flex;flex-direction:column;gap:6px;font-size:13px">
+        <span style="color:#a9abb5;font-size:12px">NEXT UP</span>
+        <span>Ice ball · T3 Crystal facets · idle</span>
+        <span style="color:#a9abb5;font-size:12px">Add-on, about $0.30, built on the T2 you keep</span>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

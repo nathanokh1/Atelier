@@ -35,3 +35,16 @@ Design tokens used across the mockups (match today's app):
 Fonts: Inter (UI), JetBrains Mono (numbers, paths, code).
 
 Sample art (knight, Bap bricks, paddle) is placeholder pixel art for the mockups only.
+
+## Guided upgrades (Dec 25, 2026)
+
+Folder `guided-upgrades/`. Plan: `../GUIDED-UPGRADES.md`. Live canvas with switchable states (empty, thin Game Guide, over the limit): https://claude.ai/artifact/SGX5CQDyykrJxs3uk78EmV. These use an orange accent; build with the app's tokens above. Money amounts are examples.
+
+| File | Screen | Linear |
+|---|---|---|
+| guided-upgrades/01-flow.png | The four steps, skip, change, stop rules | NOK-436 |
+| guided-upgrades/02-upgrades-page.png | Upgrades page: Continue card, line statuses (empty state in source) | NOK-440 |
+| guided-upgrades/03-suggest.png | Suggest: what the AI reads, ideas list | NOK-437 |
+| guided-upgrades/04-choose.png | Choose: tiers, methods, estimate, monthly limit | NOK-438 |
+| guided-upgrades/05-one-at-a-time.png | One at a time: beside the last tier, keep, redo, skip, fix | NOK-439 |
+| guided-upgrades/06-stops-and-errors.png | Limit, offline, closed, failed, changed, parked, nothing to suggest, done | NOK-440 |
