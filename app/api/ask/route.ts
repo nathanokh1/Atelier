@@ -22,5 +22,5 @@ export async function POST(req: NextRequest) {
   if (stopped === "refused") return failed("The model declined this one. Change the words and try again.");
   if (stopped === "long") return failed("The answer was too long to finish. Ask for less at once.");
   const json = readJson(text);
-  return json ? NextResponse.json({ answer: json, inputTokens, outputTokens }) : failed("The model's answer couldn't be read. Try again.");
+  return json ? NextResponse.json({ answer: json, inputTokens, outputTokens }) : failed(kind === "upgrades" ? "Couldn't read the ideas. Try again." : "The model's answer couldn't be read. Try again.");
 }
