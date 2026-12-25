@@ -16,6 +16,8 @@ export interface UpgradeTier {
   parent: string | null;
   /** The level it starts at. The first tier starts at 0: tracks start before their first upgrade. */
   from: number;
+  /** What it should look like, in a line. */
+  look?: string;
 }
 
 export type LookMethod = "recolor" | "add-on" | "ai" | "hand";
@@ -210,7 +212,7 @@ export function normalizeLines(raw: unknown): UpgradeLine[] {
     for (const t of r.tiers) {
       if (!t || !text(t.id) || tiers.some((x) => x.id === t.id)) continue;
       const parent = !tiers.length ? null : tiers.some((x) => x.id === t.parent) ? t.parent : tiers[0].id;
-      tiers.push({ id: t.id, name: text(t.name) || t.id, parent, from: Number.isInteger(t.from) && t.from >= 0 ? t.from : 0 });
+      tiers.push({ id: t.id, name: text(t.name) || t.id, parent, from: Number.isInteger(t.from) && t.from >= 0 ? t.from : 0, ...(text(t.look) ? { look: t.look } : {}) });
     }
     if (!tiers.length) return [];
     const list = <T,>(v: T[] | undefined) => (Array.isArray(v) ? v.filter(Boolean) : []);

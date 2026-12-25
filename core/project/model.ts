@@ -8,6 +8,7 @@
 
 import { slotSpec, type GameSlot, type SlotPlan, type SlotSequence, type SlotSpec, type SlotStatus } from "../game/types";
 import type { OutputFormat } from "../game/developer-step";
+import { normalizeRun, type GuidedRun } from "../game/guided";
 import { normalizeLines, type UpgradeLine, type UpgradeRules } from "../game/upgrades";
 
 export type SpriteSlot = GameSlot;
@@ -42,6 +43,8 @@ export interface SpriteProject {
   upgrades?: UpgradeLine[];
   /** Rules the upgrade checks read. Missing means all on. */
   upgradeRules?: UpgradeRules;
+  /** The guided upgrades run, while there is one. */
+  guided?: GuidedRun;
   /** The first-time setup step a new project is on. Missing once setup is finished or skipped. */
   setup?: number;
 }
@@ -87,6 +90,7 @@ export function normalizeSlot(raw: Partial<SpriteSlot> & { name: string }, makeI
 }
 
 export function normalizeProject(raw: Partial<SpriteProject> & { id: string }, makeId: () => string): SpriteProject {
+  const guided = normalizeRun(raw.guided);
   const game = raw.game ? newGameLink({ ...raw.game, format: FORMATS.includes(raw.game.format) ? raw.game.format : "swift" }) : null;
   return {
     id: raw.id,
@@ -98,6 +102,7 @@ export function normalizeProject(raw: Partial<SpriteProject> & { id: string }, m
     slots: (raw.slots ?? []).filter((s) => s && typeof s.name === "string").map((s) => normalizeSlot(s, makeId)),
     ...(Array.isArray(raw.upgrades) && raw.upgrades.length ? { upgrades: normalizeLines(raw.upgrades) } : {}),
     ...(raw.upgradeRules ? { upgradeRules: { sameSize: raw.upgradeRules.sameSize !== false, sameFrames: raw.upgradeRules.sameFrames !== false } } : {}),
+    ...(guided ? { guided } : {}),
     ...(Number.isInteger(raw.setup) && raw.setup! >= 0 && raw.setup! < SETUP_STEPS ? { setup: raw.setup } : {}),
   };
 }

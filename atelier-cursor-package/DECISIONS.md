@@ -64,6 +64,17 @@ Pixel uses Aseprite's keymap. Photo keeps its current keys. Keys both already ag
 | I | Eyedropper | Eyedropper |
 | Z | (none) | Zoom |
 
+## 6. Guided upgrades (NOK-435 to NOK-440, Dec 25, 2026)
+
+AI suggests upgrade lines, the user picks, and each tier is made one at a time with every step saved. The plan is `GUIDED-UPGRADES.md`. AI picks only Recolor or Add-on until the quality test (NOK-435) says it may pick Redraw.
+
+Settled while building, where the plan and the upgrades from PR #24 differed:
+
+- **Add-on** can use a sprite the Library already has (free), or have AI draw the piece (paid).
+- **Recolor:** Suggest names the new colors, from the project's palette. The user can change them before Keep.
+- **Game notes:** `GAME_NOTES.md` in the art folder. Without one, the documents Atelier already finds in the game.
+- **No "same anchor" check.** Atelier has no anchors, and every tier keeps the same canvas.
+
 ## Also decided
 
 - A **desktop version** is wanted (NOK-170). Wrapper (Tauri or Electron) is chosen when that work starts.
