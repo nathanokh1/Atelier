@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guided upgrades: suggest</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+p{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1440px;height:760px;box-sizing:border-box;background:#15161a;color:#e9e9ee;display:flex;flex-direction:column">
+  <header style="height:52px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid #2a2c33;background:#1c1d22">
+    <span style="font-weight:700">Atelier</span>
+    <span style="color:#8b8d98;font-size:13px">Studio › Bap › Upgrades › Guided upgrades</span>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:#8b8d98">
+      <span>Mockup state:</span>
+      <sc-for list="{{ views }}" as="v" hint-placeholder-count="3">
+        <button onClick="{{ v.pick }}" style="border:1px solid #3a3c44;border-radius:999px;padding:5px 12px;font-size:12px;background:{{ v.bg }};color:{{ v.fg }}">{{ v.label }}</button>
+      </sc-for>
+    </div>
+  </header>
+
+  <div style="height:52px;flex-shrink:0;display:flex;align-items:center;gap:24px;padding:0 36px;border-bottom:1px solid #2a2c33;font-size:13px">
+    <span style="color:#ffc59a;font-weight:600">1 Suggest</span><span style="color:#5a5c66">›</span>
+    <span style="color:#8b8d98">2 Choose</span><span style="color:#5a5c66">›</span>
+    <span style="color:#8b8d98">3 One at a time</span>
+    <span style="margin-left:auto;color:#a9abb5">This month: $11.40 left of $20</span>
+  </div>
+
+  <div style="flex:1;display:flex;min-height:0">
+    <aside style="width:330px;flex-shrink:0;border-right:1px solid #2a2c33;padding:24px;display:flex;flex-direction:column;gap:16px">
+      <span style="font-weight:600;font-size:15px">What the AI reads</span>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+        <div style="display:flex;gap:10px"><span style="color:#7bd88f;width:16px">✓</span><div><b>Game Guide</b><p style="color:#a9abb5;font-size:12px;margin-top:2px">{{ guideLine }}</p></div></div>
+        <div style="display:flex;gap:10px"><span style="color:#7bd88f;width:16px">✓</span><div><b>Sprites</b><p style="color:#a9abb5;font-size:12px;margin-top:2px">38 sprites, sizes, animations, tiers you already have</p></div></div>
+        <div style="display:flex;gap:10px"><span style="color:#7bd88f;width:16px">✓</span><div><b>Game stats</b><p style="color:#a9abb5;font-size:12px;margin-top:2px">From the handshake: Duration, Freeze radius, Chain length, Coin value and 8 more</p></div></div>
+        <div style="display:flex;gap:10px"><span style="color:#7bd88f;width:16px">✓</span><div><b>Game notes</b><p style="color:#a9abb5;font-size:12px;margin-top:2px">GAME_NOTES.md in the art folder</p></div></div>
+      </div>
+      <label for="note" style="font-weight:600;font-size:13px;margin-top:8px">A note for the AI (optional)</label>
+      <textarea id="note" style="height:80px;resize:none;background:#1c1d22;border:1px solid #3a3c44;border-radius:8px;color:#e9e9ee;font-family:inherit;font-size:13px;padding:10px">Power-ups only. Keep pickups the same.</textarea>
+      <button style="border:1px solid #3a3c44;background:#1c1d22;color:#e9e9ee;border-radius:10px;padding:10px;font-size:13px">Suggest again (a few cents)</button>
+      <p style="font-size:12px;color:#8b8d98;margin-top:auto;line-height:1.5">Suggesting is one text call. Nothing is drawn until you press Start on the next step.</p>
+    </aside>
+
+    <main style="flex:1;padding:24px 32px;display:flex;flex-direction:column;gap:14px;min-width:0">
+      <sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
+          <span style="font-size:18px;font-weight:600">Reading your project…</span>
+          <p style="font-size:13px;color:#a9abb5">Game Guide ✓ · 38 sprites ✓ · game stats ✓ · writing ideas</p>
+          <div style="width:360px;height:8px;border-radius:4px;background:#3a3c44;overflow:hidden"><div style="width:70%;height:8px;background:#f4a261"></div></div>
+          <button style="border:1px solid #3a3c44;background:transparent;color:#c9cad2;border-radius:10px;padding:9px 16px;font-size:13px">Cancel</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ showIdeas }}" hint-placeholder-val="{{ true }}">
+        <sc-if value="{{ isThin }}" hint-placeholder-val="{{ false }}">
+          <section style="background:#3a3220;border:1px solid #5c4a1f;border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:16px">
+            <div style="flex:1"><b style="color:#ffd36b">Your Game Guide is thin.</b><p style="font-size:13px;color:#e8dcc0;margin-top:4px">No Upgrades rules and no colors yet, so these ideas are generic. Drafting rules first takes a minute and costs a few cents.</p></div>
+            <button style="border:0;background:#ffd36b;color:#2a2010;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600">Draft Upgrades rules first</button>
+            <button style="border:1px solid #5c4a1f;background:transparent;color:#ffd36b;border-radius:10px;padding:10px 14px;font-size:13px">Use these anyway</button>
+          </section>
+        </sc-if>
+        <div style="display:flex;align-items:baseline;gap:12px">
+          <h1 style="margin:0;font-size:22px">5 ideas for Bap</h1>
+          <span style="font-size:13px;color:#a9abb5">Tick the ones you want. You can edit everything on the next step.</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <sc-for list="{{ ideas }}" as="idea" hint-placeholder-count="5">
+            <button onClick="{{ idea.toggle }}" style="text-align:left;color:inherit;background:#1c1d22;border:1px solid {{ idea.border }};border-radius:12px;padding:14px 18px;display:flex;gap:16px;align-items:flex-start">
+              <span style="width:20px;height:20px;flex-shrink:0;border-radius:5px;border:2px solid {{ idea.border }};background:{{ idea.box }};color:#1a1208;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px">{{ idea.tick }}</span>
+              <div style="flex:1;display:flex;flex-direction:column;gap:6px;min-width:0">
+                <div style="display:flex;gap:10px;align-items:baseline"><span style="font-weight:600;font-size:15px">{{ idea.name }}</span><span style="font-size:12px;color:#a9abb5">{{ idea.group }} · driven by {{ idea.stat }} · levels 0, 10, 25, 40</span><span style="margin-left:auto;font-size:12px;padding:3px 8px;border-radius:999px;background:{{ idea.tagBg }};color:{{ idea.tagFg }}">{{ idea.tag }}</span></div>
+                <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;font-size:12px;color:#c9cad2">
+                  <span><b style="color:#e9e9ee">T1</b> {{ idea.t1 }}</span><span><b style="color:#e9e9ee">T2</b> {{ idea.t2 }}</span><span><b style="color:#e9e9ee">T3</b> {{ idea.t3 }}</span><span><b style="color:#e9e9ee">T4</b> {{ idea.t4 }}</span>
+                </div>
+              </div>
+            </button>
+          </sc-for>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:auto">
+          <span style="font-size:13px;color:#a9abb5">{{ pickedLine }}</span>
+          <button style="margin-left:auto;border:0;background:#f4a261;color:#1a1208;border-radius:10px;padding:12px 20px;font-size:14px;font-weight:600">Next: choose and see cost</button>
+        </div>
+      </sc-if>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { view: 'ready', picked: { fire: true, ice: true, light: true, coin: true } }; }
+  renderVals() {
+    const v = this.state.view, picked = this.state.picked;
+    const list = [
+      { id: 'fire', name: 'Fire ball', group: 'Fire', stat: 'Duration', t1: 'today\u2019s ball.fire', t2: 'brighter core, longer flicker', t3: 'white-hot core, sparks', t4: 'blue-white flame', art: true },
+      { id: 'ice', name: 'Ice ball', group: 'Ice', stat: 'Freeze radius', t1: 'today\u2019s ball.ice', t2: 'frost ring', t3: 'crystal facets', t4: 'aurora shimmer', art: true },
+      { id: 'light', name: 'Lightning ball', group: 'Lightning', stat: 'Chain length', t1: 'today\u2019s ball.zap', t2: 'thicker arcs', t3: 'forked arcs', t4: 'storm halo', art: true },
+      { id: 'coin', name: 'Coin', group: 'Coin Rush', stat: 'Coin value', t1: 'copper', t2: 'silver', t3: 'gold', t4: 'gem coin', art: true },
+      { id: 'trail', name: 'Burn trail', group: 'Fire', stat: 'Duration', t1: 'needs a first drawing', t2: 'longer, two-tone', t3: 'embers rise', t4: 'blue-white', art: false }
+    ];
+    const ideas = list.map((i) => {
+      const on = !!picked[i.id];
+      return { ...i, tick: on ? '✓' : '', box: on ? '#f4a261' : 'transparent', border: on ? '#f4a261' : '#3a3c44',
+        tag: i.art ? 'Has starting art' : 'No starting art', tagBg: i.art ? '#1f3326' : '#3a3220', tagFg: i.art ? '#7bd88f' : '#ffd36b',
+        toggle: () => this.setState({ picked: { ...picked, [i.id]: !on } }) };
+    });
+    const n = ideas.filter((i) => picked[i.id]).length;
+    const mk = (id, label) => ({ label, bg: v === id ? '#f4a261' : 'transparent', fg: v === id ? '#1a1208' : '#c9cad2', pick: () => this.setState({ view: id }) });
+    return {
+      views: [mk('ready', 'Ideas ready'), mk('thin', 'Thin Game Guide'), mk('loading', 'Thinking')],
+      isLoading: v === 'loading', showIdeas: v !== 'loading', isThin: v === 'thin',
+      guideLine: v === 'thin' ? 'Style and sizes only. No Upgrades rules, no colors.' : 'Style, colors, sizes, animation, upgrades rules',
+      ideas, pickedLine: n + ' of 5 picked'
+    };
+  }
+}
+</script>
+</body>
+</html>

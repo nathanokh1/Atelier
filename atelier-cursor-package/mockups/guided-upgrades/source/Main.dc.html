@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guided upgrades flow</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+p{margin:0}
+</style>
+</helmet>
+<div style="width:1440px;height:660px;box-sizing:border-box;background:#15161a;color:#e9e9ee;padding:40px 48px;display:flex;flex-direction:column;gap:24px">
+  <div>
+    <h1 style="margin:0;font-size:30px">Guided upgrades, step by step</h1>
+    <p style="margin-top:8px;font-size:14px;color:#a9abb5">Example: Bap. The AI suggests upgrade lines, you pick, then it draws one tier at a time and waits for you. Every step saves, so it can take days.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">
+    <section style="background:#1c1d22;border:1px solid #2a2c33;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:14px;background:#f4a261;color:#1a1208;font-weight:700;display:flex;align-items:center;justify-content:center">1</span><span style="font-weight:600;font-size:17px">Suggest</span></div>
+      <p style="font-size:13px;line-height:1.5"><b>You do:</b> on the Upgrades page, press Guided upgrades, then Suggest ideas.</p>
+      <p style="font-size:13px;line-height:1.5"><b>AI reads:</b> Game Guide, the sprite list (sizes, animations, tiers you have), the game's stats and milestones, your game notes.</p>
+      <p style="font-size:13px;line-height:1.5"><b>You see:</b> a list of ideas. Each has the stat, the levels and one line per tier.</p>
+      <p style="font-size:12px;line-height:1.5;color:#8b8d98;margin-top:auto"><b style="color:#a9abb5">Costs:</b> one text call, a few cents. No drawing yet.</p>
+    </section>
+    <section style="background:#1c1d22;border:1px solid #2a2c33;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:14px;background:#f4a261;color:#1a1208;font-weight:700;display:flex;align-items:center;justify-content:center">2</span><span style="font-weight:600;font-size:17px">Choose</span></div>
+      <p style="font-size:13px;line-height:1.5"><b>You do:</b> tick ideas, edit levels and tier lines, change the method the AI picked if you want.</p>
+      <p style="font-size:13px;line-height:1.5"><b>You see:</b> the total estimate and what's left of this month's limit, before anything draws.</p>
+      <p style="font-size:13px;line-height:1.5"><b>Then:</b> press Start. Atelier lines up the work: one group at a time, all T2s, then all T3s.</p>
+      <p style="font-size:12px;line-height:1.5;color:#8b8d98;margin-top:auto"><b style="color:#a9abb5">Costs:</b> nothing. You can stop here.</p>
+    </section>
+    <section style="background:#1c1d22;border:1px solid #2a2c33;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:14px;background:#f4a261;color:#1a1208;font-weight:700;display:flex;align-items:center;justify-content:center">3</span><span style="font-weight:600;font-size:17px">One at a time</span></div>
+      <p style="font-size:13px;line-height:1.5"><b>You do:</b> look at the new animation next to the tier before it. Keep, Redo with a note, Skip or Fix by hand.</p>
+      <p style="font-size:13px;line-height:1.5"><b>You see:</b> the next tier always starts from the one you kept. Cost so far and what's left.</p>
+      <p style="font-size:13px;line-height:1.5"><b>Review:</b> keeping here is the same as Keep in Review. Nothing waits twice.</p>
+      <p style="font-size:12px;line-height:1.5;color:#8b8d98;margin-top:auto"><b style="color:#a9abb5">Costs:</b> each drawing, shown before it runs. Recolor is free.</p>
+    </section>
+    <section style="background:#1c1d22;border:1px solid #2a2c33;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:14px;background:#f4a261;color:#1a1208;font-weight:700;display:flex;align-items:center;justify-content:center">4</span><span style="font-weight:600;font-size:17px">Continue later</span></div>
+      <p style="font-size:13px;line-height:1.5"><b>You do:</b> close the app whenever. Come back tomorrow.</p>
+      <p style="font-size:13px;line-height:1.5"><b>You see:</b> "Continue: 7 of 24 done" on the Upgrades page, right where you left off.</p>
+      <p style="font-size:13px;line-height:1.5"><b>Saved after:</b> every Keep, Skip, Redo note and edit. A drawing that was mid-way when you closed asks to run again.</p>
+      <p style="font-size:12px;line-height:1.5;color:#8b8d98;margin-top:auto"><b style="color:#a9abb5">Costs:</b> nothing to pause.</p>
+    </section>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+    <section style="background:#1c1d22;border:1px solid #2a2c33;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:8px">
+      <span style="font-weight:600;font-size:14px">If you skip a tier</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">The next tier builds on the last one you kept. In the game the skipped tier shows the one before it, like any empty tier.</p>
+    </section>
+    <section style="background:#1c1d22;border:1px solid #2a2c33;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:8px">
+      <span style="font-weight:600;font-size:14px">If you change an earlier tier</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">Later tiers get "may be out of date". They go back in the list as optional "Redraw?" steps with their cost. Nothing redraws by itself.</p>
+    </section>
+    <section style="background:#1c1d22;border:1px solid #2a2c33;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:8px">
+      <span style="font-weight:600;font-size:14px">If it has to stop</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">Monthly limit, no internet or app closed: it pauses and keeps your place. It never starts a drawing your limit can't cover. Fix by hand still works.</p>
+    </section>
+  </div>
+
+  <div style="display:flex;gap:12px;align-items:center;font-size:13px;color:#a9abb5">
+    <span style="background:#2a2c33;border-radius:999px;padding:6px 12px;color:#e9e9ee">Starts from: Upgrades page</span>
+    <span style="background:#2a2c33;border-radius:999px;padding:6px 12px;color:#e9e9ee">Tier lines saved in: the upgrade line</span>
+    <span style="background:#2a2c33;border-radius:999px;padding:6px 12px;color:#e9e9ee">Later: Ask Atelier can start it, "draw the rest without asking"</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":660}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

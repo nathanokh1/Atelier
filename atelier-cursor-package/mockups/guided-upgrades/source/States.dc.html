@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guided upgrades: paused and error states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+p{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1440px;height:700px;box-sizing:border-box;background:#15161a;color:#e9e9ee;padding:36px 40px;display:flex;flex-direction:column;gap:20px">
+  <div>
+    <h1 style="margin:0;font-size:26px">When things stop or change</h1>
+    <p style="margin-top:6px;font-size:14px;color:#a9abb5">Each of these shows as a bar at the top of the One at a time screen, and on the Upgrades page's Continue card. Your place is always saved.</p>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;flex:1">
+
+    <section style="background:#1c1d22;border:1px solid #6b3434;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:11px;color:#ffb3b3;font-weight:600">MONTHLY LIMIT</span>
+      <span style="font-weight:600;font-size:15px">Paused: $20 of $20 used</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">17 steps left, about $5.30. It stopped before a drawing it couldn't pay for. Resumes January 1, or raise your limit.</p>
+      <p style="font-size:12px;line-height:1.5;color:#a9abb5">Keep, Skip and Fix by hand still work. Recolor steps still run (free).</p>
+      <div style="margin-top:auto;display:flex;gap:8px"><button style="flex:1;border:0;background:#f4a261;color:#1a1208;border-radius:8px;padding:9px;font-size:12px;font-weight:600">Raise limit</button><button style="flex:1;border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:9px;font-size:12px">Do free steps</button></div>
+    </section>
+
+    <section style="background:#1c1d22;border:1px solid #3a3c44;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:11px;color:#a9abb5;font-weight:600">NO INTERNET</span>
+      <span style="font-weight:600;font-size:15px">Offline. Drawing is paused.</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">Nothing is lost. When you're back online, it picks up where you were.</p>
+      <p style="font-size:12px;line-height:1.5;color:#a9abb5">Keep, Skip and Fix by hand still work. Redo waits.</p>
+      <div style="margin-top:auto"><button style="width:100%;border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:9px;font-size:12px">Try again</button></div>
+    </section>
+
+    <section style="background:#1c1d22;border:1px solid #5c4a1f;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:11px;color:#ffd36b;font-weight:600">CLOSED MID-DRAWING</span>
+      <span style="font-weight:600;font-size:15px">1 drawing didn't finish</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">Ice ball T3 · idle was drawing when Atelier closed. Your key may have been charged for it.</p>
+      <p style="font-size:12px;line-height:1.5;color:#a9abb5">Shown once, the next time you open the run.</p>
+      <div style="margin-top:auto;display:flex;gap:8px"><button style="flex:1;border:0;background:#f4a261;color:#1a1208;border-radius:8px;padding:9px;font-size:12px;font-weight:600">Try again · $0.30</button><button style="flex:1;border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:9px;font-size:12px">Skip it</button></div>
+    </section>
+
+    <section style="background:#1c1d22;border:1px solid #3a3c44;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:11px;color:#a9abb5;font-weight:600">DRAWING FAILED</span>
+      <span style="font-weight:600;font-size:15px">The AI service sent an error</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">Lightning ball T3 · idle didn't come back. You weren't charged.</p>
+      <p style="font-size:12px;line-height:1.5;color:#a9abb5">After 2 failures in a row it pauses the run instead of trying again.</p>
+      <div style="margin-top:auto;display:flex;gap:8px"><button style="flex:1;border:0;background:#f4a261;color:#1a1208;border-radius:8px;padding:9px;font-size:12px;font-weight:600">Try again</button><button style="flex:1;border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:9px;font-size:12px">Fix by hand</button></div>
+    </section>
+
+    <section style="background:#1c1d22;border:1px solid #5c4a1f;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:11px;color:#ffd36b;font-weight:600">EARLIER TIER CHANGED</span>
+      <span style="font-weight:600;font-size:15px">Fire ball T2 changed</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">T3 and T4 were built on the old T2, so they may be out of date. 4 optional "Redraw?" steps were added to the end of the list.</p>
+      <div style="margin-top:auto;display:flex;gap:8px"><button style="flex:1;border:0;background:#f4a261;color:#1a1208;border-radius:8px;padding:9px;font-size:12px;font-weight:600">Redraw · $2.40</button><button style="flex:1;border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:9px;font-size:12px">Keep as they are</button></div>
+    </section>
+
+    <section style="background:#1c1d22;border:1px dashed #5c4a1f;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:11px;color:#ffd36b;font-weight:600">NO STARTING ART</span>
+      <span style="font-weight:600;font-size:15px">Burn trail is parked</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">Bap draws it in code, so there's no T1 to build on. It comes back when Bap's art folder has a first sprite for it.</p>
+      <div style="margin-top:auto;display:flex;gap:8px"><button style="flex:1;border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:9px;font-size:12px">Draw T1 now</button><button style="flex:1;border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:9px;font-size:12px">Remove idea</button></div>
+    </section>
+
+    <section style="background:#1c1d22;border:1px solid #3a3c44;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:11px;color:#a9abb5;font-weight:600">NOTHING TO SUGGEST</span>
+      <span style="font-weight:600;font-size:15px">No new ideas</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">Every sprite with game stats already has an upgrade line, or the AI found no stat to tie one to.</p>
+      <p style="font-size:12px;line-height:1.5;color:#a9abb5">Add a note ("ideas for bricks too") and try again, or make a line by hand.</p>
+      <div style="margin-top:auto"><button style="width:100%;border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:9px;font-size:12px">Suggest with a note</button></div>
+    </section>
+
+    <section style="background:#1a2a1f;border:1px solid #2f5a3a;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:11px;color:#7bd88f;font-weight:600">ALL DONE</span>
+      <span style="font-weight:600;font-size:15px">24 of 24 done</span>
+      <p style="font-size:13px;line-height:1.5;color:#c9cad2">20 kept, 2 fixed by hand, 2 skipped. Spent $6.90 of about $7.20.</p>
+      <p style="font-size:12px;line-height:1.5;color:#a9abb5">Skipped tiers show the one before them in the game.</p>
+      <div style="margin-top:auto;display:flex;gap:8px"><button style="flex:1;border:0;background:#7bd88f;color:#10281a;border-radius:8px;padding:9px;font-size:12px;font-weight:600">Go to Export</button><button style="flex:1;border:1px solid #3a3c44;background:transparent;color:#e9e9ee;border-radius:8px;padding:9px;font-size:12px">See the lines</button></div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
