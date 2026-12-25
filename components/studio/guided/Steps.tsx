@@ -67,10 +67,10 @@ export function Steps({ projectId, run }: { projectId: string; run: GuidedRun })
     return () => { live = false; };
   }, [projectId, run]);
   useEffect(() => {
-    const read = () => setItem(id ? guidedItem(id) : undefined);
+    const read = () => setItem(id ? guidedItem(projectId, id) : undefined);
     read();
     return onInboxChange(read);
-  }, [id]);
+  }, [projectId, id]);
   useEffect(() => { setNote(""); setError(""); setStop(null); }, [id]);
   const nextId = after?.id;
   useEffect(() => {

@@ -35,7 +35,7 @@ export function changeRun(projectId: string, fn: (run: GuidedRun) => GuidedRun):
 export function removeRun(projectId: string): void {
   const project = getProject(projectId);
   if (!project?.guided) return;
-  for (const step of project.guided.steps) { const item = guidedItem(step.id); if (item) removeFromInbox(item.id); }
+  for (const step of project.guided.steps) { const item = guidedItem(projectId, step.id); if (item) removeFromInbox(item.id); }
   const { guided: _, ...rest } = project;
   saveProject(rest);
 }
