@@ -53,6 +53,7 @@ const PAGES: { name: string; path: (project: string) => string; parts?: number; 
   { name: "plan", path: (p) => `${p}/plan`, parts: 2 },
   { name: "export", path: (p) => `${p}/export` },
   { name: "review", path: (p) => `${p}/review` },
+  { name: "guided-upgrades", path: (p) => `${p}/upgrades/guided` },
   { name: "sprite-editor", path: editor(drawable), parts: 6 },
   ...(["nineSlice", "states", "parts"] as const).flatMap((type) => {
     const name = handshake.sprites.find((s) => s.type === type)?.name;

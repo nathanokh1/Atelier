@@ -12,6 +12,9 @@ import { PRIMARY } from "../RedrawForm";
 import { NewLine } from "./NewLine";
 import { LookPicture, STATE_LABEL, StateDot, TierTree, TreeOrList, problemsOf, tierState, useTreeOrList, useUpgradeView } from "./shared";
 
+/** AI suggests lines and helps make them one at a time. */
+const Guided = ({ projectId }: { projectId: string }) => <Link href={studioPath(projectId, "upgrades", "guided")} className="rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm hover:bg-panel-raised">Guided upgrades</Link>;
+
 /** Every upgrade line in the project. Working on one happens on its own page. */
 export function UpgradesView({ projectId }: { projectId: string }) {
   const router = useRouter();
@@ -40,7 +43,10 @@ export function UpgradesView({ projectId }: { projectId: string }) {
       <div className="mx-auto max-w-xl p-8 text-center">
         <h1 className="text-xl font-bold">Upgrades</h1>
         <p className="mt-2 text-sm text-ink-dim">When something in your game levels up, it can get a better look at the levels you choose.</p>
-        <button type="button" onClick={() => setAdding("")} className={cn(PRIMARY, "mt-4")}>New upgrade line</button>
+        <div className="mt-4 flex justify-center gap-2">
+          <button type="button" onClick={() => setAdding("")} className={PRIMARY}>New upgrade line</button>
+          <Guided projectId={projectId} />
+        </div>
         {form}
       </div>
     );
@@ -50,7 +56,9 @@ export function UpgradesView({ projectId }: { projectId: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold">Upgrades</h1>
         <TreeOrList value={layout} onChange={setLayout} />
-        <button type="button" onClick={() => setAdding("")} className={cn(PRIMARY, "ml-auto flex items-center gap-1")}><Plus size={14} /> New upgrade line</button>
+        <span className="ml-auto" />
+        <Guided projectId={projectId} />
+        <button type="button" onClick={() => setAdding("")} className={cn(PRIMARY, "flex items-center gap-1")}><Plus size={14} /> New upgrade line</button>
       </div>
       <div className="mt-4 flex gap-5">
         <nav aria-label="Upgrade lines" className="w-44 shrink-0 space-y-0.5">
