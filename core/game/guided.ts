@@ -305,9 +305,9 @@ export function normalizeRun(raw: unknown): GuidedRun | undefined {
   return { id: r.id!, createdAt: text(r.createdAt), stage, note: text(r.note), ideas, picks, steps, ...(steps.some((s) => s.id === r.drawing) ? { drawing: r.drawing } : {}) };
 }
 
-/** For a copy of a project: its sprites have new ids, and nothing is being drawn for it. */
+/** For a copy of a project: its sprites have new ids, and no drawing is under way or waiting for it. */
 export function copyRun(run: GuidedRun, ids: Map<string, string>): GuidedRun {
   const tiers = (list: GuidedTier[]) => list.map((t) => { const { extra, ...rest } = t; const now = extra && ids.get(extra); return now ? { ...rest, extra: now } : rest; });
   const { drawing: _, ...rest } = run;
-  return { ...rest, ideas: run.ideas.map((i) => ({ ...i, tiers: tiers(i.tiers) })), picks: run.picks.map((p) => ({ ...p, tiers: tiers(p.tiers) })), steps: run.steps.map((s) => (s.state === "drawing" ? { ...s, state: "waiting" } : s)) };
+  return { ...rest, ideas: run.ideas.map((i) => ({ ...i, tiers: tiers(i.tiers) })), picks: run.picks.map((p) => ({ ...p, tiers: tiers(p.tiers) })), steps: run.steps.map((s) => (s.state === "drawing" || s.state === "ready" ? { ...s, state: "waiting" } : s)) };
 }

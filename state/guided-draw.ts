@@ -141,7 +141,7 @@ export async function stepColors(projectId: string, stepId: string): Promise<{ f
 
 /** Keep: the same as Keep on Review. */
 export function keepStep(projectId: string, stepId: string): string | undefined {
-  const item = guidedItem(stepId);
+  const item = guidedItem(projectId, stepId);
   if (!item) return "That drawing is gone. Make it again.";
   const { error } = keepInLibrary(item);
   if (error) return error;
@@ -151,7 +151,7 @@ export function keepStep(projectId: string, stepId: string): string | undefined 
 
 export async function skipStep(projectId: string, stepId: string): Promise<void> {
   const at = await place(projectId, stepId);
-  const item = guidedItem(stepId);
+  const item = guidedItem(projectId, stepId);
   if (item) removeFromInbox(item.id);
   changeRun(projectId, (r) => settle(r, stepId, "skipped"));
   if (at && at.step.depth > 1) dropEmptyLook(projectId, at.view, at.line, { ...at.step.row, tier: at.step.tier });
@@ -161,7 +161,7 @@ export async function skipStep(projectId: string, stepId: string): Promise<void>
 export async function fixStep(projectId: string, stepId: string): Promise<{ sprite?: string; error?: string }> {
   const at = await place(projectId, stepId);
   if (!at) return { error: "This step's upgrade line is gone." };
-  const item = guidedItem(stepId);
+  const item = guidedItem(projectId, stepId);
   let sprite: string | undefined;
   if (item) {
     const kept = keepInLibrary(item);

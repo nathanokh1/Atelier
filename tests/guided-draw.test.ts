@@ -65,20 +65,20 @@ test("a line from T2 to T5: keep, redo, skip, fix by hand; each builds on the la
   assert.equal(sent[0].frames, 2);
   // It waits here and not on Review.
   assert.equal(loadInbox().length, 0);
-  assert.ok(guidedItem(t2));
+  assert.ok(guidedItem("a", t2));
   assert.equal(await run.art("t2"), null);
 
   assert.deepEqual(await makeStep("a", t2, "thinner"), { ok: true });
   assert.match(sent[1].prompt, /look 2\. thinner/);
   assert.equal(keepStep("a", t2), undefined);
-  assert.deepEqual([run.now().steps[0].notes, run.now().steps[0].builtOn, guidedItem(t2)], [["thinner"], "t1", undefined]);
+  assert.deepEqual([run.now().steps[0].notes, run.now().steps[0].builtOn, guidedItem("a", t2)], [["thinner"], "t1", undefined]);
   // The redo is what was kept, with the timing of the tier before, exactly as Keep on Review leaves it.
   const kept = (await run.art("t2"))!;
   assert.deepEqual([kept.palette, kept.durations, kept.look.method, Object.keys(kept.look.madeFrom!)], [["#000012"], [80, 120], "ai", ["a-s"]]);
 
   await makeStep("a", t3);
   await skipStep("a", t3);
-  assert.equal(guidedItem(t3), undefined);
+  assert.equal(guidedItem("a", t3), undefined);
   // Nothing of the skipped tier is left to finish.
   assert.deepEqual(run.project().slots.map((s) => s.name), ["spark", "star", "spark.t2"]);
   assert.equal(run.project().upgrades![0].tiers.length, 5);
@@ -188,4 +188,21 @@ test("suggested colors follow a tier that was recolored in between, and words ar
   assert.deepEqual(swapsFor(tiers, 3, ["#800000"], palette), { "#800000": "#0000ff" });
   assert.deepEqual(swapsFor(tiers, 4, ["#800000"], palette), { "#800000": "#400000" });
   assert.deepEqual(swapsFor(tiers, 9, ["#800000"], palette), {});
+});
+
+test("a copy of a project never shows or keeps the first one's drawing", async () => {
+  const { keepStep, makeStep } = await import("../state/guided-draw");
+  const { duplicateProject } = await import("../state/project-actions");
+  const { peekRun } = await import("../state/guided");
+  const { guidedItem } = await import("../state/review-inbox");
+  const run = await begin("g", ["ai"]);
+  const id = run.step().id;
+  await makeStep("g", id);
+  const copy = (await duplicateProject("g"))!;
+  assert.equal(peekRun(copy.id)!.steps[0].state, "waiting");
+  assert.equal(guidedItem(copy.id, id), undefined);
+  assert.ok(keepStep(copy.id, id));
+  assert.equal(run.step().state, "ready");
+  await makeStep(copy.id, id);
+  assert.ok(guidedItem("g", id) && guidedItem(copy.id, id));
 });

@@ -40,8 +40,8 @@ export interface InboxItem {
 /** What waits on the Review page. */
 export const loadInbox = (): InboxItem[] => loadAll().filter((item) => !item.guided);
 
-/** The drawing a guided step is showing. */
-export const guidedItem = (step: string): InboxItem | undefined => loadAll().find((item) => item.guided === step);
+/** The drawing a guided step is showing. A copy of a project has the same step ids, so the project counts too. */
+export const guidedItem = (projectId: string, step: string): InboxItem | undefined => loadAll().find((item) => item.guided === step && item.projectId === projectId);
 
 function loadAll(): InboxItem[] {
   if (typeof localStorage === "undefined") return [];
@@ -62,7 +62,7 @@ function saveInbox(list: InboxItem[]): void {
 export function addToInbox(item: Omit<InboxItem, "id" | "createdAt">): InboxItem {
   const saved: InboxItem = { ...item, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
   // A guided step shows one drawing: a redo takes the place of the last one.
-  saveInbox([saved, ...loadAll().filter((i) => !saved.guided || i.guided !== saved.guided)]);
+  saveInbox([saved, ...loadAll().filter((i) => !saved.guided || i.guided !== saved.guided || i.projectId !== saved.projectId)]);
   return saved;
 }
 
