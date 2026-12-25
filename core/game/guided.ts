@@ -77,6 +77,10 @@ export interface GuidedStep {
   unfinished?: boolean;
   /** Why the last try failed. */
   error?: string;
+  /** Whether that try cost anything. "unknown": the connection was lost, so nobody told us. */
+  charged?: "no" | "yes" | "unknown";
+  /** "Redraw?": what it was made from has changed. Nothing happens until the user says so. */
+  optional?: boolean;
 }
 
 export interface GuidedRun {
@@ -91,6 +95,8 @@ export interface GuidedRun {
   steps: GuidedStep[];
   /** The step being drawn. Still set when the run is opened: it never came back. */
   drawing?: string;
+  /** Drawings that failed in a row. Two pause the run. */
+  failures?: number;
 }
 
 export function newRun(id: string, createdAt: string): GuidedRun {
@@ -190,8 +196,62 @@ export function buildSteps(run: Pick<GuidedRun, "ideas">, items: ListItem[], o: 
 
 export const isDone = (step: GuidedStep) => step.state === "kept" || step.state === "fixed" || step.state === "skipped";
 
-/** The step that needs something: the first that isn't done or parked. */
-export const nextStep = (run: Pick<GuidedRun, "steps">): GuidedStep | null => run.steps.find((s) => !isDone(s) && s.state !== "parked") ?? null;
+const isOpen = (s: GuidedStep) => !isDone(s) && s.state !== "parked" && !s.optional;
+
+/** The step that needs something: the first that isn't done, parked or an unanswered "Redraw?". */
+export const nextStep = (run: Pick<GuidedRun, "steps">): GuidedStep | null => run.steps.find(isOpen) ?? null;
+
+/** Recolor, or a sprite the project already has put on top. */
+export const isFree = (run: Pick<GuidedRun, "picks">, step: GuidedStep): boolean => step.method === "recolor" || (step.method === "add-on" && Boolean(tierOf(run, step)?.extra));
+
+/** The next step that costs nothing, for when the month has run out. Never one whose earlier tiers are still to do. */
+export const nextFree = (run: Pick<GuidedRun, "steps" | "picks">): GuidedStep | null =>
+  run.steps.find((s) => isOpen(s) && isFree(run, s) && !run.steps.some((o) => isOpen(o) && o.depth < s.depth && sameLook(o, { ...s, tier: o.tier }))) ?? null;
+
+const sameLook = (a: Pick<GuidedStep, "line" | "tier" | "row">, b: Pick<GuidedStep, "line" | "tier" | "row">) => a.line === b.line && a.tier === b.tier && rowLabel(a.row) === rowLabel(b.row);
+
+/** Two failures in a row: nothing more is started by itself until one works. */
+export const isPaused = (run: Pick<GuidedRun, "failures">): boolean => (run.failures ?? 0) >= 2;
+
+// "Redraw?" steps
+
+export interface StaleLook { line: string; tier: string; row: UpgradeRow; cents: number }
+
+/** Looks this run made that may be out of date go at the end of the list as "Redraw?". Ones that no longer are leave it. */
+export function withRedraws(run: GuidedRun, stale: StaleLook[], makeId: () => string): GuidedRun {
+  const kept = run.steps.filter((s) => !s.optional || stale.some((l) => sameLook(l, s)));
+  const added = stale.flatMap((look): GuidedStep[] => {
+    const mine = kept.filter((s) => sameLook(s, look));
+    const made = mine.at(-1);
+    if (!made || mine.some((s) => !isDone(s)) || !mine.some((s) => s.state === "kept" || s.state === "fixed")) return [];
+    return [{ id: makeId(), idea: made.idea, line: made.line, tier: made.tier, depth: made.depth, row: made.row, state: "waiting", method: made.method, cents: look.cents, spent: 0, notes: [], optional: true }];
+  }).sort((a, b) => a.depth - b.depth);
+  return added.length || kept.length !== run.steps.length ? { ...run, steps: [...kept, ...added] } : run;
+}
+
+/** Yes to "Redraw?": they become steps like any other. */
+export const acceptRedraws = (run: GuidedRun): GuidedRun => ({ ...run, steps: run.steps.map(({ optional: _, ...s }) => s) });
+
+/** Parked steps make way for real ones, in the same place. */
+export function unparkSteps(run: GuidedRun, idea: string, steps: GuidedStep[]): GuidedRun {
+  const at = run.steps.findIndex((s) => s.idea === idea && s.state === "parked");
+  if (at < 0) return run;
+  const rest = (list: GuidedStep[]) => list.filter((s) => s.idea !== idea || s.state !== "parked");
+  return { ...run, steps: [...rest(run.steps.slice(0, at)), ...steps, ...rest(run.steps.slice(at))] };
+}
+
+export const removeIdea = (run: GuidedRun, idea: string): GuidedRun => ({ ...run, picks: run.picks.filter((p) => p.idea !== idea), steps: run.steps.filter((s) => s.idea !== idea) });
+
+/** The "didn't finish" note has been seen. It shows once. */
+export const seenUnfinished = (run: GuidedRun): GuidedRun => (run.steps.some((s) => s.unfinished) ? { ...run, steps: run.steps.map(({ unfinished: _, ...s }) => s) } : run);
+
+/** How far one line has got, or null when the run has nothing on it. */
+export function lineProgress(run: Pick<GuidedRun, "steps">, line: string): string | null {
+  const mine = run.steps.filter((s) => s.line === line && !s.optional && s.state !== "parked");
+  if (!mine.length) return null;
+  const done = mine.filter(isDone).length, skipped = mine.filter((s) => s.state === "skipped").length;
+  return done === 0 ? "Guided · waiting" : done < mine.length ? `Guided · ${done} of ${mine.length}` : `Guided · done${skipped ? ` (${skipped} skipped)` : ""}`;
+}
 
 /**
  * The tier a step is made from: the nearest one below it that was kept. A
@@ -208,7 +268,7 @@ export function builtOn(line: UpgradeLine, steps: GuidedStep[], step: Pick<Guide
 }
 
 const patch = (run: GuidedRun, id: string, fn: (step: GuidedStep) => GuidedStep): GuidedRun => ({ ...run, steps: run.steps.map((s) => (s.id === id ? fn(s) : s)) });
-const settled = (step: GuidedStep): GuidedStep => { const { unfinished: _, error: _e, ...rest } = step; return rest; };
+const settled = (step: GuidedStep): GuidedStep => { const { unfinished: _, error: _e, charged: _c, ...rest } = step; return rest; };
 
 /** A drawing starts. A note makes it a redo. */
 export function startDrawing(run: GuidedRun, id: string, from: string | null, note = ""): GuidedRun {
@@ -217,9 +277,10 @@ export function startDrawing(run: GuidedRun, id: string, from: string | null, no
 }
 
 /** It came back, good or not. A failed answer can still have cost something. */
-export function endDrawing(run: GuidedRun, id: string, result: { ok: boolean; cents: number; error?: string }): GuidedRun {
-  const { drawing, ...rest } = run;
-  const next = patch(rest, id, (s) => ({ ...s, state: result.ok ? "ready" : "failed", spent: s.spent + result.cents, ...(result.ok || !result.error ? {} : { error: result.error }) }));
+export function endDrawing(run: GuidedRun, id: string, result: { ok: boolean; cents: number; error?: string; charged?: GuidedStep["charged"] }): GuidedRun {
+  const { drawing, failures = 0, ...others } = run;
+  const rest: GuidedRun = result.ok ? others : { ...others, failures: failures + 1 };
+  const next = patch(rest, id, (s) => ({ ...s, state: result.ok ? "ready" : "failed", spent: s.spent + result.cents, ...(result.ok || !result.error ? {} : { error: result.error, charged: result.charged ?? (result.cents ? "yes" : "no") }) }));
   return drawing && drawing !== id ? { ...next, drawing } : next;
 }
 
@@ -242,7 +303,7 @@ export function markInterrupted(run: GuidedRun): GuidedRun {
 }
 
 export interface GuidedTotals {
-  /** Parked steps aren't counted: they wait for the game. */
+  /** Parked steps and unanswered "Redraw?" ones aren't counted. */
   steps: number;
   done: number;
   kept: number;
@@ -258,7 +319,7 @@ export interface GuidedTotals {
 }
 
 export function totals(run: Pick<GuidedRun, "steps">): GuidedTotals {
-  const open = run.steps.filter((s) => s.state !== "parked");
+  const open = run.steps.filter((s) => s.state !== "parked" && !s.optional);
   const count = (state: StepState) => run.steps.filter((s) => s.state === state).length;
   const cents = (steps: GuidedStep[]) => steps.reduce((n, s) => n + s.cents, 0);
   const methods = Object.fromEntries(METHODS.map((m) => [m, open.filter((s) => s.method === m).length])) as Record<LookMethod, number>;
@@ -300,9 +361,10 @@ export function normalizeRun(raw: unknown): GuidedRun | undefined {
     id: s.id, idea: s.idea, ...(text(s.line) ? { line: s.line } : {}), tier: s.tier, depth: Math.max(1, Math.round(amount(s.depth))), row: { animation: s.row.animation, ...(text(s.row.state) ? { state: s.row.state } : {}) },
     state: STATES.includes(s.state) ? s.state : "waiting", method: METHODS.includes(s.method) ? s.method : "recolor", cents: amount(s.cents), spent: amount(s.spent), ...(text(s.builtOn) ? { builtOn: s.builtOn } : {}),
     notes: list(s.notes).filter((n) => text(n)), ...(s.unfinished === true ? { unfinished: true } : {}), ...(text(s.error) ? { error: s.error } : {}),
+    ...(s.charged === "no" || s.charged === "yes" || s.charged === "unknown" ? { charged: s.charged } : {}), ...(s.optional === true ? { optional: true } : {}),
   }));
   const stage = r.stage === "steps" && steps.length ? "steps" : r.stage === "choose" && ideas.length ? "choose" : "suggest";
-  return { id: r.id!, createdAt: text(r.createdAt), stage, note: text(r.note), ideas, picks, steps, ...(steps.some((s) => s.id === r.drawing) ? { drawing: r.drawing } : {}) };
+  return { id: r.id!, createdAt: text(r.createdAt), stage, note: text(r.note), ideas, picks, steps, ...(steps.some((s) => s.id === r.drawing) ? { drawing: r.drawing } : {}), ...(amount(r.failures) ? { failures: Math.round(r.failures!) } : {}) };
 }
 
 /** For a copy of a project: its sprites have new ids, and no drawing is under way or waiting for it. */

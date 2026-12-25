@@ -10,7 +10,7 @@ When something in your game levels up, it can get a better look. Each look is a 
 
 ## 1. Start an upgrade line
 
-Open **Upgrades** and click **New upgrade line**.
+Open **Upgrades** and click **New line by hand**. To have AI suggest lines and help you make them, see [Guided upgrades](/help/guided-upgrades).
 
 - **What gets better** is the sprite.
 - **Which stat upgrades it** is the thing that levels up in your game, such as Duration.

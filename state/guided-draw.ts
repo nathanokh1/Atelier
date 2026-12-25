@@ -8,14 +8,14 @@ import { rowsToGrid } from "@/components/home/ai-draw";
 import { activeProviders, capStatus, loadAi } from "@/components/home/ai-settings";
 import {
   addOn, builtOn, endDrawing, findLook, flatten, gridImage, madeFromNow, settle, startDrawing, swapsFor, tierOf,
-  type GuidedRun, type GuidedStep, type SlotFrames, type UpgradeLine,
+  type GuidedRun, type GuidedStep, type SlotFrames, type UpgradeLine, type UpgradeLook,
 } from "@/core/game";
 import { changeRun, drawingHere, peekRun } from "./guided";
 import { hasPixels, pieceAsk } from "./guided-plan";
 import { getProject } from "./projects";
 import { drawOnly, guessCents, redraw, type RedrawAsk } from "./redraw";
 import { guidedItem, keepInLibrary, removeFromInbox } from "./review-inbox";
-import { copyLooks, dropEmptyLook, lookAsks, readUpgrades, sendLooks, type LookJob, type UpgradeView } from "./upgrades";
+import { copyLooks, dropEmptyLook, keepLook, lookAsks, readUpgrades, sendLooks, type LookJob, type UpgradeView } from "./upgrades";
 
 interface Place {
   run: GuidedRun;
@@ -39,6 +39,9 @@ async function place(projectId: string, stepId: string): Promise<Place | null> {
   const job = source && slot ? { key: { ...step.row, tier: step.tier }, row: step.row, source, from: slot, art: view.arts.get(slot.id)!, madeFrom: madeFromNow(source, view.facts) } : null;
   return { run, step, view, line, job };
 }
+
+/** The look this step makes, when it already has art. */
+const drawnLook = ({ line, step, view }: Place): UpgradeLook | undefined => { const look = findLook(line, { ...step.row, tier: step.tier }); return look && hasPixels(view)(look) ? look : undefined; };
 
 /** What the AI is asked for this step, or null when it is free. `save` makes the sprite it goes on. */
 function askFor(projectId: string, { run, step, view, line, job }: Place, note: string, save: boolean): RedrawAsk | null {
@@ -65,7 +68,7 @@ export async function stepPrice(projectId: string, stepId: string, note = ""): P
 /** Cents left under this month's cap. */
 export const monthLeft = (): number => { const ai = loadAi(); return Math.max(0, ai.monthlyCap * 100 - ai.spentCents); };
 
-export type Made = { ok: true } | { ok: false; why: "busy" | "key" | "limit" | "failed"; error?: string };
+export type Made = { ok: true } | { ok: false; why: "busy" | "key" | "limit" | "offline" | "failed"; error?: string };
 
 /**
  * Make a step's drawing. It then waits for the user on this screen only. A
@@ -83,10 +86,11 @@ export async function makeStep(projectId: string, stepId: string, note = ""): Pr
   const provider = activeProviders()[0];
   if (price) {
     if (!provider) return { ok: false, why: "key" };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return { ok: false, why: "offline" };
     if (capStatus(loadAi()).blocked || guessCents(price, provider) > monthLeft()) return { ok: false, why: "limit" };
   }
   drawingHere(projectId, true);
-  let cents = 0, error: string | undefined;
+  let cents = 0, error: string | undefined, lost = false;
   try {
     // Saved before anything is sent, so closing Atelier now can't lose track of it.
     changeRun(projectId, (r) => startDrawing(r, stepId, job?.source.tier ?? null, note));
@@ -94,18 +98,20 @@ export async function makeStep(projectId: string, stepId: string, note = ""): Pr
     if (ask && provider && step.method === "add-on" && job && step.depth > 1) {
       const drawn = await drawOnly(ask, provider);
       cents = drawn.cents ?? 0;
+      lost = drawn.cents === undefined;
       if (!drawn.frames || !drawn.palette) error = drawn.error ?? "Draft failed.";
       else error = putOn(projectId, line, job, stepId, { images: [gridImage(rowsToGrid(drawn.frames[0]), drawn.palette)], durations: [100] }, { x: 0, y: 0 });
     } else if (ask && provider) {
       const drawn = await redraw(ask, provider);
       cents = drawn.cents ?? 0;
+      lost = drawn.cents === undefined;
       error = drawn.error;
     } else if (!job) error = "There is no art to start from yet.";
     else error = free(projectId, at, job, view);
   } catch (err) {
     error = (err as Error).message || "That didn't work.";
   } finally {
-    changeRun(projectId, (r) => endDrawing(r, stepId, { ok: !error, cents, error }));
+    changeRun(projectId, (r) => endDrawing(r, stepId, { ok: !error, cents, error, ...(lost ? { charged: "unknown" as const } : {}) }));
     drawingHere(projectId, false);
   }
   return error ? { ok: false, why: "failed", error } : { ok: true };
@@ -153,6 +159,9 @@ export async function skipStep(projectId: string, stepId: string): Promise<void>
   const at = await place(projectId, stepId);
   const item = guidedItem(projectId, stepId);
   if (item) removeFromInbox(item.id);
+  // Skipping a "Redraw?" keeps the look that is there.
+  const had = at && drawnLook(at);
+  if (at && had) keepLook(projectId, at.view, at.line, had);
   changeRun(projectId, (r) => settle(r, stepId, "skipped"));
   if (at && at.step.depth > 1) dropEmptyLook(projectId, at.view, at.line, { ...at.step.row, tier: at.step.tier });
 }
@@ -162,8 +171,13 @@ export async function fixStep(projectId: string, stepId: string): Promise<{ spri
   const at = await place(projectId, stepId);
   if (!at) return { error: "This step's upgrade line is gone." };
   const item = guidedItem(projectId, stepId);
+  const had = drawnLook(at);
   let sprite: string | undefined;
-  if (item) {
+  if (!item && had) {
+    // Already drawn: open it as it is, never a copy over it.
+    keepLook(projectId, at.view, at.line, had);
+    sprite = at.view.project.slots.find((s) => s.id === had.slot)?.name;
+  } else if (item) {
     const kept = keepInLibrary(item);
     if (kept.error) return { error: kept.error };
     removeFromInbox(item.id);

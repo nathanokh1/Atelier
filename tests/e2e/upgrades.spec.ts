@@ -24,7 +24,7 @@ async function demo(page: Page): Promise<string> {
 /** Start a line on a sprite and open it. */
 async function line(page: Page, project: string, sprite: string, o: { stat?: string; max?: string; group?: string } = {}) {
   await page.goto(`${project}/upgrades`);
-  await page.getByRole("button", { name: "New upgrade line" }).click();
+  await page.getByRole("button", { name: "New line by hand" }).click();
   const form = page.getByRole("dialog", { name: "New upgrade line" });
   await form.getByLabel("What gets better").selectOption({ label: sprite });
   await form.getByLabel("Which stat upgrades it").fill(o.stat ?? "Level");
