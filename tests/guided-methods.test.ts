@@ -55,7 +55,7 @@ test("switching to Recolor takes the dearest tiers, and only as many as it needs
 test("the plan before Start is the list after it, at the app's own drawing prices", async () => {
   const { getProject, saveProject } = await import("../state/projects");
   const { changeRun, peekRun, startRun } = await import("../state/guided");
-  const { previewSteps, readForPlan } = await import("../state/guided-plan");
+  const { pieceAsk, previewSteps, readForPlan } = await import("../state/guided-plan");
   const { asksFor, guessCents } = await import("../state/redraw");
   const slot = (id: string, name: string) => ({ id, name, category: "Item", width: 2, height: 2, plan: "new" as const, status: "ready" as const, sequence: "still" as const, grid: [[0, 0], [0, 1]], palette: ["#ff0000", "#00ff00"], pendingGrid: true as const });
   saveProject(normalizeProject({ id: "p1", name: "Pop", slots: [slot("s1", "coin"), slot("s2", "star")] }, () => "x"));
@@ -68,8 +68,8 @@ test("the plan before Start is the list after it, at the app's own drawing price
   const short = (steps: GuidedStep[]) => steps.map((s) => `${s.idea} ${s.tier} ${s.method} ${s.state} ${s.cents > 0 ? "paid" : "free"}`);
   assert.deepEqual(short(plan), ["coin t2 recolor waiting free", "coin t3 add-on waiting paid", "coin t4 add-on waiting free", "comet t1 ai waiting paid", "comet t2 ai waiting paid", "ghost t1 ai parked free", "ghost t2 recolor parked free"]);
   // The same code prices it as prices any other drawing.
-  const [ask] = await asksFor("p1", [getProject("p1")!.slots[0]], { note: "add a ring", source: "x" });
-  assert.equal(plan[1].cents, guessCents({ ...ask, upgrade: { method: "ai", madeFrom: {} } }, "anthropic"));
+  const [ask] = await asksFor("p1", [getProject("p1")!.slots[0]], { source: "x" });
+  assert.equal(plan[1].cents, guessCents(pieceAsk((await readForPlan("p1"))!, ask.slot, ask.art!, "add a ring"), "anthropic"));
   assert.equal(getProject("p1")!.upgrades, undefined);
 
   const run = (await startRun("p1"))!;

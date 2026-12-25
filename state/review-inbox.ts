@@ -32,10 +32,18 @@ export interface InboxItem {
   /** For an upgrade look: the art it was made from, remembered once it is kept. */
   madeFrom?: Record<string, string>;
   method?: LookMethod;
+  /** The guided step it belongs to. It waits there, and never on Review too. */
+  guided?: string;
   createdAt: string;
 }
 
-export function loadInbox(): InboxItem[] {
+/** What waits on the Review page. */
+export const loadInbox = (): InboxItem[] => loadAll().filter((item) => !item.guided);
+
+/** The drawing a guided step is showing. */
+export const guidedItem = (step: string): InboxItem | undefined => loadAll().find((item) => item.guided === step);
+
+function loadAll(): InboxItem[] {
   if (typeof localStorage === "undefined") return [];
   try {
     const raw = localStorage.getItem(KEY);
@@ -53,12 +61,13 @@ function saveInbox(list: InboxItem[]): void {
 
 export function addToInbox(item: Omit<InboxItem, "id" | "createdAt">): InboxItem {
   const saved: InboxItem = { ...item, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
-  saveInbox([saved, ...loadInbox()]);
+  // A guided step shows one drawing: a redo takes the place of the last one.
+  saveInbox([saved, ...loadAll().filter((i) => !saved.guided || i.guided !== saved.guided)]);
   return saved;
 }
 
 export function removeFromInbox(id: string): void {
-  saveInbox(loadInbox().filter((item) => item.id !== id));
+  saveInbox(loadAll().filter((item) => item.id !== id));
 }
 
 /** Calls back when the inbox changes in this tab or another one. */

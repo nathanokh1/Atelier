@@ -23,6 +23,8 @@ export interface GuidedTier {
   colors?: Record<string, string>;
   /** Add-on: the id of the sprite to put on it. Missing means AI draws the piece. */
   extra?: string;
+  /** Where the add-on goes. Missing: in the middle, in front. */
+  at?: { x: number; y: number; behind?: boolean };
 }
 
 export interface GuidedIdea {
@@ -73,6 +75,8 @@ export interface GuidedStep {
   notes: string[];
   /** Atelier closed while it was drawing. */
   unfinished?: boolean;
+  /** Why the last try failed. */
+  error?: string;
 }
 
 export interface GuidedRun {
@@ -204,7 +208,7 @@ export function builtOn(line: UpgradeLine, steps: GuidedStep[], step: Pick<Guide
 }
 
 const patch = (run: GuidedRun, id: string, fn: (step: GuidedStep) => GuidedStep): GuidedRun => ({ ...run, steps: run.steps.map((s) => (s.id === id ? fn(s) : s)) });
-const settled = (step: GuidedStep): GuidedStep => { const { unfinished: _, ...rest } = step; return rest; };
+const settled = (step: GuidedStep): GuidedStep => { const { unfinished: _, error: _e, ...rest } = step; return rest; };
 
 /** A drawing starts. A note makes it a redo. */
 export function startDrawing(run: GuidedRun, id: string, from: string | null, note = ""): GuidedRun {
@@ -213,15 +217,22 @@ export function startDrawing(run: GuidedRun, id: string, from: string | null, no
 }
 
 /** It came back, good or not. A failed answer can still have cost something. */
-export function endDrawing(run: GuidedRun, id: string, result: { ok: boolean; cents: number }): GuidedRun {
+export function endDrawing(run: GuidedRun, id: string, result: { ok: boolean; cents: number; error?: string }): GuidedRun {
   const { drawing, ...rest } = run;
-  const next = patch(rest, id, (s) => ({ ...s, state: result.ok ? "ready" : "failed", spent: s.spent + result.cents }));
+  const next = patch(rest, id, (s) => ({ ...s, state: result.ok ? "ready" : "failed", spent: s.spent + result.cents, ...(result.ok || !result.error ? {} : { error: result.error }) }));
   return drawing && drawing !== id ? { ...next, drawing } : next;
 }
 
 export function settle(run: GuidedRun, id: string, state: "kept" | "fixed" | "skipped"): GuidedRun {
   return patch(run, id, (s) => ({ ...settled(s), state }));
 }
+
+/** Change how a step is made: its tier in the picks, and the step itself. */
+export function editTier(run: GuidedRun, step: Pick<GuidedStep, "idea" | "depth">, change: Partial<GuidedTier>): GuidedRun {
+  return { ...run, picks: run.picks.map((p) => (p.idea === step.idea ? { ...p, tiers: p.tiers.map((t, i) => (i === step.depth - 1 ? { ...t, ...change } : t)) } : p)) };
+}
+
+export const tierOf = (run: Pick<GuidedRun, "picks">, step: Pick<GuidedStep, "idea" | "depth">): GuidedTier | undefined => run.picks.find((p) => p.idea === step.idea)?.tiers[step.depth - 1];
 
 /** Opened again: a drawing that was under way never came back. It may have been paid for. */
 export function markInterrupted(run: GuidedRun): GuidedRun {
@@ -270,6 +281,7 @@ function cleanTier(t: Partial<GuidedTier>): GuidedTier {
   return {
     from: Math.round(amount(t.from)), look: text(t.look), ...(METHODS.includes(t.method!) ? { method: t.method } : {}), ...(t.by === "ai" ? { by: "ai" as const } : {}),
     ...(Object.keys(colors).length ? { colors } : {}), ...(text(t.extra) ? { extra: t.extra } : {}),
+    ...(t.at && Number.isInteger(t.at.x) && Number.isInteger(t.at.y) ? { at: { x: t.at.x, y: t.at.y, ...(t.at.behind === true ? { behind: true } : {}) } } : {}),
   };
 }
 
@@ -287,7 +299,7 @@ export function normalizeRun(raw: unknown): GuidedRun | undefined {
   const steps = list(r.steps).filter((s) => text(s.id) && known(s.idea) && text(s.tier) && text(s.row?.animation)).map((s): GuidedStep => ({
     id: s.id, idea: s.idea, ...(text(s.line) ? { line: s.line } : {}), tier: s.tier, depth: Math.max(1, Math.round(amount(s.depth))), row: { animation: s.row.animation, ...(text(s.row.state) ? { state: s.row.state } : {}) },
     state: STATES.includes(s.state) ? s.state : "waiting", method: METHODS.includes(s.method) ? s.method : "recolor", cents: amount(s.cents), spent: amount(s.spent), ...(text(s.builtOn) ? { builtOn: s.builtOn } : {}),
-    notes: list(s.notes).filter((n) => text(n)), ...(s.unfinished === true ? { unfinished: true } : {}),
+    notes: list(s.notes).filter((n) => text(n)), ...(s.unfinished === true ? { unfinished: true } : {}), ...(text(s.error) ? { error: s.error } : {}),
   }));
   const stage = r.stage === "steps" && steps.length ? "steps" : r.stage === "choose" && ideas.length ? "choose" : "suggest";
   return { id: r.id!, createdAt: text(r.createdAt), stage, note: text(r.note), ideas, picks, steps, ...(steps.some((s) => s.id === r.drawing) ? { drawing: r.drawing } : {}) };

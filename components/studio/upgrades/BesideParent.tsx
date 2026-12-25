@@ -13,7 +13,7 @@ import { resultArt } from "../RedrawForm";
 import { SMALL } from "./shared";
 
 /** A new tier next to the one it grew from: same frame, same zoom, or one over the other. */
-export function BesideParent({ projectId, item }: { projectId: string; item: InboxItem }) {
+export function BesideParent({ projectId, item, size = 100, from, actions = true }: { projectId: string; item: InboxItem; size?: number; /** The tier it was made from, when that is known. */ from?: string; actions?: boolean }) {
   const router = useRouter();
   const [before, setBefore] = useState<{ art: SlotFrames; label: string; line: UpgradeLine; tier: string } | null>(null);
   const [over, setOver] = useState(false);
@@ -24,12 +24,12 @@ export function BesideParent({ projectId, item }: { projectId: string; item: Inb
     void readUpgrades(projectId).then((view) => {
       const line = view?.project.upgrades?.find((l) => l.looks.some((k) => k.slot === item.slotId));
       const look = line?.looks.find((k) => k.slot === item.slotId);
-      const source = view && line && look && sourceOf(line, look, hasLook(view));
+      const source = view && line && look && ((from && line.looks.find((l) => l.tier === from && l.animation === look.animation && l.state === look.state && !l.skin)) || sourceOf(line, look, hasLook(view)));
       const art = source && view.arts.get(source.slot);
       if (live && art) setBefore({ art, label: `${tierLabel(line, source.tier)}${look.skin && !source.skin ? " default" : ""}`, line, tier: look.tier });
     });
     return () => { live = false; };
-  }, [projectId, item.slotId]);
+  }, [projectId, item.slotId, from]);
   const after = resultArt(null, item);
   const count = after.images.length;
   const wait = after.durations[frame % count] ?? 100;
@@ -41,7 +41,7 @@ export function BesideParent({ projectId, item }: { projectId: string; item: Inb
   if (!before) return null;
   const was = before.art.images[frame % before.art.images.length], now = after.images[frame % count] ?? gridImage(item.grid, item.palette);
   // One zoom for both, so a change of size shows.
-  const scale = Math.min(boxScale(was, 100), boxScale(now, 100));
+  const scale = Math.min(boxScale(was, size), boxScale(now, size));
   const byHand = () => {
     const kept = keepInLibrary(item);
     if (!kept.name) return;
@@ -60,8 +60,8 @@ export function BesideParent({ projectId, item }: { projectId: string; item: Inb
         <button type="button" aria-pressed={over} onClick={() => setOver(!over)} className={SMALL}>{over ? "Side by side" : "Lay over"}</button>
         {count > 1 && <button type="button" onClick={() => { setPlaying(!playing); }} className={SMALL}>{playing ? "Pause" : "Play"}</button>}
         {count > 1 && !playing && <button type="button" onClick={() => setFrame((frame + 1) % count)} className={SMALL}>Frame {frame + 1} of {count}, next</button>}
-        <button type="button" onClick={byHand} className={SMALL}>Keep and fix by hand</button>
-        <button type="button" onClick={redo} className={SMALL}>Make it again</button>
+        {actions && <><button type="button" onClick={byHand} className={SMALL}>Keep and fix by hand</button>
+        <button type="button" onClick={redo} className={SMALL}>Make it again</button></>}
       </div>
     </div>
   );

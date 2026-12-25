@@ -3,7 +3,7 @@
 // Framework-agnostic: no React, DOM or storage here.
 
 import type { GuidedPick, GuidedRun, GuidedStep, GuidedTier } from "./guided";
-import type { LookMethod } from "./upgrades";
+import { shiftColors, type LookMethod, type SHIFTS } from "./upgrades";
 
 const COLOR = /\b(colou?rs?|recolou?r(ed)?|tint(ed)?|hues?|shades?|bright(er)?|dark(er)?|light(er)?|warm(er)?|cool(er)?|pal(e|er)|deep(er)?|rich(er)?|white|black|gr[ae]y|red|orange|yellow|green|blue|purple|violet|pink|teal|cyan|brown|copper|bronze|silver|gold(en)?|platinum|icy|fiery|neon)\b/i;
 /** Something laid over the sprite. */
@@ -70,4 +70,24 @@ export function toRecolor(run: GuidedRun, tiers: Switch["tiers"]): GuidedRun {
     const { by: _, ...rest } = t;
     return { ...rest, method: "recolor" };
   }) })) };
+}
+
+/**
+ * The colors a Recolor step starts with: the ones suggested, carried through
+ * the tiers before it, else a shift that fits the words. The user can change them.
+ */
+export function swapsFor(tiers: GuidedTier[], depth: number, has: string[], palette: string[]): Record<string, string> {
+  const tier = tiers[depth - 1];
+  const swaps: Record<string, string> = {};
+  for (const [was, to] of Object.entries(tier?.colors ?? {})) {
+    let now = was;
+    // Suggested from the first tier's colors, which a tier in between may have changed.
+    if (!has.includes(now)) for (const between of tiers.slice(1, depth - 1)) now = between.colors?.[was] ?? between.colors?.[now] ?? now;
+    if (has.includes(now) && now !== to) swaps[now] = to;
+  }
+  if (Object.keys(swaps).length || !tier) return swaps;
+  const look = tier.look;
+  const shift: keyof typeof SHIFTS = /\b(dark|deep|black)/i.test(look) ? "darker" : /\b(cool|cold|ic[ye]|blue|silver|frost)/i.test(look) ? "cooler" : /\b(warm|gold|red|orange|fier?[ye]|copper|bronze)/i.test(look) ? "warmer" : "brighter";
+  const next = shiftColors(has, shift, palette);
+  return Object.fromEntries(has.flatMap((c, i) => (next[i] === c ? [] : [[c, next[i]]])));
 }
