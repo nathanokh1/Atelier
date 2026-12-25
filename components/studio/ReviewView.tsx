@@ -10,6 +10,7 @@ import { resultArt } from "./RedrawForm";
 import { getProject } from "@/state/projects";
 import { keepInLibrary, loadInbox, onInboxChange, removeFromInbox, type InboxItem } from "@/state/review-inbox";
 import { studioPath } from "@/state/studio";
+import { BesideParent } from "./upgrades/BesideParent";
 
 
 /** What the agent server holds for review (server/agent/store.ts ReviewItem). */
@@ -151,7 +152,7 @@ export function ReviewView({ projectId }: { projectId: string }) {
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((card) => (
-            <article key={card.key} className="flex gap-3 rounded-xl border border-panel-border bg-panel p-3" aria-label={`Review ${card.item.name}`}>
+            <article key={card.key} className="flex flex-wrap gap-3 rounded-xl border border-panel-border bg-panel p-3" aria-label={`Review ${card.item.name}`}>
               {card.item.frames && card.item.frames.length > 1 ? (
                 <div className="shrink-0"><PlayingSprite art={resultArt(null, card.item)} label={`${card.item.name} draft`} maxW={72} maxH={72} /></div>
               ) : (
@@ -168,6 +169,7 @@ export function ReviewView({ projectId }: { projectId: string }) {
                   <button type="button" className="rounded border border-panel-border px-2 py-1 text-xs" aria-label={`Discard ${card.item.name}`} onClick={() => void decide(card, false)}>Discard</button>
                 </div>
               </div>
+              {card.item.madeFrom && <BesideParent projectId={projectId} item={card.item} />}
             </article>
           ))}
         </div>

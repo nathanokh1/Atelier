@@ -30,6 +30,7 @@ import { createStudioSprite, studioPath } from "@/state/studio";
 import { SelectionBar, type Notice } from "./SelectionBar";
 import { STATUSES, SlotCard, SlotRow, drawable, labelColor } from "./SlotCard";
 import { SpriteDetails } from "./SpriteDetails";
+import { problemsOf, useUpgradeView } from "./upgrades/shared";
 
 const LAYOUT_KEY = "atelier-library-layout";
 
@@ -94,6 +95,8 @@ export function LibraryView({ projectId }: { projectId: string }) {
   }, [projectId]);
 
   const project = projects.find((item) => item.id === projectId);
+  const { view: upgrades } = useUpgradeView(projectId);
+  const warnings = useMemo(() => new Map((upgrades?.project.upgrades ?? []).flatMap((line) => problemsOf(upgrades!, line).flatMap((p) => (p.slot ? [[p.slot, p.text] as const] : [])))), [upgrades]);
   const hasGame = Boolean(project?.game);
 
   // The game's handshake (coded pixels, palette) and "Changed since export".
@@ -305,6 +308,7 @@ export function LibraryView({ projectId }: { projectId: string }) {
                 art={arts[slot.id]?.art ?? null}
                 loading={!arts[slot.id] && !artRead}
                 hasGame={hasGame}
+                warning={warnings.get(slot.id)}
                 generated={archive.some((take) => take.slotId === slot.id)}
                 selected={selected.has(slot.id)}
                 onSelect={(range) => select(slot, range)}

@@ -16,6 +16,8 @@ export interface DrawRequest {
   /** Whose Game Guide to follow. */
   projectId?: string;
   category?: string;
+  /** This draws an upgrade tier: send the guide's Upgrades section too. */
+  upgrade?: boolean;
 }
 
 export interface DrawResult {

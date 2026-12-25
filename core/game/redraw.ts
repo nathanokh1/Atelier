@@ -30,6 +30,8 @@ export interface PendingFrames {
   height: number;
   palette: string[];
   frames: number[][][];
+  /** How long each shows. Missing keeps the sprite's own timing. */
+  durations?: number[];
   /** Turn a one-picture sprite into an animated one. */
   animate?: boolean;
 }
@@ -102,10 +104,10 @@ export function withPending(base: SlotFrames | null, slot: Pick<GameSlot, "grid"
     else if (step.mode === "append") {
       const last = durations[durations.length - 1] ?? 100;
       images = [...images, ...drawn];
-      durations = [...durations, ...drawn.map(() => last)];
+      durations = [...durations, ...drawn.map((_, i) => step.durations?.[i] ?? last)];
     } else {
       const last = durations[durations.length - 1] ?? 100;
-      durations = drawn.map((_, i) => durations[i] ?? last);
+      durations = drawn.map((_, i) => step.durations?.[i] ?? durations[i] ?? last);
       images = drawn;
     }
   }

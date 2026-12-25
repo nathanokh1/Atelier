@@ -94,6 +94,7 @@ function checkHandshake(raw: unknown): Handshake {
       if (p.shared && !names.has(p.shared)) fail(`Part "${p.name}" of "${s.name}" shares unknown sprite "${p.shared}"`);
     }
   }
+  if (h.stats !== undefined && !(Array.isArray(h.stats) && h.stats.every((s) => s && typeof s.name === "string" && s.name && (s.max === undefined || isInt(s.max, 1))))) fail("Every stat needs a name, and a highest level of 1 or more if it has one");
   return h as Handshake;
 }
 

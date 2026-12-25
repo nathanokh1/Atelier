@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ArchiveRestore, X } from "lucide-react";
+import { Archive, ArchiveRestore, TriangleAlert, X } from "lucide-react";
 import { PixelPreview } from "@/components/game/PixelPreview";
 import { StatusChip, TypeBadge } from "@/components/game/badges";
 import { cn } from "@/components/ui/cn";
@@ -18,6 +18,8 @@ interface SlotProps {
   hasGame: boolean;
   generated: boolean;
   projectId: string;
+  /** What the upgrade checks found on this sprite. */
+  warning?: string;
   selected: boolean;
   onSelect: (range: boolean) => void;
   onDetails: () => void;
@@ -31,6 +33,10 @@ function Tick({ slot, selected, onSelect, className }: Pick<SlotProps, "slot" | 
   return <input type="checkbox" aria-label={`Select ${slot.name}`} title="Shift-click selects everything in between" checked={selected} onChange={(e) => onSelect((e.nativeEvent as MouseEvent).shiftKey)} className={cn("h-4 w-4 cursor-pointer accent-[#ffb38a]", className)} />;
 }
 
+function Warning({ text }: { text?: string }) {
+  return text ? <span role="img" aria-label={`Check: ${text}`} title={text} className="text-[#ffd36b]"><TriangleAlert size={12} /></span> : null;
+}
+
 function Picture({ slot, art, loading, maxW, maxH }: Pick<SlotProps, "slot" | "art" | "loading"> & { maxW: number; maxH: number }) {
   if (art) return <PixelPreview image={art.images[0]} scale={boxScale(art.images[0], maxW, maxH)} />;
   if (loading) return <span aria-label={`Loading ${slot.name}`} className="animate-pulse rounded-lg bg-panel-raised" style={{ width: maxH * 0.66, height: maxH * 0.66 }} />;
@@ -38,7 +44,7 @@ function Picture({ slot, art, loading, maxW, maxH }: Pick<SlotProps, "slot" | "a
 }
 
 /** One line in the List view: the sprite, then its first four frames. */
-export function SlotRow({ slot, art, loading, hasGame, projectId, selected, onSelect, onDetails, onOpen, onChange }: SlotProps) {
+export function SlotRow({ slot, art, loading, hasGame, projectId, warning, selected, onSelect, onDetails, onOpen, onChange }: SlotProps) {
   const spec = slotSpec(slot);
   const canOpen = drawable(slot, hasGame);
   const count = art?.images.length ?? 0;
@@ -56,6 +62,7 @@ export function SlotRow({ slot, art, loading, hasGame, projectId, selected, onSe
         </div>
       </div>
       <div className="min-w-0 flex-1">{art && count > 1 && <FrameStrip art={art} name={slot.name} size={36} max={4} onMore={onDetails} />}</div>
+      <Warning text={warning} />
       <StatusChip status={slot.status} />
       {slot.archived ? (
         <button type="button" aria-label={`Restore ${slot.name}`} onClick={() => { setSlotArchived(projectId, slot.id, false); onChange(); }} className="rounded border border-panel-border px-2 py-1 text-xs">Restore</button>
@@ -66,7 +73,7 @@ export function SlotRow({ slot, art, loading, hasGame, projectId, selected, onSe
   );
 }
 
-export function SlotCard({ slot, art, loading, hasGame, generated, projectId, selected, onSelect, onDetails, onOpen, onGenerate, onLabel, onChange }: SlotProps) {
+export function SlotCard({ slot, art, loading, hasGame, generated, projectId, warning, selected, onSelect, onDetails, onOpen, onGenerate, onLabel, onChange }: SlotProps) {
   const spec = slotSpec(slot);
   const code = spec.type === "code";
   const canOpen = drawable(slot, hasGame);
@@ -82,6 +89,7 @@ export function SlotCard({ slot, art, loading, hasGame, generated, projectId, se
       <div className="flex flex-1 flex-col gap-1.5 px-3 pb-3">
         <div className="flex items-center gap-1.5">
           <h2 className="min-w-0 flex-1 truncate font-mono text-sm font-semibold" title={slot.name}>{slot.name}</h2>
+          <Warning text={warning} />
           <StatusChip status={slot.status} />
         </div>
         <div className="flex items-center gap-1.5 text-[11px] text-ink-faint">

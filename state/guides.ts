@@ -100,7 +100,7 @@ export const approveAll = (projectId: string) => change(projectId, (g) => g.sugg
 export const dismiss = (projectId: string, id: string) => change(projectId, (g) => ({ ...g, suggestions: g.suggestions.filter((s) => s.id !== id) }));
 
 /** What a drawing for this project is told. Empty when there is no guide. */
-export function guideText(projectId: string | undefined, about: { category?: string; frames?: number } = {}): string {
+export function guideText(projectId: string | undefined, about: { category?: string; frames?: number; upgrade?: boolean } = {}): string {
   return projectId ? guideForDrawing(loadGuide(projectId), about) : "";
 }
 

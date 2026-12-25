@@ -14,6 +14,7 @@ export const GUIDE_SECTIONS = [
   { id: "animation", label: "Animation", hint: "How many frames, how fast, how much things move." },
   { id: "ui", label: "Interface and buttons", hint: "How buttons, icons and score pieces look." },
   { id: "naming", label: "Names", hint: "How sprites are named and grouped." },
+  { id: "upgrades", label: "Upgrades", hint: "What stays the same and what changes from one upgrade tier to the next." },
   { id: "rules", label: "Do and don't", hint: "Rules every sprite follows." },
 ] as const;
 
@@ -57,8 +58,8 @@ export function guideIsEmpty(guide: GameGuide): boolean {
 }
 
 /** The guide as one drawing needs it. Names and sizes are left out: the request already says both. */
-export function guideForDrawing(guide: GameGuide, about: { category?: string; frames?: number } = {}): string {
-  const want: GuideSectionId[] = ["game", "style", "colors", ...(about.category === "UI" ? (["ui"] as const) : []), ...((about.frames ?? 1) > 1 ? (["animation"] as const) : []), "rules"];
+export function guideForDrawing(guide: GameGuide, about: { category?: string; frames?: number; upgrade?: boolean } = {}): string {
+  const want: GuideSectionId[] = ["game", "style", "colors", ...(about.category === "UI" ? (["ui"] as const) : []), ...((about.frames ?? 1) > 1 ? (["animation"] as const) : []), ...(about.upgrade ? (["upgrades"] as const) : []), "rules"];
   return want.flatMap((id) => {
     const text = guide.sections[id]?.text.trim();
     return text ? [`${sectionLabel(id)}: ${text.replace(/\s*\n\s*/g, " ")}`] : [];
@@ -78,7 +79,7 @@ function sectionFrom(heading: string): GuideSectionId | null {
   const h = heading.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
   const exact = GUIDE_SECTIONS.find((s) => s.id === h || s.label.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim() === h);
   if (exact) return exact.id;
-  const hints: [RegExp, GuideSectionId][] = [[/\b(colou?rs?|palette|light)/, "colors"], [/\b(ui|interface|buttons?)\b/, "ui"], [/\banimat|\bmotion/, "animation"], [/\bsizes?\b/, "sizes"], [/\b(names?|naming)\b/, "naming"], [/\b(do|don|rules?|avoid)\b/, "rules"], [/\b(style|art|look)\b/, "style"], [/\b(game|overview|about)\b/, "game"]];
+  const hints: [RegExp, GuideSectionId][] = [[/\b(colou?rs?|palette|light)/, "colors"], [/\b(ui|interface|buttons?)\b/, "ui"], [/\banimat|\bmotion/, "animation"], [/\b(upgrades?|tiers?)\b/, "upgrades"], [/\bsizes?\b/, "sizes"], [/\b(names?|naming)\b/, "naming"], [/\b(do|don|rules?|avoid)\b/, "rules"], [/\b(style|art|look)\b/, "style"], [/\b(game|overview|about)\b/, "game"]];
   return hints.find(([re]) => re.test(h))?.[1] ?? null;
 }
 

@@ -31,10 +31,10 @@ export function ensureSandbox(): SpriteProject {
   return sandbox;
 }
 
-export function studioPath(projectId: string, page?: "library" | "plan" | "export" | "review" | "sprite", sprite?: string): string {
+export function studioPath(projectId: string, page?: "library" | "upgrades" | "plan" | "export" | "review" | "sprite", sprite?: string): string {
   const base = `/studio/${encodeURIComponent(projectId)}`;
   if (!page) return base;
-  if (page === "sprite" && sprite) return `${base}/sprite/${encodeURIComponent(sprite)}`;
+  if ((page === "sprite" || page === "upgrades") && sprite) return `${base}/${page}/${encodeURIComponent(sprite)}`;
   return `${base}/${page}`;
 }
 
@@ -87,7 +87,7 @@ function applyPending(engine: EditorEngine, slot: SpriteSlot, palette: Palette |
   if (slot.pendingGrid && slot.grid?.length && colors) engine.applyIndexGrid(colors, slot.grid);
   for (const step of slot.pendingFrames ?? []) {
     if (step.mode === "picture") engine.applyIndexGrid(step.palette, step.frames[0]);
-    else engine.applyFrames({ mode: step.mode, width: step.width, height: step.height, animate: step.animate, images: step.frames.map((g) => gridImage(g, step.palette, step.width, step.height)) });
+    else engine.applyFrames({ mode: step.mode, width: step.width, height: step.height, animate: step.animate, durations: step.durations, images: step.frames.map((g) => gridImage(g, step.palette, step.width, step.height)) });
   }
 }
 

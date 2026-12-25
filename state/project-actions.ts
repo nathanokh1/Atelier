@@ -107,7 +107,14 @@ export async function projectFromFile(blob: Blob): Promise<SpriteProject> {
   const handshake: Handshake | null = text ? readHandshake(text) : null;
   const id = newId();
   const clean = normalizeProject({ ...detached(file.project, Boolean(handshake)), id }, newId);
-  const project: SpriteProject = { ...clean, name: freeName(String(clean.name)), slots: clean.slots.map((s) => ({ ...s, id: newId() })) };
+  const ids = new Map(clean.slots.map((s) => [s.id, newId()]));
+  const project: SpriteProject = {
+    ...clean,
+    name: freeName(String(clean.name)),
+    slots: clean.slots.map((s) => ({ ...s, id: ids.get(s.id)! })),
+    // Upgrade lines name sprites by id, so they follow the new ones.
+    ...(clean.upgrades ? { upgrades: clean.upgrades.map((line) => ({ ...line, looks: line.looks.flatMap((l) => (ids.has(l.slot) ? [{ ...l, slot: ids.get(l.slot)!, ...(l.madeFrom ? { madeFrom: Object.fromEntries(Object.entries(l.madeFrom).flatMap(([id, print]) => (ids.has(id) ? [[ids.get(id)!, print]] : []))) } : {}) }] : [])) })) } : {}),
+  };
 
   const names = new Set(project.slots.map((s) => s.name));
   for (const { slot, file: path, preview } of file.art) {

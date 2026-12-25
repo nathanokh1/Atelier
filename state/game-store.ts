@@ -18,6 +18,7 @@ import {
   developerInstructions,
   setupPrompt,
   exportableStatus,
+  levelProblems,
   mergeSlots,
   paletteToRgba32,
   readHandshake,
@@ -470,6 +471,11 @@ export const useGame = create<GameState>((set, get) => {
       }
       set({ exporting: true, exportProblems: [], exportWarnings: [], exportMessage: null });
       try {
+        const muddled = (project.upgrades ?? []).flatMap((line) => levelProblems(line).filter((p) => p.error).map((p) => ({ slot: line.name, errors: [p.text] })));
+        if (muddled.length) {
+          set({ exportProblems: muddled, exportMessage: "Nothing was written. Fix these levels on the Upgrades page." });
+          return false;
+        }
         const entries: ExportEntry[] = [];
         const problems: ExportProblem[] = [];
         const warnings: string[] = [];
@@ -500,7 +506,7 @@ export const useGame = create<GameState>((set, get) => {
           set({ exportMessage: opts?.skip?.length ? "No sprites are ticked." : "No sprites are Ready. Mark a sprite Ready to send it to the game." });
           return false;
         }
-        const batch = buildExportBatch({ game: handshake.game.name, palette: paletteToRgba32(handshake.palette), entries });
+        const batch = buildExportBatch({ game: handshake.game.name, palette: paletteToRgba32(handshake.palette), entries, upgrades: project.upgrades });
         const folder = get().folder;
         let written: string[];
         if (folder && canLinkFolders()) {

@@ -8,6 +8,7 @@
 
 import { slotSpec, type GameSlot, type SlotPlan, type SlotSequence, type SlotSpec, type SlotStatus } from "../game/types";
 import type { OutputFormat } from "../game/developer-step";
+import { normalizeLines, type UpgradeLine, type UpgradeRules } from "../game/upgrades";
 
 export type SpriteSlot = GameSlot;
 
@@ -37,6 +38,10 @@ export interface SpriteProject {
   palette: string[];
   game: GameLink | null;
   slots: SpriteSlot[];
+  /** Upgrade lines: which sprite is which look, and the levels that show it. */
+  upgrades?: UpgradeLine[];
+  /** Rules the upgrade checks read. Missing means all on. */
+  upgradeRules?: UpgradeRules;
   /** The first-time setup step a new project is on. Missing once setup is finished or skipped. */
   setup?: number;
 }
@@ -91,6 +96,8 @@ export function normalizeProject(raw: Partial<SpriteProject> & { id: string }, m
     palette: Array.isArray(raw.palette) ? raw.palette : [],
     game,
     slots: (raw.slots ?? []).filter((s) => s && typeof s.name === "string").map((s) => normalizeSlot(s, makeId)),
+    ...(Array.isArray(raw.upgrades) && raw.upgrades.length ? { upgrades: normalizeLines(raw.upgrades) } : {}),
+    ...(raw.upgradeRules ? { upgradeRules: { sameSize: raw.upgradeRules.sameSize !== false, sameFrames: raw.upgradeRules.sameFrames !== false } } : {}),
     ...(Number.isInteger(raw.setup) && raw.setup! >= 0 && raw.setup! < SETUP_STEPS ? { setup: raw.setup } : {}),
   };
 }

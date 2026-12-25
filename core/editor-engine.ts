@@ -1525,7 +1525,7 @@ export class EditorEngine {
    * plain layer is drawn on; with more, the drawing gets a layer of its own and
    * a replace hides the rest, so nothing drawn by hand is lost.
    */
-  applyFrames(opts: { mode: "replace" | "append"; images: PixelImage[]; width: number; height: number; animate?: boolean }): void {
+  applyFrames(opts: { mode: "replace" | "append"; images: PixelImage[]; width: number; height: number; animate?: boolean; durations?: number[] }): void {
     if (this.graph.getKind() !== "sprite" || !opts.images.length) return;
     const append = opts.mode === "append";
     const label = append ? `Add ${opts.images.length} ${opts.images.length === 1 ? "frame" : "frames"}` : "New version";
@@ -1557,8 +1557,9 @@ export class EditorEngine {
     // Random, not the time: two results can go on within the same millisecond.
     const stamp = Math.random().toString(36).slice(2);
     if (!append) for (let i = 0; i < kept; i++) cmds.push(new SetCelSourceCommand(layerId, frames[i].id, sources[i]));
+    if (!append && opts.durations) for (let i = 0; i < kept; i++) if (opts.durations[i] && opts.durations[i] !== frames[i].durationMs) cmds.push(new SetFrameDurationCommand([frames[i].id], opts.durations[i]));
     sources.slice(append ? 0 : kept).forEach((source, i) => {
-      cmds.push(new InsertFrameCommand({ id: `frame_${stamp}_${i}`, durationMs: lastMs }, kept + i, layerId, source));
+      cmds.push(new InsertFrameCommand({ id: `frame_${stamp}_${i}`, durationMs: opts.durations?.[append ? i : kept + i] ?? lastMs }, kept + i, layerId, source));
     });
     if (!append) for (const frame of frames.slice(kept)) cmds.push(new DeleteFrameCommand(frame.id));
     this.bus.dispatch(new CompositeCommand(cmds, label));

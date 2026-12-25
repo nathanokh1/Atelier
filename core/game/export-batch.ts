@@ -1,6 +1,7 @@
 import { spriteFingerprint } from "./art";
 import { ART_JSON_FILE, ART_SWIFT_FILE, MANIFEST_FILE, SOURCE_DIR } from "./handshake";
 import { generateArtJson, generateSwift } from "./swift";
+import { linesForGame, type UpgradeLine } from "./upgrades";
 import { slotSpec, type ArtData, type ArtManifest, type ArtSprite, type GameSlot, type SlotStatus } from "./types";
 
 /** Slots whose art goes into the game folder on the next export. */
@@ -37,6 +38,7 @@ export function buildExportBatch(opts: {
   palette: number[];
   entries: ExportEntry[];
   now?: Date;
+  upgrades?: UpgradeLine[];
 }): ExportBatch {
   const entries = [...opts.entries].sort((a, b) => a.slot.name.localeCompare(b.slot.name));
   const sprites: Record<string, ArtSprite> = {};
@@ -50,6 +52,7 @@ export function buildExportBatch(opts: {
   }
   const data: ArtData = { format: "atelier-art", version: 1, game: opts.game, palette: [...opts.palette], sprites };
   const names = Object.keys(sprites).sort();
+  const upgradeLines = linesForGame(opts.upgrades ?? [], new Map(entries.filter((e) => sprites[e.slot.name]).map((e) => [e.slot.id, e.slot.name])));
   const manifest: ArtManifest = {
     format: "atelier-manifest",
     version: 1,
@@ -63,6 +66,7 @@ export function buildExportBatch(opts: {
       source: `${SOURCE_DIR}/${sourceFileName(name)}`,
     })),
     overrides: names,
+    ...(upgradeLines.length ? { upgradeLines } : {}),
   };
   files.set(ART_SWIFT_FILE, generateSwift(data));
   files.set(ART_JSON_FILE, generateArtJson(data));

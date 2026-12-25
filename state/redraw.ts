@@ -1,6 +1,6 @@
 import { drawCents, drawSprite, rowsToGrid } from "@/components/home/ai-draw";
 import { PROVIDER_NAMES, activeProviders, loadAi, type AiProvider } from "@/components/home/ai-settings";
-import { MAX_DRAW_PIXELS, describeSprite, guessTokens, indexFrames, planRedraw, slotSpec, type Handshake, type RedrawPlan, type SlotFrames } from "@/core/game";
+import { MAX_DRAW_PIXELS, describeSprite, guessTokens, indexFrames, planRedraw, slotSpec, type Handshake, type LookMethod, type RedrawPlan, type SlotFrames } from "@/core/game";
 import { guideText } from "./guides";
 import { getProject, loadHandshake, type SpriteSlot } from "./projects";
 import { addToInbox, type InboxItem } from "./review-inbox";
@@ -19,6 +19,8 @@ export interface RedrawAsk {
   /** Frames to draw. */
   frames: number;
   append?: boolean;
+  /** This draws the next upgrade tier from `art`. */
+  upgrade?: { method: LookMethod; madeFrom: Record<string, string> };
   source: string;
 }
 
@@ -50,7 +52,7 @@ function order(ask: RedrawAsk, plan: RedrawPlan) {
   const note = ask.note.trim();
   const prompt = note ? `${ask.prompt.trim()}\n\n${append ? "What the new frames show" : "Change this, even where it goes against the description above"}: ${note}` : ask.prompt.trim();
   // A blank sprite has nothing to start from.
-  return { prompt, width: plan.width, height: plan.height, frames: plan.frames, start: start?.palette.length ? start : undefined, mode: append ? ("append" as const) : ("redraw" as const), projectId: ask.projectId, category: ask.slot.category };
+  return { prompt, width: plan.width, height: plan.height, frames: plan.frames, start: start?.palette.length ? start : undefined, mode: append ? ("append" as const) : ("redraw" as const), projectId: ask.projectId, category: ask.slot.category, upgrade: Boolean(ask.upgrade) };
 }
 
 /** About what a draw costs, in cents. */
@@ -98,6 +100,7 @@ export async function redraw(ask: RedrawAsk, provider: AiProvider): Promise<Redr
         grid: grids[0],
         frames: grids,
         mode: append ? "append" : "replace",
+        ...(ask.upgrade ? { ...ask.upgrade, ...(ask.art?.durations.length === grids.length ? { durations: ask.art.durations } : {}) } : {}),
         ...(slotSpec(slot).type === "fixed" && total > 1 && !gameOf(ask) ? { animate: true } : {}),
       }),
     };
