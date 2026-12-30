@@ -91,7 +91,7 @@ export interface DesktopBridge {
   };
   /** The app updating itself. Missing in apps from before it could. */
   update?: {
-    check(): Promise<{ available: boolean; version?: string }>;
+    check(now?: boolean): Promise<{ available: boolean; checked?: boolean; version?: string }>;
     /** Closes and reopens the app when it works, so an answer means it didn't. */
     install(): Promise<StepResult>;
   };

@@ -6,7 +6,7 @@ import type { UpdateStatus } from "../../core/update";
 test.use({ serviceWorkers: "block" });
 
 async function server(page: Page, status: () => UpdateStatus | null, post: object = { id: "u1" }) {
-  await page.route("**/api/update", (route) => {
+  await page.route("**/api/update*", (route) => {
     if (route.request().method() === "POST") return route.fulfill({ status: "error" in post ? 409 : 200, json: post });
     const now = status();
     return now ? route.fulfill({ json: now }) : route.abort();
@@ -26,6 +26,22 @@ test("it's at the top of every page when there's an update, and nowhere when the
   await page.goto("/home");
   await page.waitForResponse("**/api/update");
   await expect(button(page)).toHaveCount(0);
+});
+
+test("with nothing to install, it says the version, which copy this is, and that it's up to date", async ({ page }) => {
+  let checked = true;
+  await page.route("**/api/update*", (route) => route.fulfill({ json: { kind: "local", available: false, checked } }));
+  await page.goto("/home");
+  const version = page.getByRole("button", { name: /^Atelier version/ });
+  await expect(version).toHaveText(/^v\d+\.\d+\.\d+ · This computer.*Up to date$/);
+  await version.click();
+  await expect(page.getByRole("dialog", { name: "Atelier version" })).toContainText("You have the latest version.");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  checked = false; // offline: it mustn't claim to be up to date
+  await version.click();
+  await expect(page.getByRole("dialog", { name: "Atelier version" })).toContainText("couldn't check");
+  await expect(version).not.toContainText("Up to date");
 });
 
 test("it updates, waits while Atelier is off, and comes back without the button", async ({ page }) => {

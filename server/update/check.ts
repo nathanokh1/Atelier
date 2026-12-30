@@ -25,6 +25,8 @@ export async function fetchLatest(root: string): Promise<boolean> {
 
 export interface LocalUpdate {
   available: boolean;
+  /** On the main branch, so it can be compared at all. */
+  follows: boolean;
   version?: string;
   from: string;
   to: string;
@@ -32,7 +34,7 @@ export interface LocalUpdate {
 
 /** Only on the main branch: a copy on another branch is being worked on. */
 export async function localUpdate(root: string): Promise<LocalUpdate> {
-  const none = { available: false, from: "", to: "" };
+  const none = { available: false, follows: false, from: "", to: "" };
   try {
     if ((await git(root, ["rev-parse", "--abbrev-ref", "HEAD"])).trim() !== "main") return none;
     const [from, to, behind] = await Promise.all([
@@ -40,9 +42,9 @@ export async function localUpdate(root: string): Promise<LocalUpdate> {
       git(root, ["rev-parse", LATEST]),
       git(root, ["rev-list", "--count", `HEAD..${LATEST}`]),
     ]);
-    if (!Number(behind)) return none;
+    if (!Number(behind)) return { ...none, follows: true };
     const pkg = JSON.parse(await git(root, ["show", `${LATEST}:package.json`])) as { version?: string };
-    return { available: true, version: pkg.version, from: from.trim(), to: to.trim() };
+    return { available: true, follows: true, version: pkg.version, from: from.trim(), to: to.trim() };
   } catch {
     return none;
   }

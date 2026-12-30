@@ -22,7 +22,13 @@ export function GitHubSignIn({ children }: { children: React.ReactNode }) {
     setHere(hasGitHub());
     void readStatus();
   }, [readStatus]);
-  if (!here) return <p className="text-sm text-ink-dim">Connecting to GitHub works in Atelier on your own computer, because a website can&apos;t run Git there. Here, choose the game&apos;s folder instead.</p>;
+  if (!here) return (
+    <div className="space-y-2 text-sm text-ink-dim">
+      <p>You&apos;re on the Atelier website, which can&apos;t run Git on your computer. Connect GitHub in the Atelier installed on your computer, or choose the game&apos;s folder here.</p>
+      <a href="http://localhost:3000/studio?connect=1" target="_blank" rel="noreferrer" className={cn(PRIMARY, "w-fit")}><ExternalLink size={15} /> Open Atelier on this computer</a>
+      <p className="text-xs text-ink-faint">If that page doesn&apos;t load, start Atelier on this computer first. It has its own projects.</p>
+    </div>
+  );
   if (!status) return <p role="status" className="flex items-center gap-2 text-sm text-ink-dim"><Loader2 size={15} className="animate-spin text-[#ffb38a]" /> Looking for your GitHub sign-in…</p>;
   if (status.problem) return (
     <div className="space-y-2 text-sm">

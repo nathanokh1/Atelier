@@ -17,19 +17,22 @@ const off = process.env.ATELIER_UPDATES === "off";
 
 export async function GET(req: NextRequest) {
   if (!here(req.headers.get("host"))) {
-    return NextResponse.json({ kind: "site", available: false, commit: process.env.ATELIER_COMMIT || undefined } satisfies UpdateStatus);
+    return NextResponse.json({ kind: "site", available: false, checked: true, commit: process.env.ATELIER_COMMIT || undefined } satisfies UpdateStatus);
   }
   const root = process.cwd();
   if (off) return NextResponse.json({ kind: "local", available: false } satisfies UpdateStatus);
   const run = lastRun(root);
   // While one runs, the page only needs to know how it's going.
   if (run?.state === "running") return NextResponse.json({ kind: "local", available: false, run } satisfies UpdateStatus);
-  if (Date.now() - checked > CHECK_MS) {
+  // `now`: someone pressed the version to look again.
+  let reached = true;
+  if (Date.now() - checked > (req.nextUrl.searchParams.has("now") ? 5_000 : CHECK_MS)) {
     checking ??= fetchLatest(root).finally(() => { checking = null; });
-    if (await checking) checked = Date.now();
+    reached = await checking;
+    if (reached) checked = Date.now();
   }
-  const { available, version } = await localUpdate(root);
-  return NextResponse.json({ kind: "local", available, version, run } satisfies UpdateStatus);
+  const { available, follows, version } = await localUpdate(root);
+  return NextResponse.json({ kind: "local", available, checked: reached && follows, version, run } satisfies UpdateStatus);
 }
 
 export async function POST(req: NextRequest) {
