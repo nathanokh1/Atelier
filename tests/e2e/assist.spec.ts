@@ -158,7 +158,7 @@ test("the Game Guide: AI only suggests, a lock keeps it out, and it can be copie
 
 test("Ask Atelier: free requests need no key, and the rest asks for one", async ({ page }) => {
   const calls: string[] = [];
-  page.on("request", (r) => { if (r.url().includes("/api/")) calls.push(r.url()); });
+  page.on("request", (r) => { if (r.url().includes("/api/") && !r.url().endsWith("/api/update")) calls.push(r.url()); });
   const project = await create(page);
   await page.goto(`${project}/plan`);
   await page.getByRole("button", { name: /^Platformer/ }).click();

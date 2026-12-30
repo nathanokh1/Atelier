@@ -18,11 +18,11 @@ export async function POST(req: NextRequest) {
     /* Start it below. */
   }
   // Found on disk at run time, not bundled: tsx and esbuild can't go through webpack.
-  const tsx = path.join(process.cwd(), "node_modules", "tsx", "dist", "cli.mjs");
-  if (!existsSync(tsx)) {
+  if (!existsSync(path.join(process.cwd(), "node_modules", "tsx"))) {
     return NextResponse.json({ error: "Run npm install first (tsx is missing)." }, { status: 500 });
   }
-  const child = spawn(process.execPath, [tsx, "server/agent/index.ts"], {
+  // Not through tsx's own command: it starts a second node, and Windows gives that one an empty window.
+  const child = spawn(process.execPath, ["--import", "tsx", "server/agent/index.ts"], {
     cwd: process.cwd(),
     detached: true,
     stdio: "ignore",
