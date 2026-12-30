@@ -32,6 +32,7 @@ const EXCEPTIONS: { name: string | RegExp; reason: string }[] = [
   { name: /^Choose /, reason: "Link folder opens the OS folder picker (showDirectoryPicker), which a headless browser can't show. Seeded with a handshake file instead. The folder flow has its own tests in connect-game.spec.ts." },
   { name: /^Move (Sprite|Preview|Palette|Layers|Animator|Draft from a prompt)$/, reason: "A drag handle: a plain click has nothing to do. Dragging and its arrow keys are tested in panels.spec.ts." },
   { name: /^What is /, reason: "A hint: it opens as soon as you point at it, so the click has nothing left to do. Tested in assist.spec.ts." },
+  { name: "Update Atelier", reason: "Would update this very folder. Tested in update.spec.ts." },
   { name: "Reset to default", reason: "Already the default here. Tested in panels.spec.ts." },
 ];
 

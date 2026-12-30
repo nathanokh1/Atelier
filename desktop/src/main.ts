@@ -15,6 +15,7 @@ import { Games, gameFiles, type Game } from "./games";
 import { GitHub, validRepo } from "./github";
 import { KeyStore } from "./keys";
 import { LivePreview } from "./preview";
+import { Updater } from "./update";
 
 const PORT = Number(process.env.ATELIER_PORT ?? 4320);
 /** Not 4319: a browser copy on the same agent server would mix its projects into the app's. */
@@ -293,6 +294,12 @@ function wireSetup(): void {
   ipcMain.on("setup:stop", (event) => { if (trusted(event)) setup.stop(); });
 }
 
+function wireUpdate(): void {
+  const updater = new Updater(data("updates"), app.isPackaged && process.platform === "darwin");
+  ipcMain.handle("update:check", (event) => (trusted(event) ? updater.check() : { available: false }));
+  ipcMain.handle("update:install", (event) => (trusted(event) ? updater.install() : { ok: false, message: "" }));
+}
+
 function wirePermissions(): void {
   const allowed = new Set(["fileSystem", "clipboard-read", "clipboard-sanitized-write", "fullscreen", "persistent-storage"]);
   session.defaultSession.setPermissionRequestHandler((contents, permission, done) => done(allowed.has(permission) && isOurs(contents.getURL())));
@@ -324,6 +331,7 @@ if (!app.requestSingleInstanceLock()) {
     wireKeys();
     wireSetup();
     wireGames();
+    wireUpdate();
     wirePermissions();
     buildMenu();
     try {

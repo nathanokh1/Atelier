@@ -32,6 +32,10 @@ const bridge: DesktopBridge = {
     mkdir: (id, at) => ipcRenderer.invoke("games:mkdir", id, at),
     remove: (id, at) => ipcRenderer.invoke("games:remove", id, at),
   },
+  update: {
+    check: () => ipcRenderer.invoke("update:check"),
+    install: () => ipcRenderer.invoke("update:install"),
+  },
   github: {
     status: () => ipcRenderer.invoke("github:status"),
     signIn: () => ipcRenderer.invoke("github:signIn"),

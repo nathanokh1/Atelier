@@ -10,6 +10,7 @@ import { RecentCard } from "@/components/home/RecentCard";
 import { SpriteSetup } from "@/components/home/SpriteSetup";
 import { ConnectionStatus, FolderStatus, ProjectLinkDialog } from "@/components/home/ProjectLink";
 import { AskAtelier } from "@/components/assist/AskAtelier";
+import { UpdateButton } from "@/components/update/UpdateButton";
 import { ProjectMenu } from "@/components/studio/ProjectMenu";
 import { Loading } from "@/components/ui/Loading";
 import { SpriteProject, createGameProject, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange } from "@/state/projects";
@@ -46,7 +47,7 @@ export default function StudioHomePage() {
     <div className="min-h-[100dvh] bg-panel-sunken text-ink">
       <header className="flex items-center gap-3 border-b border-panel-border bg-panel px-6 py-3">
         <Link href="/" className="font-semibold">Atelier</Link>
-        <span className="ml-auto"><AskAtelier /></span>
+        <span className="ml-auto flex items-center gap-3"><UpdateButton /><AskAtelier /></span>
         <Link href="/studio" className="text-sm text-ink-dim">Sprite Studio</Link>
         <Link href="/settings" className="text-sm text-ink-dim">Settings</Link>
         <input

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { UpdateButton } from "@/components/update/UpdateButton";
 import {
   ArrowRight,
   Download,
@@ -59,6 +60,7 @@ export default function Home() {
           >
             <Github size={16} /> GitHub
           </a>
+          <UpdateButton />
           <InstallAppButton />
           <Link
             href="/home"

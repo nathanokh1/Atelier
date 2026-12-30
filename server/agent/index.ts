@@ -193,6 +193,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const state = readState();
     send(res, 200, {
       ok: true,
+      // An update stops this server by its number, then starts the new one.
+      pid: process.pid,
       enabled: state.enabled,
       token: readToken(),
       permissions: state.permissions,

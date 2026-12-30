@@ -10,6 +10,7 @@ import { PROJECT_FILE_EXT, projectFromFile } from "@/state/project-actions";
 import { ProjectMenu } from "@/components/studio/ProjectMenu";
 import { Loading } from "@/components/ui/Loading";
 import { AskAtelier } from "@/components/assist/AskAtelier";
+import { UpdateButton } from "@/components/update/UpdateButton";
 import { StudioSwitch } from "@/components/studio/StudioSwitch";
 
 /** Sprite Studio front door: pick a project or start one. ?connect=1 starts one to link a game. */
@@ -49,7 +50,7 @@ export default function StudioIndexPage() {
       <header className="flex h-12 items-center gap-3 border-b border-panel-border bg-panel px-4">
         <Link href="/home" className="font-semibold">Atelier</Link>
         <span className="text-sm text-ink-faint">Sprite Studio</span>
-        <div className="ml-auto flex items-center gap-3"><AskAtelier /><StudioSwitch current="studio" /></div>
+        <div className="ml-auto flex items-center gap-3"><UpdateButton /><AskAtelier /><StudioSwitch current="studio" /></div>
         <Link href="/settings" className="text-sm text-ink-dim hover:text-ink">Settings</Link>
       </header>
       <main className="mx-auto max-w-3xl px-6 py-10">

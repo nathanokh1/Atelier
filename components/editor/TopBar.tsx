@@ -22,6 +22,7 @@ import { NewDocumentDialog } from "./NewDocumentDialog";
 import { ExportDialog } from "./ExportDialog";
 import { HistoryPanel } from "./HistoryPanel";
 import { useGame } from "@/state/game-store";
+import { UpdateButton } from "@/components/update/UpdateButton";
 import { StudioSwitch } from "@/components/studio/StudioSwitch";
 
 /**
@@ -192,6 +193,7 @@ export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: 
             {gameMessage}
           </button>
         )}
+        {photo && <UpdateButton />}
         {photo && <StudioSwitch current="photo" />}
         {busy && (
           <span className="animate-fade-in rounded-full border border-panel-border bg-panel-raised px-3 py-1 text-xs text-ink-dim">

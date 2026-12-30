@@ -74,6 +74,12 @@ export interface DesktopBridge {
     mkdir(projectId: string, at: string): Promise<void>;
     remove(projectId: string, at: string): Promise<void>;
   };
+  /** The app updating itself. Missing in apps from before it could. */
+  update?: {
+    check(): Promise<{ available: boolean; version?: string }>;
+    /** Closes and reopens the app when it works, so an answer means it didn't. */
+    install(): Promise<StepResult>;
+  };
   github: {
     status(): Promise<GitHubStatus>;
     signIn(): Promise<StepResult>;

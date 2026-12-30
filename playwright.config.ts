@@ -28,6 +28,7 @@ export default defineConfig({
   webServer: {
     command: `npx next dev -p ${port}`,
     url: `http://localhost:${port}/home`,
+    env: { ATELIER_UPDATES: "off" },
     reuseExistingServer: true,
     timeout: 240_000,
   },
