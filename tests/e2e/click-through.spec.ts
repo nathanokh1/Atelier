@@ -33,6 +33,8 @@ const EXCEPTIONS: { name: string | RegExp; reason: string }[] = [
   { name: /^Move (Sprite|Preview|Palette|Layers|Animator|Draft from a prompt)$/, reason: "A drag handle: a plain click has nothing to do. Dragging and its arrow keys are tested in panels.spec.ts." },
   { name: /^What is /, reason: "A hint: it opens as soon as you point at it, so the click has nothing left to do. Tested in assist.spec.ts." },
   { name: "Update Atelier", reason: "Would update this very folder. Tested in update.spec.ts." },
+  { name: "GitHub", reason: "Leaves for github.com, which a test shouldn't depend on. Its address is checked below." },
+  { name: "Fit", reason: "A page that just opened is already fitted. Tested in photo-editor.spec.ts." },
   { name: "Reset to default", reason: "Already the default here. Tested in panels.spec.ts." },
 ];
 
@@ -144,6 +146,11 @@ for (const target of PAGES) {
   }
 }
 
+test("the landing page links to Atelier on GitHub", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/nathanokh1/Atelier");
+});
+
 // The one skipped Library action that changes state.
 test("a sprite archives and restores from the Library", async ({ page }) => {
   await open(page, `${await seed(page)}/library`);
@@ -161,6 +168,7 @@ async function open(page: Page, path: string) {
   await page.evaluate(() => { localStorage.removeItem("atelier-panels"); localStorage.removeItem("atelier-library-layout"); }).catch(() => undefined);
   await page.goto(path);
   await page.waitForLoadState("networkidle").catch(() => undefined);
+  if (path === "/editor") await expect(page.getByRole("button", { name: "Text layer" })).toBeEnabled({ timeout: 30_000 });
   await page.waitForTimeout(path.includes("/sprite/") ? 2500 : 600);
 }
 

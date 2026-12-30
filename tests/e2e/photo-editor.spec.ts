@@ -230,3 +230,15 @@ test("typing in the Sprite editor's prompt never draws or deletes", async ({ pag
   await expect(button(page, "Pencil")).toHaveAttribute("aria-pressed", "true");
   await expect(layers(page)).toHaveCount(1);
 });
+
+test("Fit brings the whole document back into view", async ({ page }) => {
+  await editor(page);
+  await expect(button(page, "Fit")).toBeEnabled();
+  const zoom = page.getByText(/^\d+%$/).first();
+  const fitted = await zoom.innerText();
+  await button(page, "Zoom in").click();
+  await button(page, "Zoom in").click();
+  await expect(zoom).not.toHaveText(fitted);
+  await button(page, "Fit").click();
+  await expect(zoom).toHaveText(fitted);
+});

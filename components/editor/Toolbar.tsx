@@ -225,6 +225,7 @@ export function Toolbar({ columns = 1 }: { columns?: number } = {}) {
   const addTextLayer = useEditor((s) => s.addTextLayer);
   const addShapeLayer = useEditor((s) => s.addShapeLayer);
   const addEmptyLayer = useEditor((s) => s.addEmptyLayer);
+  const ready = useEditor((s) => s.ready); // until the canvas is there, a click would be lost
   const [sliceOpen, setSliceOpen] = useState(false);
 
   return (
@@ -260,38 +261,43 @@ export function Toolbar({ columns = 1 }: { columns?: number } = {}) {
         icon={<Type size={18} />}
         label="Text layer"
         description="Add a new text layer to the document."
+        disabled={!ready}
         onClick={() => void addTextLayer()}
       />
       <IconButton
         icon={<Square size={18} />}
         label="Rectangle"
         description="Add a filled rectangle shape layer."
+        disabled={!ready}
         onClick={() => void addShapeLayer("rect")}
       />
       <IconButton
         icon={<Circle size={18} />}
         label="Ellipse"
         description="Add a filled ellipse shape layer."
+        disabled={!ready}
         onClick={() => void addShapeLayer("ellipse")}
       />
       <IconButton
         icon={<SquareDashedMousePointer size={16} />}
         label="Empty layer"
         description="Add a blank transparent layer the size of the canvas."
+        disabled={!ready}
         onClick={() => void addEmptyLayer()}
       />
       <IconButton
         icon={<Scissors size={18} />}
         label="Auto-Layers / Slice"
         description="Split the active layer into separate layers by detecting regions (e.g. a grid of cards) or an even grid. Runs on your device."
+        disabled={!ready}
         onClick={() => setSliceOpen(true)}
       />
 
       <div className="col-span-full mx-1.5 my-1 h-px bg-panel-border" />
 
-      <IconButton icon={<ZoomIn size={18} />} label="Zoom in" description="Magnify the canvas view." shortcut="+" onClick={zoomIn} />
-      <IconButton icon={<ZoomOut size={18} />} label="Zoom out" description="Shrink the canvas view." shortcut="-" onClick={zoomOut} />
-      <IconButton icon={<Maximize size={18} />} label="Fit" description="Fit the whole document within the view." shortcut="0" onClick={fitToView} />
+      <IconButton icon={<ZoomIn size={18} />} label="Zoom in" description="Magnify the canvas view." shortcut="+" disabled={!ready} onClick={zoomIn} />
+      <IconButton icon={<ZoomOut size={18} />} label="Zoom out" description="Shrink the canvas view." shortcut="-" disabled={!ready} onClick={zoomOut} />
+      <IconButton icon={<Maximize size={18} />} label="Fit" description="Fit the whole document within the view." shortcut="0" disabled={!ready} onClick={fitToView} />
     </div>
   );
 }
