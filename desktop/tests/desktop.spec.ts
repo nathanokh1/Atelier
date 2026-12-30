@@ -41,6 +41,7 @@ test.afterEach(async () => {
 const files = (at = dir): string[] => readdirSync(at, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(path.join(at, f.name)) : f.isFile() ? [path.join(at, f.name)] : []));
 
 test("the key survives a restart and is never on disk in plain text", async () => {
+  test.skip(process.platform === "linux", "The pretend keychain is Mac only, and a Linux test machine may have none.");
   let page = await open();
   await page.route("**/api/ai-test", (route) => route.fulfill({ json: { ok: true, inputTokens: 1, outputTokens: 1 } }));
   await page.goto(`http://127.0.0.1:${PORT}/settings`);
