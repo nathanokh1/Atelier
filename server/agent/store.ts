@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import type { PendingTag } from "../../core/game/redraw";
 import type { SpriteProject, SpriteSlot } from "../../state/projects";
 
 export interface AgentPermissions {
@@ -20,6 +21,10 @@ export interface ReviewItem {
   sequence: string;
   prompt: string;
   grid?: number[][];
+  /** Every frame of an animation. `grid` is the first. */
+  frames?: number[][][];
+  durations?: number[];
+  tags?: PendingTag[];
   palette?: string[];
   note: string;
   createdAt: string;
@@ -253,7 +258,10 @@ export function writePixels(input: {
   project: string;
   name: string;
   source: string;
-  grid: number[][];
+  grid?: number[][];
+  frames?: number[][][];
+  durations?: number[];
+  tags?: PendingTag[];
   note?: string;
 }): { item?: ReviewItem; error?: string } {
   const state = readState();
@@ -264,10 +272,12 @@ export function writePixels(input: {
   const slot = project.slots.find((item) => item.name === slug(input.name));
   if (!slot) return { error: "Create the slot first. Agents do not invent sprites that are not planned." };
   if (slot.status === "ready" || slot.status === "exported") return { error: `${slot.name} is ${slot.status}. Agents cannot change it.` };
-  const error = validateGrid(slot, project.palette, input.grid);
+  const frames = input.frames?.length ? input.frames : input.grid ? [input.grid] : [];
+  const error = frames.length ? validateFrames(slot, project.palette, frames, input) : "Send a grid, or a list of frames.";
   if (error) return { error };
   const item = reviewFrom(project, slot, input.source, input.note || "Pixels from the agent's own model.");
-  item.grid = input.grid;
+  item.grid = frames[0];
+  if (frames.length > 1) Object.assign(item, { sequence: "animation", frames, durations: input.durations, tags: input.tags });
   state.inbox.unshift(item);
   writeState(state);
   return { item };
@@ -338,6 +348,24 @@ function reviewFrom(project: SpriteProject, slot: SpriteSlot, source: string, no
 function findProject(state: Disk, ref: string): SpriteProject | undefined {
   const needle = ref.trim().toLowerCase();
   return state.projects.find((project) => project.id === ref || project.name.toLowerCase() === needle);
+}
+
+const MAX_FRAMES = 64;
+
+function validateFrames(slot: SpriteSlot, palette: string[], frames: number[][][], extra: { durations?: number[]; tags?: PendingTag[] }): string | undefined {
+  if (frames.length > MAX_FRAMES) return `Send up to ${MAX_FRAMES} frames.`;
+  const type = slot.spec?.type;
+  if (frames.length > 1 && type && type !== "fixed" && type !== "frames") return `${slot.name} isn't an animation, so it takes one picture.`;
+  for (const [i, grid] of frames.entries()) {
+    const error = validateGrid(slot, palette, grid);
+    if (error) return frames.length > 1 ? `Frame ${i + 1}: ${error}` : error;
+  }
+  if (extra.durations && (extra.durations.length !== frames.length || extra.durations.some((ms) => !(ms >= 10 && ms <= 10_000)))) return "Give one duration per frame, from 10 to 10000 ms.";
+  for (const tag of extra.tags ?? []) {
+    if (!tag.name.trim()) return "Every tag needs a name.";
+    if (!(Number.isInteger(tag.from) && Number.isInteger(tag.to) && tag.from >= 1 && tag.from <= tag.to && tag.to <= frames.length)) return `Tag "${tag.name}" points past the frames. The first frame is 1.`;
+  }
+  return undefined;
 }
 
 export function validateGrid(slot: SpriteSlot, palette: string[], grid: number[][]): string | undefined {

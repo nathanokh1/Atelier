@@ -23,6 +23,13 @@ export interface IndexedFrames {
   frames: string[][];
 }
 
+/** A named run of frames, such as "walk". The first frame is 1. */
+export interface PendingTag {
+  name: string;
+  from: number;
+  to: number;
+}
+
 export interface PendingFrames {
   /** replace: these are all its frames now. append: they go after the last one. picture: one picture on the current frame. */
   mode: "replace" | "append" | "picture";
@@ -34,6 +41,8 @@ export interface PendingFrames {
   durations?: number[];
   /** Turn a one-picture sprite into an animated one. */
   animate?: boolean;
+  /** Names for runs of these frames. Only used by replace. */
+  tags?: PendingTag[];
 }
 
 const hex = (r: number, g: number, b: number) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;

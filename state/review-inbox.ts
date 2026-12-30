@@ -1,4 +1,4 @@
-import { slotSpec, type LookMethod, type PendingFrames, type SlotSequence } from "@/core/game";
+import { slotSpec, type LookMethod, type PendingFrames, type PendingTag, type SlotSequence } from "@/core/game";
 import { learnFromKeep } from "./guides";
 import { addSlot, getProject, rememberPalette, saveProject, type SpriteSlot } from "./projects";
 
@@ -29,12 +29,20 @@ export interface InboxItem {
   about?: string;
   /** How long each frame shows, when the drawing says. */
   durations?: number[];
+  /** Named runs of those frames, such as "walk". */
+  tags?: PendingTag[];
   /** For an upgrade look: the art it was made from, remembered once it is kept. */
   madeFrom?: Record<string, string>;
   method?: LookMethod;
   /** The guided step it belongs to. It waits there, and never on Review too. */
   guided?: string;
   createdAt: string;
+}
+
+/** What an agent's animation adds to its Review item. A single picture adds nothing. */
+export function agentFrames(a: { frames?: number[][][]; durations?: number[]; tags?: PendingTag[] }): Pick<InboxItem, "frames" | "durations" | "tags" | "mode" | "animate"> {
+  if (!a.frames || a.frames.length < 2) return {};
+  return { frames: a.frames, durations: a.durations, tags: a.tags, mode: "replace", animate: true };
 }
 
 /** What waits on the Review page. */
@@ -87,7 +95,7 @@ export function onInboxChange(fn: () => void): () => void {
  * becomes Changed. A name the project doesn't have yet becomes a new slot.
  * Returns the slot's name, or an error.
  */
-export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "name" | "category" | "width" | "height" | "sequence" | "prompt" | "palette" | "grid"> & Pick<Partial<InboxItem>, "frames" | "mode" | "animate" | "about" | "durations" | "madeFrom" | "method">): { name?: string; error?: string } {
+export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "name" | "category" | "width" | "height" | "sequence" | "prompt" | "palette" | "grid"> & Pick<Partial<InboxItem>, "frames" | "mode" | "animate" | "about" | "durations" | "tags" | "madeFrom" | "method">): { name?: string; error?: string } {
   const project = getProject(item.projectId);
   if (!project) return { error: "That project is gone." };
   const slot = project.slots.find((s) => (item.slotId ? s.id === item.slotId : false)) ?? project.slots.find((s) => s.name === item.name);
@@ -96,7 +104,7 @@ export function keepInLibrary(item: Pick<InboxItem, "projectId" | "slotId" | "na
     const { width, height, palette, animate } = item;
     let art: Partial<SpriteSlot>;
     if (item.frames?.length) {
-      const step: PendingFrames = { mode: item.mode ?? "replace", width, height, palette, frames: item.frames, ...(item.durations ? { durations: item.durations } : {}), ...(animate ? { animate } : {}) };
+      const step: PendingFrames = { mode: item.mode ?? "replace", width, height, palette, frames: item.frames, ...(item.durations ? { durations: item.durations } : {}), ...(animate ? { animate } : {}), ...(item.tags?.length ? { tags: item.tags } : {}) };
       if (step.mode === "append") art = { pendingFrames: [...waiting, step] };
       else art = { grid: item.grid, palette, pendingGrid: undefined, pendingFrames: [step], width, height };
       if (step.mode === "replace" || animate) {

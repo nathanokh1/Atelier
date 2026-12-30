@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { agentUrl } from "@/core/desktop";
 import Link from "next/link";
-import type { SlotSequence } from "@/core/game";
+import type { PendingTag, SlotSequence } from "@/core/game";
 import { PixelBox } from "@/components/home/PixelBox";
 import { PlayingSprite } from "./Frames";
 import { resultArt } from "./RedrawForm";
 import { getProject } from "@/state/projects";
-import { keepInLibrary, loadInbox, onInboxChange, removeFromInbox, type InboxItem } from "@/state/review-inbox";
+import { agentFrames, keepInLibrary, loadInbox, onInboxChange, removeFromInbox, type InboxItem } from "@/state/review-inbox";
 import { studioPath } from "@/state/studio";
 import { BesideParent } from "./upgrades/BesideParent";
 
@@ -25,6 +25,9 @@ interface AgentItem {
   sequence: string;
   prompt: string;
   grid?: number[][];
+  frames?: number[][][];
+  durations?: number[];
+  tags?: PendingTag[];
   palette?: string[];
   note: string;
   createdAt: string;
@@ -40,7 +43,7 @@ function asCard(a: AgentItem, palette: string[]): Card {
     key: `agent-${a.id}`,
     from: "agent",
     note: a.note,
-    item: { id: a.id, source: a.source, projectId: a.projectId, name: a.name, category: a.category, width: a.width, height: a.height, sequence, prompt: a.prompt, palette: a.palette ?? palette, grid: a.grid ?? [], createdAt: a.createdAt },
+    item: { id: a.id, source: a.source, projectId: a.projectId, name: a.name, category: a.category, width: a.width, height: a.height, sequence, prompt: a.prompt, palette: a.palette ?? palette, grid: a.grid ?? [], ...agentFrames(a), createdAt: a.createdAt },
   };
 }
 
@@ -160,7 +163,7 @@ export function ReviewView({ projectId }: { projectId: string }) {
               )}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold">{card.item.name}</div>
-                <p className="text-xs text-ink-faint">{card.item.source} · {card.item.width}×{card.item.height}{card.item.frames && card.item.frames.length > 1 ? ` · ${card.item.frames.length}${card.item.mode === "append" ? " more" : ""} frames` : ""} · {new Date(card.item.createdAt).toLocaleString()}</p>
+                <p className="text-xs text-ink-faint">{card.item.source} · {card.item.width}×{card.item.height}{card.item.frames && card.item.frames.length > 1 ? ` · ${card.item.frames.length}${card.item.mode === "append" ? " more" : ""} frames` : ""}{card.item.tags?.length ? ` (${card.item.tags.map((t) => t.name).join(", ")})` : ""} · {new Date(card.item.createdAt).toLocaleString()}</p>
                 <p className="mt-1 line-clamp-2 text-xs text-ink-dim">{card.note || card.item.about || card.item.prompt}</p>
                 <div className="mt-2 flex gap-2">
                   <button type="button" className="rounded bg-[#ffb38a] px-2 py-1 text-xs font-semibold text-black" aria-label={`${card.item.grid.length ? "Keep" : "Dismiss"} ${card.item.name}`} onClick={() => void decide(card, true)}>
