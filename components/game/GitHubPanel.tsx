@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, ExternalLink, Github, Loader2, Lock, Search, TriangleAlert } from "lucide-react";
 import { cn } from "@/components/ui/cn";
-import { desktop, type GitHubRepo } from "@/core/desktop";
+import type { GitHubRepo } from "@/core/desktop";
 import { hasGitHub, useGitHub } from "@/state/github";
+import { bridge } from "@/state/local-bridge";
 
 export const PRIMARY = "flex items-center gap-2 rounded-lg bg-[#ffb38a] px-4 py-2 text-sm font-medium text-black disabled:opacity-50";
 export const SECONDARY = "flex items-center gap-1.5 rounded-lg border border-panel-border bg-panel-sunken px-3 py-1.5 text-xs text-ink hover:bg-panel-raised disabled:opacity-50";
@@ -21,8 +22,14 @@ export function GitHubSignIn({ children }: { children: React.ReactNode }) {
     setHere(hasGitHub());
     void readStatus();
   }, [readStatus]);
-  if (!here) return <p className="text-sm text-ink-dim">Connecting to GitHub works in the Atelier Mac app, because a web page can&apos;t run Git on your computer. Here, choose the game&apos;s folder instead.</p>;
+  if (!here) return <p className="text-sm text-ink-dim">Connecting to GitHub works in Atelier on your own computer, because a website can&apos;t run Git there. Here, choose the game&apos;s folder instead.</p>;
   if (!status) return <p role="status" className="flex items-center gap-2 text-sm text-ink-dim"><Loader2 size={15} className="animate-spin text-[#ffb38a]" /> Looking for your GitHub sign-in…</p>;
+  if (status.problem) return (
+    <div className="space-y-2 text-sm">
+      <p role="alert" className="flex items-start gap-2 text-amber-300"><TriangleAlert size={15} className="mt-0.5 shrink-0" />{status.problem}</p>
+      <button type="button" onClick={() => void readStatus()} className={SECONDARY}>Try again</button>
+    </div>
+  );
   if (!status.installed) return (
     <div className="space-y-2 text-sm text-ink-dim">
       <p>Atelier uses GitHub&apos;s own free tool, called <span className="font-mono text-ink">gh</span>, and it isn&apos;t on this computer yet.</p>
@@ -40,7 +47,7 @@ export function GitHubSignIn({ children }: { children: React.ReactNode }) {
           <div className="flex flex-wrap gap-2">
             <a href={DEVICE_PAGE} target="_blank" rel="noreferrer" className={PRIMARY}><ExternalLink size={15} /> Open GitHub</a>
             <button type="button" onClick={() => void navigator.clipboard.writeText(code).then(() => setCopied(true))} className={SECONDARY}><Copy size={13} /> {copied ? "Copied" : "Copy the code"}</button>
-            <button type="button" onClick={() => desktop()?.github.stop()} className={SECONDARY}>Cancel</button>
+            <button type="button" onClick={() => bridge()?.github.stop()} className={SECONDARY}>Cancel</button>
           </div>
         </>
       ) : <p className="flex items-center gap-2 text-ink-dim"><Loader2 size={15} className="animate-spin text-[#ffb38a]" /> Asking GitHub for a code…</p>}
@@ -62,10 +69,13 @@ export function GitHubDownload({ projectId, onBack }: { projectId: string; onBac
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState("");
+  // The desktop app asks for the place in its own window. A browser can't, so it's typed here.
+  const [place, setPlace] = useState<string | null>(null);
   const signedIn = Boolean(status?.signedIn);
   useEffect(() => {
     if (!signedIn) return;
-    void desktop()?.github.repos().then((got) => { setRepos(got.repos); setError(got.error ?? ""); });
+    void bridge()?.github.repos().then((got) => { setRepos(got.repos); setError(got.error ?? ""); });
+    void bridge()?.github.suggestFolder?.().then(setPlace);
   }, [signedIn]);
   const found = (repos ?? []).filter((r) => r.name.toLowerCase().includes(query.trim().toLowerCase()));
   const working = busy === "downloading";
@@ -101,12 +111,17 @@ export function GitHubDownload({ projectId, onBack }: { projectId: string; onBac
         )}
         {error && <p role="alert" className="text-sm text-amber-300">{error}</p>}
         {message && message.projectId === projectId && <p role="alert" className="flex items-start gap-2 text-sm text-amber-300"><TriangleAlert size={15} className="mt-0.5 shrink-0" />{message.text}</p>}
-        {working ? (
-          <div className="flex items-center gap-3 text-sm text-ink-dim"><span role="status" className="flex items-center gap-2"><Loader2 size={15} className="animate-spin text-[#ffb38a]" /> {line || "Choose where to put it"}…</span><button type="button" onClick={() => desktop()?.github.stop()} className={SECONDARY}>Stop</button></div>
-        ) : (
-          <button type="button" disabled={!picked || Boolean(busy)} onClick={() => void useGitHub.getState().download(projectId, picked)} className={PRIMARY}><Download size={16} /> Choose where to put it</button>
+        {place !== null && (
+          <label className="block text-xs text-ink-faint">Folder to put it in
+            <input aria-label="Folder to put it in" disabled={working} value={place} onChange={(e) => setPlace(e.target.value)} spellCheck={false} className="mt-1 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 font-mono text-sm text-ink" />
+          </label>
         )}
-        <p className="text-xs text-ink-faint">It gets its own folder, and Atelier finds its sprites. Later, Overview tells you when GitHub has something newer.</p>
+        {working ? (
+          <div className="flex items-center gap-3 text-sm text-ink-dim"><span role="status" className="flex items-center gap-2"><Loader2 size={15} className="animate-spin text-[#ffb38a]" /> {line || (place === null ? "Choose where to put it" : "Opening your game")}…</span><button type="button" onClick={() => bridge()?.github.stop()} className={SECONDARY}>Stop</button></div>
+        ) : (
+          <button type="button" disabled={!picked || Boolean(busy) || place === ""} onClick={() => void useGitHub.getState().download(projectId, picked, place ?? undefined)} className={PRIMARY}><Download size={16} /> {place === null ? "Choose where to put it" : "Put it here"}</button>
+        )}
+        <p className="text-xs text-ink-faint">It gets its own folder{place === null ? "" : " in there, or Atelier uses the copy you already have"}, and Atelier finds its sprites. Later, Overview tells you when GitHub has something newer.</p>
       </GitHubSignIn>
       <button type="button" disabled={working} onClick={onBack} className="text-xs text-ink-dim underline hover:text-ink">Use a folder instead</button>
     </div>
@@ -116,13 +131,19 @@ export function GitHubDownload({ projectId, onBack }: { projectId: string; onBac
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** GitHub, for a game whose folder is already here: connect, see what's new, get it, send art. */
-export function GitHubRow({ projectId, repo, github, startOpen }: { projectId: string; repo?: string; github: boolean; startOpen: boolean }) {
+export function GitHubRow({ projectId, repo, github, startOpen, canSend = true }: { projectId: string; repo?: string; github: boolean; startOpen: boolean; canSend?: boolean }) {
   const { status, busy, message } = useGitHub();
   const state = useGitHub((s) => s.games[projectId]);
   const { check, connect, getLatest, send } = useGitHub.getState();
   const [open, setOpen] = useState(startOpen);
   const [here, setHere] = useState(true);
   useEffect(() => setHere(hasGitHub()), []);
+  // A browser's helper only knows the folders it got from GitHub itself, so it finds this game there first.
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    const app = bridge();
+    if (app?.github.suggestFolder && (open || github)) void app.games.known(projectId).then((name) => setLost(!name)).catch(() => undefined);
+  }, [projectId, open, github, busy]);
   // See what's new each time the game is opened.
   useEffect(() => { if (github && hasGitHub()) void check(projectId); }, [github, projectId, check]);
   const mine = message?.projectId === projectId ? message : null;
@@ -130,7 +151,8 @@ export function GitHubRow({ projectId, repo, github, startOpen }: { projectId: s
   if (!github) return (
     <div className="space-y-2">
       <p className="text-ink-dim">Not connected.{repo ? ` This folder comes from ${repo}.` : ""} {!open && <button type="button" onClick={() => setOpen(true)} className="text-accent underline">Connect GitHub</button>}</p>
-      {open && (
+      {open && lost && <GitHubDownload projectId={projectId} onBack={() => setOpen(false)} />}
+      {open && !lost && (
         <GitHubSignIn>
           <button type="button" disabled={Boolean(busy)} onClick={() => void connect(projectId)} className={SECONDARY}><Github size={13} /> {busy === "checking" ? "Connecting…" : `Connect${repo ? ` to ${repo}` : " this game"}${status?.login ? ` as ${status.login}` : ""}`}</button>
         </GitHubSignIn>
@@ -143,18 +165,20 @@ export function GitHubRow({ projectId, repo, github, startOpen }: { projectId: s
       <p>
         <a href={`https://github.com/${repo}`} target="_blank" rel="noreferrer" className="underline decoration-panel-border underline-offset-2 hover:decoration-inherit">{repo}</a>{" "}
         <span className="text-ink-dim">
-          {!here ? "The Mac app checks it for changes." : busy === "checking" ? "Checking…" : !state ? "" : !state.ok ? state.message : state.behind ? <span className="font-semibold text-[#ffb38a]">{plural(state.behind, "new change")} on GitHub.</span> : state.message ?? "Up to date."}
+          {!here ? "Atelier on your own computer checks it for changes." : busy === "checking" ? "Checking…" : !state ? "" : !state.ok ? state.message : state.behind ? <span className="font-semibold text-[#ffb38a]">{plural(state.behind, "new change")} on GitHub.</span> : state.message ?? "Up to date."}
           {state?.ok && state.unsaved > 0 && ` ${plural(state.unsaved, "file")} here ${state.unsaved === 1 ? "isn't" : "aren't"} committed.`}
         </span>
       </p>
-      {here && (
+      {here && lost && (open ? <GitHubDownload projectId={projectId} onBack={() => setOpen(false)} />
+        : <button type="button" onClick={() => setOpen(true)} className={SECONDARY}><Github size={13} /> Connect GitHub</button>)}
+      {here && !lost && (
         <div className="flex flex-wrap gap-2">
           {state?.ok && state.behind > 0 && <button type="button" disabled={Boolean(busy)} onClick={() => void getLatest(projectId)} className={cn(SECONDARY, "border-[#ffb38a]")}>{busy === "getting" ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} {busy === "getting" ? "Getting it…" : "Get latest"}</button>}
           <button type="button" disabled={Boolean(busy)} onClick={() => void check(projectId)} className={SECONDARY}>Check now</button>
-          <button type="button" disabled={Boolean(busy)} title="Puts your art on its own branch, for you to look over and merge" onClick={() => void send(projectId)} className={SECONDARY}>{busy === "sending" ? <Loader2 size={13} className="animate-spin" /> : <Github size={13} />} {busy === "sending" ? "Sending…" : "Send art to GitHub"}</button>
+          {canSend && <button type="button" disabled={Boolean(busy)} title="Puts your art on its own branch, for you to look over and merge" onClick={() => void send(projectId)} className={SECONDARY}>{busy === "sending" ? <Loader2 size={13} className="animate-spin" /> : <Github size={13} />} {busy === "sending" ? "Sending…" : "Send art to GitHub"}</button>}
         </div>
       )}
-      {here && state && !state.ok && <GitHubSignIn>{null}</GitHubSignIn>}
+      {here && !lost && state && !state.ok && <GitHubSignIn>{null}</GitHubSignIn>}
       {note}
     </div>
   );

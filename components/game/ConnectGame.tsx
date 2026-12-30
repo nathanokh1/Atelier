@@ -10,7 +10,8 @@ import { HANDSHAKE_FILE } from "@/core/game";
 import { canLinkFolders, droppedFolder } from "@/state/game-folder";
 import type { GameKind } from "@/state/game-finder";
 import { CONNECT_STEPS, isWatching, useGame, type Connecting, type SetupRun } from "@/state/game-store";
-import { getProject, onProjectsChange } from "@/state/projects";
+import { gameNotes } from "@/state/game-notes";
+import { getProject, onProjectsChange, setGameLink } from "@/state/projects";
 import { studioPath } from "@/state/studio";
 import { ConnectionPill } from "./ConnectionPill";
 import { GitHubDownload, GitHubRow, PRIMARY, SECONDARY } from "./GitHubPanel";
@@ -23,8 +24,13 @@ import { LivePreviewSetup } from "./LivePreviewSetup";
 export function ConnectGame({ projectId, onNew }: { projectId: string; onNew?: () => void }) {
   const connecting = useGame((s) => (s.connecting?.projectId === projectId ? s.connecting : null));
   const [connected, setConnected] = useState(() => Boolean(getProject(projectId)?.game?.connected));
+  const [madeWith, setMadeWith] = useState(() => getProject(projectId)?.game?.madeWith);
   useEffect(() => {
-    const read = () => setConnected(Boolean(getProject(projectId)?.game?.connected));
+    const read = () => {
+      const game = getProject(projectId)?.game;
+      setConnected(Boolean(game?.connected));
+      setMadeWith(game?.madeWith);
+    };
     read();
     return onProjectsChange(read);
   }, [projectId]);
@@ -35,6 +41,7 @@ export function ConnectGame({ projectId, onNew }: { projectId: string; onNew?: (
         {connecting?.phase === "running" ? <Progress state={connecting} />
           : connecting?.phase === "setup" ? <Setup state={connecting} />
           : connected && !connecting ? <Connected projectId={projectId} />
+          : madeWith && !connecting ? <Linked projectId={projectId} kind={madeWith as GameKind} />
           : <Choose projectId={projectId} error={connecting?.error} onNew={onNew} />}
       </div>
     </section>
@@ -82,7 +89,7 @@ function Choose({ projectId, error, onNew }: { projectId: string; error?: string
         )}
       </div>
       {can ? <p className="text-xs text-ink-faint">Or drag the folder here. Connecting doesn&apos;t change your game&apos;s files.</p>
-        : <p className="text-sm text-ink-dim">This browser can&apos;t open folders. Use the Mac app, Chrome or Edge, or load the sprite list from your game.</p>}
+        : <p className="text-sm text-ink-dim">This browser can&apos;t open folders. Use Chrome or Edge, or load the sprite list from your game.</p>}
       <HandshakeFile projectId={projectId} />
     </div>
   );
@@ -199,6 +206,29 @@ function Setup({ state }: { state: Connecting }) {
       )}
       {error && <p role="alert" className="text-sm text-amber-300">{error}</p>}
       <button type="button" onClick={cancelConnect} className={SECONDARY}>Choose a different folder</button>
+    </div>
+  );
+}
+
+/** A game from GitHub that Atelier can follow and read, but not put art in. */
+function Linked({ projectId, kind }: { projectId: string; kind: GameKind }) {
+  const [game, setGame] = useState(() => getProject(projectId)?.game);
+  useEffect(() => onProjectsChange(() => setGame(getProject(projectId)?.game)), [projectId]);
+  const [notes, setNotes] = useState<number | null>(null);
+  useEffect(() => { void gameNotes(projectId).then((n) => setNotes(n.length)); }, [projectId]);
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-lg font-semibold text-ink">{game?.repo?.split("/")[1] ?? "Your game"}</p>
+        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-[#6fd39a]">Linked</span>
+        <Link href={studioPath(projectId, "library")} className={cn(PRIMARY, "ml-auto")}>Open the Library</Link>
+      </div>
+      <ul className="mt-3 divide-y divide-panel-border border-y border-panel-border">
+        <Row ok={Boolean(game?.github)} label="GitHub"><GitHubRow projectId={projectId} repo={game?.repo} github={Boolean(game?.github)} startOpen={false} canSend={false} /></Row>
+        <Row ok={Boolean(notes)} label="Notes">{notes === null ? "Reading…" : notes ? `${notes} of the game's own documents, ready for your Game Guide` : "No documents found in the game"}</Row>
+        <Row ok={false} label="Sending art"><span className="text-ink-dim">By hand for now. This is {KIND_LABEL[kind] ?? KIND_LABEL.unknown}, and Atelier can only put art straight into Swift games. Open a sprite, choose Export to save a PNG, and add it to your game.</span></Row>
+      </ul>
+      <button type="button" onClick={() => setGameLink(projectId, null)} className={cn(SECONDARY, "mt-4")}>Choose a different game</button>
     </div>
   );
 }

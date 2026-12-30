@@ -1,10 +1,10 @@
 "use client";
 
-// A game's folder that the desktop app found or downloaded, wearing the same
+// A game's folder that the desktop app or this computer's helper found or downloaded, wearing the same
 // clothes as a folder the user picked. The page never sees a path: it names the
 // project and a place inside its folder, and the app does the reading and writing.
 
-import { desktop } from "@/core/desktop";
+import { bridge } from "./local-bridge";
 import { loadGameValue, saveGameValue } from "./persistence";
 
 type Dir = FileSystemDirectoryHandle;
@@ -13,8 +13,8 @@ const FOLDER_KEY = "folder:";
 const join = (at: string, name: string) => (at ? `${at}/${name}` : name);
 const missing = () => new DOMException("It isn't there.", "NotFoundError");
 const games = () => {
-  const app = desktop();
-  if (!app) throw new Error("This folder opens in the Mac app.");
+  const app = bridge();
+  if (!app) throw new Error("This folder only opens in Atelier on the computer it's on.");
   return app.games;
 };
 
@@ -75,7 +75,7 @@ class AppFolder {
 
 /** The whole game's folder, when the desktop app knows where it is. */
 export async function appGameFolder(projectId: string): Promise<Dir | null> {
-  const name = await desktop()?.games.known(projectId).catch(() => null);
+  const name = await bridge()?.games.known(projectId).catch(() => null);
   return name ? (new AppFolder(projectId, "", name) as unknown as Dir) : null;
 }
 
@@ -89,12 +89,15 @@ export async function loadFolder(projectId: string): Promise<Dir | null> {
   const kept = await loadGameValue<Dir | { app: string; at: string; name: string }>(FOLDER_KEY + projectId).catch(() => null);
   if (!kept) return null;
   if (!("app" in kept)) return kept;
-  return desktop() ? (new AppFolder(kept.app, kept.at, kept.name) as unknown as Dir) : null;
+  return bridge() ? (new AppFolder(kept.app, kept.at, kept.name) as unknown as Dir) : null;
 }
 
 /** Tell the desktop app which folder this project's game is in, so it can use Git and Xcode there. */
 export async function rememberFolder(projectId: string, dir: Dir, art: string): Promise<void> {
   // Asking about a folder is what tells the app where it is.
   await (dir as unknown as { queryPermission?: (d: { mode: "readwrite" }) => Promise<unknown> }).queryPermission?.({ mode: "readwrite" });
-  await desktop()?.games.remember(projectId, dir.name, art).catch(() => false);
+  const app = bridge();
+  // Only the desktop app can tell where a folder picked in the browser is.
+  if (app?.games.forget && !((dir as unknown) instanceof AppFolder)) await app.games.forget(projectId).catch(() => undefined);
+  else await app?.games.remember(projectId, dir.name, art).catch(() => false);
 }

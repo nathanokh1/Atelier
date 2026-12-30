@@ -88,12 +88,14 @@ test("the … menu renames, duplicates and removes, on Home and in the Studio", 
 });
 
 test("the … menu connects GitHub until it is connected, then opens it", async ({ page }) => {
+  // Stands in for this computer's helper, from before it could do this.
+  await page.route("http://127.0.0.1:*/health", (route) => route.fulfill({ json: { ok: true, token: "t" } }));
   const project = await create(page, "Brick Pop");
   await loadDemo(page);
   await page.goto("/home");
   await menu(page, "Brick Pop", "Connect GitHub");
   await page.waitForURL("**/studio/*?connect=github");
-  await expect(page.getByText("works in the Atelier Mac app")).toBeVisible();
+  await expect(page.getByText("Atelier's helper is still the one from before the last update.")).toBeVisible();
   // A repo's name found in the folder isn't a connection; choosing to connect is.
   await page.evaluate((id) => {
     const all = JSON.parse(localStorage.getItem("atelier-projects-v2") ?? "[]") as { id: string; game: Record<string, unknown> }[];

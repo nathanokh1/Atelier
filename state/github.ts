@@ -1,10 +1,12 @@
 "use client";
 
-// A project's GitHub connection. Only the desktop app can do this: it uses the
-// GitHub sign-in already on the computer, and this page never sees it.
+// A project's GitHub connection. The desktop app does this, or the helper
+// next to a browser copy. It uses the GitHub sign-in already on the computer,
+// and this page never sees it.
 
 import { create } from "zustand";
-import { desktop, type GitHubState, type GitHubStatus } from "@/core/desktop";
+import type { GitHubState, GitHubStatus } from "@/core/desktop";
+import { bridge } from "./local-bridge";
 import { appGameFolder } from "./app-folder";
 import { useGame } from "./game-store";
 import { getProject, setGameLink } from "./projects";
@@ -25,16 +27,16 @@ interface GitHubStore {
   check: (projectId: string) => Promise<GitHubState | null>;
   /** The user chose to connect this project's folder to GitHub. */
   connect: (projectId: string) => Promise<void>;
-  download: (projectId: string, repo: string) => Promise<void>;
+  download: (projectId: string, repo: string, parent?: string) => Promise<void>;
   getLatest: (projectId: string) => Promise<string>;
   send: (projectId: string) => Promise<string>;
 }
 
-export const hasGitHub = () => Boolean(desktop()?.github);
+export const hasGitHub = () => Boolean(bridge()?.github);
 
 export const useGitHub = create<GitHubStore>((set, get) => {
   const during = async <T,>(busy: Busy, otherwise: T, job: () => Promise<T>): Promise<T> => {
-    if (get().busy || !desktop()) return otherwise;
+    if (get().busy || !bridge()) return otherwise;
     set({ busy, message: null, line: "" });
     try {
       return await job();
@@ -47,7 +49,7 @@ export const useGitHub = create<GitHubStore>((set, get) => {
     return text;
   };
   const look = async (projectId: string) => {
-    const state = await desktop()!.github.check(projectId);
+    const state = await bridge()!.github.check(projectId);
     set({ games: { ...get().games, [projectId]: state } });
     return state;
   };
@@ -60,13 +62,13 @@ export const useGitHub = create<GitHubStore>((set, get) => {
     message: null,
 
     readStatus: async () => {
-      const status = (await desktop()?.github.status()) ?? null;
+      const status = (await bridge()?.github.status()) ?? null;
       set({ status });
       return status;
     },
 
     signIn: () => during("signing-in", false, async () => {
-      const app = desktop()!;
+      const app = bridge()!;
       const off = app.github.onCode((code) => set({ code }));
       try {
         const { ok, message } = await app.github.signIn();
@@ -86,11 +88,11 @@ export const useGitHub = create<GitHubStore>((set, get) => {
       else tell(projectId, false, state.message ?? "Atelier couldn't connect to GitHub.");
     }),
 
-    download: (projectId, repo) => during("downloading", undefined, async () => {
-      const app = desktop()!;
+    download: (projectId, repo, parent) => during("downloading", undefined, async () => {
+      const app = bridge()!;
       const off = app.github.onProgress((line) => set({ line }));
       try {
-        const got = await app.github.download(projectId, repo);
+        const got = await app.github.download(projectId, repo, parent);
         if (got.cancelled) return;
         if (!got.ok) return void tell(projectId, false, got.message);
         const root = await appGameFolder(projectId);
@@ -106,16 +108,17 @@ export const useGitHub = create<GitHubStore>((set, get) => {
     }),
 
     getLatest: (projectId) => during("getting", "GitHub is busy. Try again in a moment.", async () => {
-      const { ok, message } = await desktop()!.github.getLatest(projectId);
+      const { ok, message } = await bridge()!.github.getLatest(projectId);
       if (ok) {
-        if (useGame.getState().project?.id === projectId) await useGame.getState().checkHandshake();
+        const game = useGame.getState().project;
+        if (game?.id === projectId && game.game.connected) await useGame.getState().checkHandshake();
         await look(projectId);
       }
       return tell(projectId, ok, message);
     }),
 
     send: (projectId) => during("sending", "GitHub is busy. Try again in a moment.", async () => {
-      const { ok, message, url, cancelled } = await desktop()!.github.send(projectId);
+      const { ok, message, url, cancelled } = await bridge()!.github.send(projectId);
       return cancelled ? "Nothing was sent." : tell(projectId, ok, message, url);
     }),
   };

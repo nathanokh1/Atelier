@@ -1,6 +1,7 @@
 /** Connect your game: one folder, and Atelier works out the rest. */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { fakeDesktop } from "./fake-desktop";
 
 const DEMO = readFileSync("public/learn/demo-game/atelier-handshake.json", "utf8");
 
@@ -79,6 +80,27 @@ test("a Unity game is told the truth, and can go back", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Copy for Claude Code" })).toHaveCount(0);
   await page.getByRole("button", { name: "Choose a different folder" }).click();
   await expect(page.getByRole("button", { name: "Choose game folder" })).toBeVisible();
+});
+
+test("a Unity game from GitHub is linked, follows GitHub, and says art goes in by hand", async ({ page }) => {
+  await fakeDesktop(page, true);
+  await page.goto("/studio");
+  await page.getByLabel("New project name").fill("My Game");
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: /^From GitHub/ }).click();
+  await page.getByRole("button", { name: /^you\/brick-pop/ }).click();
+  await page.getByRole("button", { name: "Choose where to put it" }).click();
+  const card = page.getByRole("region", { name: "Your game" });
+  await expect(card.getByText("Linked", { exact: true })).toBeVisible();
+  await expect(card.getByText("1 of the game's own documents, ready")).toBeVisible();
+  await expect(card.getByText("This is a Unity game")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Send art to GitHub" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Get latest" }).click();
+  await expect(card.getByText("Your copy has the latest files.")).toBeVisible();
+  await page.reload();
+  await expect(card.getByText("Linked", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Choose a different game" }).click();
+  await expect(page.getByRole("button", { name: /^From GitHub/ })).toBeVisible();
 });
 
 test("a folder of games, or a broken file, says what is wrong and changes nothing", async ({ page }) => {
