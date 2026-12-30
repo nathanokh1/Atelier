@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import type { PixelImage } from "@/core/file-io/pixel-ops";
 import { cn } from "@/components/ui/cn";
 
-/** Draw RGBA pixels crisp at an integer scale on a checkerboard. */
+/** Draw RGBA pixels crisp at an integer scale on the near-black of an empty card. The editor canvas has the see-through squares. */
 export function PixelPreview({
   image,
   scale,
@@ -33,7 +33,7 @@ export function PixelPreview({
     <canvas
       ref={ref}
       title={title}
-      className={cn("checker rounded-sm", className)}
+      className={cn("rounded-sm bg-panel-sunken", className)}
       style={{ width: image.width * scale, height: image.height * scale, imageRendering: "pixelated" }}
     />
   );
