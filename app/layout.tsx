@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { DesktopMenu } from "@/components/DesktopMenu";
+import { PageMemory } from "@/components/PageMemory";
 import { AgentBridge } from "@/components/home/AgentBridge";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={inter.variable}>
       <body className="font-sans">
         {children}
+        <PageMemory />
         <AgentBridge />
         <DesktopMenu />
         <ServiceWorkerRegister />

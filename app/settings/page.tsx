@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import { PlaceNote } from "@/components/help/PlaceNote";
 import Link from "next/link";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { AskAtelier } from "@/components/assist/AskAtelier";
 import { UpdateButton } from "@/components/update/UpdateButton";
 import { desktop } from "@/core/desktop";
+import { ConnectedPlaces } from "@/components/home/ConnectedPlaces";
 import { ConnectionsPanel } from "@/components/home/ConnectionsPanel";
+import { pageBefore } from "@/state/last-page";
 import { addSpend, capStatus, loadAi, maskKey, saveAi, type AiSettings } from "@/components/home/ai-settings";
 
 export default function SettingsPage() {
@@ -15,10 +18,12 @@ export default function SettingsPage() {
   const [anthropicDraft, setAnthropicDraft] = useState("");
   const [openaiDraft, setOpenaiDraft] = useState("");
   const [message, setMessage] = useState("");
+  const [back, setBack] = useState({ href: "/home", label: "Home" });
   const [busy, setBusy] = useState<"anthropic" | "openai" | "">("");
 
   useEffect(() => {
     setSettings(loadAi());
+    setBack(pageBefore());
     if (new URLSearchParams(window.location.search).get("section") === "connections") setSection("connections");
   }, []);
 
@@ -65,8 +70,12 @@ export default function SettingsPage() {
   return (
     <div className="min-h-[100dvh] bg-panel-sunken text-ink">
       <header className="flex items-center gap-3 border-b border-panel-border bg-panel px-4 py-3">
-        <Link href="/home" className="font-semibold">Atelier</Link>
-        <span className="text-sm text-ink-faint">Settings</span>
+        <Link href={back.href} className="flex min-w-0 items-center gap-1.5 rounded-lg border border-panel-border px-3 py-1.5 text-sm hover:bg-panel-raised"><ArrowLeft size={15} className="shrink-0" /> <span className="truncate">Back to {back.label}</span></Link>
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 whitespace-nowrap text-sm text-ink-faint">
+          <Link href="/home" className="hover:text-ink">Home</Link><ChevronRight size={13} />
+          <span>Settings</span><ChevronRight size={13} />
+          <span aria-current="page" className="text-ink">{section === "ai" ? "AI providers" : "Connections"}</span>
+        </nav>
         <Link href={`/help/${section === "ai" ? "add-your-ai-key" : "connect-claude-code"}`} target="_blank" className="ml-auto text-sm text-ink-dim hover:text-ink">Help with this page</Link>
         <UpdateButton /><AskAtelier />
       </header>
@@ -152,7 +161,7 @@ export default function SettingsPage() {
               </section>
             </div>
           )}
-          {section === "connections" && <ConnectionsPanel />}
+          {section === "connections" && <><ConnectedPlaces ai={settings} onAi={() => setSection("ai")} /><ConnectionsPanel /></>}
         </main>
       </div>
     </div>
