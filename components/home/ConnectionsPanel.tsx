@@ -30,6 +30,7 @@ interface ReviewItem {
 }
 
 export function ConnectionsPanel() {
+  const [copied, setCopied] = useState("");
   const [running, setRunning] = useState(false);
   const [enabled, setEnabled] = useState(true);
   const [token, setToken] = useState("");
@@ -129,7 +130,7 @@ export function ConnectionsPanel() {
           ))}
         </div>
         <pre className="mt-3 overflow-auto rounded-lg bg-panel-sunken p-3 text-xs">{snippet}</pre>
-        <button type="button" className="mt-3 rounded border border-panel-border px-3 py-1 text-sm" onClick={() => void navigator.clipboard.writeText(snippet)}>Copy setup</button>
+        <button type="button" className="mt-3 rounded border border-panel-border px-3 py-1 text-sm" onClick={() => void navigator.clipboard.writeText(snippet).then(() => setCopied(snippet))}>{copied === snippet ? "Copied" : "Copy setup"}</button>
         <ul className="mt-4 space-y-1 text-sm text-ink-dim">
           <li>list_projects, get_library, plan_sprites, create_slots</li>
           <li>draft_sprite uses your key. write_pixels uses the agent’s own model.</li>

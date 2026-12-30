@@ -164,6 +164,7 @@ test("few levels, a dragged edge, a skin at one tier, and the list", async ({ pa
   await page.getByLabel("Highest level").fill("100");
   await page.getByLabel("Highest level").blur();
   const edge = page.getByRole("slider", { name: "T3 starts at level" });
+  await expect(edge).toHaveAttribute("aria-valuemax", "100"); // the bar has redrawn with the new end
   const bar = (await page.getByRole("group", { name: "Levels of Blast size" }).boundingBox())!;
   const from = (await edge.boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + 10);

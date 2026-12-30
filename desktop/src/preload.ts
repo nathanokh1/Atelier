@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { DesktopBridge } from "../../core/desktop";
+import type { DesktopBridge, MenuCommand } from "../../core/desktop";
 
 const listen = (channel: string) => (listener: (line: string) => void) => {
   const on = (_event: unknown, line: string) => listener(line);
@@ -10,6 +10,11 @@ const listen = (channel: string) => (listener: (line: string) => void) => {
 const bridge: DesktopBridge = {
   platform: process.platform,
   agentUrl: `http://127.0.0.1:${process.argv.find((a) => a.startsWith("--atelier-agent-port="))?.split("=")[1] ?? "4321"}`,
+  menu: {
+    on: (listener) => listen("menu:run")((command) => listener(command as MenuCommand)),
+    native: (command) => ipcRenderer.send("menu:native", command),
+    state: (page) => ipcRenderer.send("menu:state", page),
+  },
   keys: {
     // Read each time, so a second window sees a key saved in the first.
     load: () => ipcRenderer.sendSync("keys:load"),
@@ -31,6 +36,10 @@ const bridge: DesktopBridge = {
     write: (id, at, data) => ipcRenderer.invoke("games:write", id, at, data),
     mkdir: (id, at) => ipcRenderer.invoke("games:mkdir", id, at),
     remove: (id, at) => ipcRenderer.invoke("games:remove", id, at),
+  },
+  update: {
+    check: () => ipcRenderer.invoke("update:check"),
+    install: () => ipcRenderer.invoke("update:install"),
   },
   github: {
     status: () => ipcRenderer.invoke("github:status"),

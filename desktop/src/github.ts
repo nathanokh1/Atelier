@@ -8,7 +8,7 @@ import path from "node:path";
 import type { ChildProcess } from "node:child_process";
 import type { GitHubRepo, GitHubState, GitHubStatus, StepResult } from "../../core/desktop";
 import type { Game } from "./games";
-import { findTool, runTool, stopTool, type Ran, type RunOptions } from "./tools";
+import { findTool, gitTool, runTool, stopTool, type Ran, type RunOptions } from "./tools";
 
 const SEND_BRANCH = "atelier-art";
 const NET_MS = 90_000;
@@ -25,8 +25,10 @@ export class GitHub {
   /** git with the GitHub sign-in, for this one command. It never stops to ask for a password. */
   private git(dir: string | null, args: string[], o: RunOptions = {}): Promise<Ran> {
     const gh = this.gh();
-    const sign = gh ? ["-c", "credential.https://github.com.helper=", "-c", `credential.https://github.com.helper=!'${gh.replace(/'/g, "'\\''")}' auth git-credential`] : [];
-    return runTool("/usr/bin/git", [...(dir ? ["-C", dir] : []), ...sign, ...args], { ...o, env: { GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -o BatchMode=yes", LC_ALL: "C", ...o.env } });
+    // Git runs this in its own shell, which reads a backslash as something else.
+    const helper = gh?.replace(/\\/g, "/").replace(/'/g, "'\\''");
+    const sign = helper ? ["-c", "credential.https://github.com.helper=", "-c", `credential.https://github.com.helper=!'${helper}' auth git-credential`] : [];
+    return runTool(gitTool(), [...(dir ? ["-C", dir] : []), ...sign, ...args], { ...o, env: { GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -o BatchMode=yes", LC_ALL: "C", ...o.env } });
   }
 
   private async one<T>(job: () => Promise<T>, otherwise: T): Promise<T> {
@@ -54,7 +56,7 @@ export class GitHub {
       if (!gh) return { ok: false, message: "GitHub's tool isn't installed on this computer." };
       const { code } = await runTool(gh, ["auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--skip-ssh-key", "--web"], {
         timeoutMs: 15 * 60_000,
-        env: { GH_BROWSER: "/usr/bin/true", GH_PROMPT_DISABLED: "1" },
+        env: { GH_BROWSER: process.platform === "win32" ? "cmd.exe /c rem" : "/usr/bin/true", GH_PROMPT_DISABLED: "1" },
         started: (c) => { this.child = c; },
         onLine: (line) => { const found = /\b([A-Z0-9]{4}-[A-Z0-9]{4})\b/.exec(line)?.[1]; if (found) onCode(found); },
       });
@@ -170,8 +172,9 @@ export class GitHub {
     return this.one(async () => {
       const { root, art } = game;
       const repo = await this.repoIn(root);
-      if (!repo || !art) return { ok: false, message: "Connect this game to GitHub first." };
-      const folder = path.relative(root, art) || ".";
+      if (!repo) return { ok: false, message: "Connect this game to GitHub first." };
+      if (!art) return { ok: false, message: "Atelier can't put art in this game by itself yet, so there's nothing to send." };
+      const folder = path.relative(root, art).split(path.sep).join("/") || ".";
       const fetched = await this.git(root, ["fetch", "--quiet", "origin"], { timeoutMs: NET_MS });
       if (fetched.code !== 0) return { ok: false, message: this.why(fetched.err, "Atelier couldn't reach GitHub. Try again in a moment.") };
       const { ref } = await this.upstream(root);

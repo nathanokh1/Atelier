@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FromImage } from "@/components/home/FromImage";
 import { GenerateFlow } from "@/components/home/GenerateFlow";
 import type { SpriteProject } from "@/state/projects";
+import { SANDBOX_ID } from "@/state/studio";
 
 const SIZES = [8, 16, 32, 48, 64];
 export const CATEGORIES = ["Character", "Tile", "Item", "UI", "Effect"];
@@ -25,7 +26,7 @@ export function SpriteSetup({
 }) {
   const [tab, setTab] = useState<"blank" | "image" | "ai">("blank");
   const [name, setName] = useState("ball");
-  const [projectId, setProjectId] = useState(initialProjectId ?? projects[0]?.id ?? "");
+  const [projectId, setProjectId] = useState(initialProjectId ?? projects.find((p) => p.id !== SANDBOX_ID)?.id ?? SANDBOX_ID);
   const [category, setCategory] = useState("Item");
   const [width, setWidth] = useState(16);
   const [height, setHeight] = useState(8);
@@ -53,8 +54,8 @@ export function SpriteSetup({
               </label>
               <label className="text-xs text-ink-faint">Project
                 <select aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="mt-1 w-full rounded-lg border border-panel-border bg-panel-sunken px-3 py-2 text-sm text-ink">
-                  <option value="">Sandbox (no game)</option>
-                  {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  <option value={SANDBOX_ID}>Sandbox (no game)</option>
+                  {projects.filter((p) => p.id !== SANDBOX_ID).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </label>
               <fieldset>
@@ -77,7 +78,7 @@ export function SpriteSetup({
                 <input aria-label="Height" type="number" min={1} max={512} value={height} onChange={(e) => setHeight(Number(e.target.value) || 1)} className="w-24 rounded border border-panel-border bg-panel-sunken px-2 py-1 text-sm" />
               </div>
               <div className="flex justify-end">
-                <button type="button" className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={() => onCreate({ name: name || "sprite", width, height, category, projectId: projectId || undefined })}>Create sprite</button>
+                <button type="button" className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={() => onCreate({ name: name || "sprite", width, height, category, projectId })}>Create sprite</button>
               </div>
             </div>
           )}

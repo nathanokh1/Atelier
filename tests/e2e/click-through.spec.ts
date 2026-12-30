@@ -32,6 +32,9 @@ const EXCEPTIONS: { name: string | RegExp; reason: string }[] = [
   { name: /^Choose /, reason: "Link folder opens the OS folder picker (showDirectoryPicker), which a headless browser can't show. Seeded with a handshake file instead. The folder flow has its own tests in connect-game.spec.ts." },
   { name: /^Move (Sprite|Preview|Palette|Layers|Animator|Draft from a prompt)$/, reason: "A drag handle: a plain click has nothing to do. Dragging and its arrow keys are tested in panels.spec.ts." },
   { name: /^What is /, reason: "A hint: it opens as soon as you point at it, so the click has nothing left to do. Tested in assist.spec.ts." },
+  { name: "Update Atelier", reason: "Would update this very folder. Tested in update.spec.ts." },
+  { name: "GitHub", reason: "Leaves for github.com, which a test shouldn't depend on. Its address is checked below." },
+  { name: "Fit", reason: "A page that just opened is already fitted. Tested in photo-editor.spec.ts." },
   { name: "Reset to default", reason: "Already the default here. Tested in panels.spec.ts." },
 ];
 
@@ -46,7 +49,11 @@ const editor = (name: string) => (project: string) => `${project}/sprite/${encod
 
 /** `within` limits a page to its type-aware controls (NOK-310): the rest of the editor is covered by sprite-editor. */
 const PAGES: { name: string; path: (project: string) => string; parts?: number; within?: string }[] = [
+  { name: "landing", path: () => "/" },
   { name: "home", path: () => "/home", parts: 2 },
+  { name: "settings", path: () => "/settings" },
+  { name: "help", path: () => "/help" },
+  { name: "photo-editor", path: () => "/editor", parts: 3 },
   { name: "studio", path: () => "/studio" },
   { name: "overview", path: (p) => p, parts: 2 },
   { name: "library", path: (p) => `${p}/library`, parts: 3 },
@@ -63,6 +70,8 @@ const PAGES: { name: string; path: (project: string) => string; parts?: number; 
 
 /** A project with the game linked by its handshake, and one sprite open and Ready. Returns its path. */
 async function seed(page: Page): Promise<string> {
+  // A tooltip that closes on press changes the page, which would hide a button that does nothing.
+  await page.addInitScript(() => localStorage.setItem("cpe-settings", JSON.stringify({ state: { showTooltips: false }, version: 0 })));
   await page.goto("/studio");
   await page.getByLabel("New project name").fill("Clickthrough");
   await page.getByRole("button", { name: "Create" }).click();
@@ -137,6 +146,11 @@ for (const target of PAGES) {
   }
 }
 
+test("the landing page links to Atelier on GitHub", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/nathanokh1/Atelier");
+});
+
 // The one skipped Library action that changes state.
 test("a sprite archives and restores from the Library", async ({ page }) => {
   await open(page, `${await seed(page)}/library`);
@@ -154,6 +168,7 @@ async function open(page: Page, path: string) {
   await page.evaluate(() => { localStorage.removeItem("atelier-panels"); localStorage.removeItem("atelier-library-layout"); }).catch(() => undefined);
   await page.goto(path);
   await page.waitForLoadState("networkidle").catch(() => undefined);
+  if (path === "/editor") await expect(page.getByRole("button", { name: "Text layer" })).toBeEnabled({ timeout: 30_000 });
   await page.waitForTimeout(path.includes("/sprite/") ? 2500 : 600);
 }
 
@@ -240,7 +255,9 @@ async function clickAndJudge(page: Page, t: Target, spriteNames: string[]): Prom
     page.removeAllListeners("dialog");
     return "blocked";
   }
+  // Give a slow machine time: without a graphics card, a new layer takes over a second to show.
   await page.waitForTimeout(600);
+  for (let i = 0; i < 12 && !event && page.url() === url && (await snapshot(page).catch(() => "")) === before; i++) await page.waitForTimeout(200);
   page.off("download", onEvent);
   page.off("filechooser", onEvent);
   page.off("popup", onEvent);

@@ -5,7 +5,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { runTool } from "./tools";
+import { gitTool, runTool } from "./tools";
 
 export interface Game {
   /** The whole game: its Git folder when it has one. */
@@ -35,9 +35,15 @@ export class Games {
     writeFileSync(this.file, JSON.stringify(this.games));
   }
 
+  forget(id: string): void {
+    if (!Object.prototype.hasOwnProperty.call(this.games, id)) return;
+    delete this.games[id];
+    writeFileSync(this.file, JSON.stringify(this.games));
+  }
+
   /** The user gave the page this folder: note which game it belongs to. */
   async remember(id: string, dir: string, art: string): Promise<Game> {
-    const top = await runTool("/usr/bin/git", ["-C", dir, "rev-parse", "--show-toplevel"], { timeoutMs: 10_000 });
+    const top = await runTool(gitTool(), ["-C", dir, "rev-parse", "--show-toplevel"], { timeoutMs: 10_000 });
     const real = realpathSync(dir);
     const root = top.code === 0 && top.out.trim() ? realpathSync(top.out.trim()) : real;
     const game = { root, art: art ? inside(real, art) : real };
@@ -46,10 +52,13 @@ export class Games {
   }
 }
 
+/** Windows reads "C:", ".git." and "GIT~1" as other places than they look like. */
+const oddOnWindows = (part: string) => process.platform === "win32" && (/:|[. ]$/.test(part) || /~\d+$/.test(part));
+
 /** A path inside a folder, or an error. Links that lead out of it count as outside. */
 export function inside(root: string, rel: string): string {
   const parts = rel.split("/").filter(Boolean);
-  if (parts.some((p) => p === "." || p === ".." || /[\\\0]/.test(p))) throw new Error("That isn't in the game's folder.");
+  if (parts.some((p) => p === "." || p === ".." || /[\\\0]/.test(p) || oddOnWindows(p))) throw new Error("That isn't in the game's folder.");
   const base = realpathSync(root);
   const target = path.join(base, ...parts);
   let real = target;

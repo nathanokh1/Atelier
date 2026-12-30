@@ -99,6 +99,7 @@ export function CanvasViewport() {
       const engine = useEditor.getState().engine;
       if (!engine) return;
       engine.setSnapEnabled(useSettings.getState().snapToGuides);
+      engine.setPixelSnap(useSettings.getState().pixelSnap);
       (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
       const p = toCanvasPoint(e);
       engine.pointerDown({ canvasX: p.x, canvasY: p.y, shiftKey: e.shiftKey, altKey: e.altKey });

@@ -2,9 +2,13 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 
 /** What the Mac app gives a page, made up: a game on GitHub, already set up for Atelier. The real thing is tested in desktop/tests. */
-export async function fakeDesktop(page: Page) {
-  await page.addInitScript((demo) => {
+export async function fakeDesktop(page: Page, unity = false) {
+  await page.addInitScript(({ demo, unity }) => {
     const files: Record<string, string> = { ".git/config": "[remote \"origin\"]\n\turl = https://github.com/you/brick-pop.git\n", "App.xcodeproj/project.pbxproj": "x", "README.md": "Brick Pop is a brick breaker with a candy look.", "Art/Atelier/atelier-handshake.json": demo };
+    if (unity) {
+      for (const f of ["App.xcodeproj/project.pbxproj", "Art/Atelier/atelier-handshake.json"]) delete files[f];
+      Object.assign(files, { "Assets/a.txt": "x", "ProjectSettings/p.txt": "x" });
+    }
     let behind = 2;
     let keys = { anthropicKey: "", openaiKey: "" };
     const off = () => () => undefined;
@@ -45,5 +49,5 @@ export async function fakeDesktop(page: Page) {
       },
       preview: { available: async () => ({ ok: true, reason: "" }), start: async () => ({ ok: true, message: "App is running on iPhone 17." }), stop: () => undefined, onProgress: off },
     };
-  }, readFileSync("public/learn/demo-game/atelier-handshake.json", "utf8"));
+  }, { demo: readFileSync("public/learn/demo-game/atelier-handshake.json", "utf8"), unity });
 }

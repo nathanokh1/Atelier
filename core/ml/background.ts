@@ -54,7 +54,10 @@ let modulePromise: Promise<BgRemovalModule> | null = null;
 
 function loadBgRemoval(): Promise<BgRemovalModule> {
   if (!modulePromise) {
-    modulePromise = import(/* webpackIgnore: true */ BG_REMOVAL_ESM) as Promise<BgRemovalModule>;
+    modulePromise = (import(/* webpackIgnore: true */ BG_REMOVAL_ESM) as Promise<BgRemovalModule>).catch((error) => {
+      modulePromise = null; // so the next try downloads again
+      throw error;
+    });
   }
   return modulePromise;
 }

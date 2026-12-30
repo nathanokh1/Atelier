@@ -6,7 +6,7 @@ order: 4
 minutes: 4
 tags: github, repo, repository, download, clone, sync, get latest, branch, push, pull, git, atelier-art
 ---
-You need the Mac app. Atelier uses GitHub's own free tool, `gh`, and tells you where to get it if it's missing.
+You need Atelier on your own computer: the Mac app, or the local app on Windows or a Mac. The live site can't do this. Atelier uses GitHub's own free tool, `gh`, and tells you where to get it if it's missing.
 
 ## 1. Choose From GitHub
 
@@ -14,11 +14,15 @@ On a new project, click **From GitHub**. If you aren't signed in, click **Sign i
 
 ## 2. Pick your game
 
-Click it in the list, then **Choose where to put it**. It gets a folder of its own there.
+Click it in the list. In the Mac app, click **Choose where to put it**. In the local app, check **Folder to put it in**, then click **Put it here**. The game gets a folder of its own there. If it's already there, Atelier uses that copy.
 
 ![Picking a game from GitHub](/learn/shots/github-pick.jpg)
 
 Atelier downloads the game, finds its sprites and fills your Library. If the game has never met Atelier, it shows the [one-time setup](/help/connect-a-real-game).
+
+## Is it a Unity, Godot or Unreal game?
+
+Atelier downloads it, reads its notes for your [Game Guide](/help/game-guide) and tells you when GitHub has something new. It can't put art into the game by itself yet: open a sprite, choose **Export** to save a PNG, and add it to your game.
 
 ## Already have the folder?
 

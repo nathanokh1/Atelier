@@ -24,6 +24,8 @@ export interface GitHubStatus {
   installed: boolean;
   signedIn: boolean;
   login?: string;
+  /** Why GitHub can't be asked at all, in words for the user. */
+  problem?: string;
 }
 
 export interface GitHubRepo {
@@ -46,8 +48,19 @@ export interface GitHubState {
   message?: string;
 }
 
+export type EditCommand = "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll";
+export type MenuCommand = EditCommand | "deselect" | "new" | "open" | "import" | "save" | "export";
+
 export interface DesktopBridge {
   platform: string;
+  /** The app's menu bar. Missing in apps from before it worked on the art. */
+  menu?: {
+    on(listener: (command: MenuCommand) => void): () => void;
+    /** Do it the ordinary way, to the text on the page. */
+    native(command: EditCommand): void;
+    /** Which items make sense on the page on screen. */
+    state(page: { editing: boolean; photo: boolean }): void;
+  };
   /** The app's own agent server, apart from the one a browser copy uses. */
   agentUrl: string;
   /** Kept encrypted, with the encryption key in the system keychain. */
@@ -67,12 +80,20 @@ export interface DesktopBridge {
     known(projectId: string): Promise<string | null>;
     /** The page has just been given this folder: the app notes which project it's for. */
     remember(projectId: string, folderName: string, artFolder: string): Promise<boolean>;
+    /** The project now uses a folder only the browser can open. */
+    forget?(projectId: string): Promise<void>;
     list(projectId: string, at: string): Promise<{ name: string; folder: boolean }[]>;
     kind(projectId: string, at: string): Promise<"folder" | "file" | null>;
     read(projectId: string, at: string): Promise<{ data: Uint8Array; lastModified: number }>;
     write(projectId: string, at: string, data: string | Uint8Array): Promise<void>;
     mkdir(projectId: string, at: string): Promise<void>;
     remove(projectId: string, at: string): Promise<void>;
+  };
+  /** The app updating itself. Missing in apps from before it could. */
+  update?: {
+    check(): Promise<{ available: boolean; version?: string }>;
+    /** Closes and reopens the app when it works, so an answer means it didn't. */
+    install(): Promise<StepResult>;
   };
   github: {
     status(): Promise<GitHubStatus>;
@@ -81,8 +102,10 @@ export interface DesktopBridge {
     onCode(listener: (code: string) => void): () => void;
     stop(): void;
     repos(): Promise<{ repos: GitHubRepo[]; error?: string }>;
-    /** Asks where to put it, then downloads it. */
-    download(projectId: string, repo: string): Promise<StepResult & { cancelled?: boolean; folder?: string }>;
+    /** Where games usually go. Only where the page has to ask for the place itself. */
+    suggestFolder?(): Promise<string>;
+    /** Downloads it into `parent`, or asks where to put it. */
+    download(projectId: string, repo: string, parent?: string): Promise<StepResult & { cancelled?: boolean; folder?: string }>;
     onProgress(listener: (line: string) => void): () => void;
     check(projectId: string): Promise<GitHubState>;
     getLatest(projectId: string): Promise<StepResult>;
@@ -107,5 +130,5 @@ export function desktop(): DesktopBridge | undefined {
  * project lists, so the desktop app has its own.
  */
 export function agentUrl(): string {
-  return desktop()?.agentUrl ?? "http://127.0.0.1:4319";
+  return desktop()?.agentUrl ?? `http://127.0.0.1:${process.env.NEXT_PUBLIC_ATELIER_AGENT_PORT ?? 4319}`;
 }

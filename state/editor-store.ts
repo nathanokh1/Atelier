@@ -229,6 +229,9 @@ interface EditorState {
   zoom: number;
   docName: string;
   busy: string | null;
+  /** A short message in the top bar: why something did not happen. Goes away by itself. */
+  notice: string | null;
+  say: (text: string) => void;
   /** Whether the pen tool has a usable path, and whether it's closed. */
   penHasPath: boolean;
   penClosed: boolean;
@@ -244,7 +247,7 @@ interface EditorState {
   historyJump: (targetApplied: number) => void;
   copy: () => Promise<void>;
   cut: () => Promise<void>;
-  paste: () => void;
+  paste: () => Promise<void>;
   pasteFromSystem: () => Promise<void>;
   importFiles: (files: FileList | File[]) => Promise<void>;
   importFromUrl: (url: string) => Promise<void>;
@@ -366,6 +369,17 @@ interface EditorState {
 
   engine: EditorEngine | null;
 }
+
+/** The last copy was made in Atelier. Once the window loses focus, something newer may be on the computer's clipboard. */
+let copiedHere = false;
+let lastCopy: Promise<void> = Promise.resolve();
+function copying(job: Promise<boolean> | undefined): Promise<void> {
+  lastCopy = Promise.resolve(job).then((ok) => { if (ok) copiedHere = true; }, () => undefined);
+  return lastCopy;
+}
+if (typeof window !== "undefined") window.addEventListener("blur", () => { copiedHere = false; });
+
+const SMART_TOOL_FAILED = "That didn't work. The first use downloads a small model, so check your internet connection and try again.";
 
 function makeThumbnail(bitmap: unknown, size = 40): string | null {
   try {
@@ -561,6 +575,11 @@ export const useEditor = create<EditorState>((set, get) => {
   workspace: "photo",
   spriteReadout: null,
   busy: null,
+  notice: null,
+  say: (text) => {
+    set({ notice: text });
+    setTimeout(() => { if (get().notice === text) set({ notice: null }); }, 6000);
+  },
   engine: null,
 
   attachCanvas: async (canvas) => {
@@ -782,13 +801,17 @@ export const useEditor = create<EditorState>((set, get) => {
   historyJump: (targetApplied) => get().engine?.historyJumpTo(targetApplied),
 
   copy: async () => {
-    await get().engine?.copy();
+    await copying(get().engine?.copy());
   },
   cut: async () => {
-    await get().engine?.cut();
+    await copying(get().engine?.cut());
   },
-  paste: () => {
-    get().engine?.paste();
+  paste: async () => {
+    const engine = get().engine;
+    if (!engine) return;
+    await lastCopy; // a quick Paste right after Copy
+    if (copiedHere && engine.paste()) return;
+    if (!(await engine.pasteFromSystemClipboard()) && !engine.paste()) get().say("Nothing to paste yet. Copy a layer or an image first.");
   },
   pasteFromSystem: async () => {
     await get().engine?.pasteFromSystemClipboard();
@@ -803,6 +826,8 @@ export const useEditor = create<EditorState>((set, get) => {
       for (const file of Array.from(files)) {
         await engine.importFile(file, { fitCanvasToImage: fit });
       }
+    } catch {
+      get().say("That file isn't a picture Atelier can open. Use PNG, JPG or WebP.");
     } finally {
       set({ busy: null });
     }
@@ -870,7 +895,13 @@ export const useEditor = create<EditorState>((set, get) => {
       // Open the project in its own tab so existing work stays put.
       await get().newTab();
       const engine = get().engine;
-      if (engine) await engine.loadProjectFile(file);
+      const tab = get().activeDocId;
+      try {
+        if (engine) await engine.loadProjectFile(file);
+      } catch {
+        if (tab) await get().closeTab(tab);
+        get().say("That isn't an Atelier project file.");
+      }
       get().refresh();
     } finally {
       set({ busy: null });
@@ -982,7 +1013,8 @@ export const useEditor = create<EditorState>((set, get) => {
     try {
       await engine.removeLayerBackground(id);
     } catch (e) {
-      console.error("Background removal failed", e);
+      console.warn("Background removal failed", e);
+      get().say(SMART_TOOL_FAILED);
     } finally {
       set({ busy: null });
       get().refresh();
@@ -994,9 +1026,10 @@ export const useEditor = create<EditorState>((set, get) => {
     if (!engine || !id) return;
     set({ busy: "Selecting subject…" });
     try {
-      await engine.selectSubject(id);
+      if (!(await engine.selectSubject(id))) get().say("No subject found in this layer.");
     } catch (e) {
-      console.error("Select subject failed", e);
+      console.warn("Select subject failed", e);
+      get().say(SMART_TOOL_FAILED);
     } finally {
       set({ busy: null });
       get().refresh();
@@ -1046,17 +1079,17 @@ export const useEditor = create<EditorState>((set, get) => {
     get().refresh();
   },
   deleteSelectionContents: async () => {
-    await get().engine?.deleteSelectionContents();
+    if (!(await get().engine?.deleteSelectionContents())) get().say("Select something first, with Select, Lasso or the Magic wand.");
     get().refresh();
   },
   fillSelection: async (color) => {
-    await get().engine?.fillSelection(color);
+    if (!(await get().engine?.fillSelection(color))) get().say("Select something first, with Select, Lasso or the Magic wand.");
     get().refresh();
   },
 
   maskEditLayerId: null,
   addLayerMask: async (mode = "reveal") => {
-    await get().engine?.addLayerMask(mode);
+    if (!(await get().engine?.addLayerMask(mode)) && mode === "selection") get().say("Select something first, with Select, Lasso or the Magic wand.");
     get().refresh();
   },
   removeLayerMask: () => {

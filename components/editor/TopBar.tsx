@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Download,
   FilePlus,
@@ -15,6 +16,8 @@ import {
   Undo2,
 } from "lucide-react";
 import { useEditor } from "@/state/editor-store";
+import { shortcut } from "@/core/shortcut";
+import { desktop } from "@/core/desktop";
 import { IconButton } from "@/components/ui/IconButton";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { cn } from "@/components/ui/cn";
@@ -22,6 +25,7 @@ import { NewDocumentDialog } from "./NewDocumentDialog";
 import { ExportDialog } from "./ExportDialog";
 import { HistoryPanel } from "./HistoryPanel";
 import { useGame } from "@/state/game-store";
+import { UpdateButton } from "@/components/update/UpdateButton";
 import { StudioSwitch } from "@/components/studio/StudioSwitch";
 
 /**
@@ -48,19 +52,27 @@ export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: 
   const [newDocOpen, setNewDocOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const gameMessage = useGame((s) => s.exportMessage);
-  const [newDocKind, setNewDocKind] = useState<"photo" | "sprite">("photo");
+  const notice = useEditor((s) => s.notice);
+  const router = useRouter();
+  const openFile = async (file: File) => {
+    await openProject(file);
+    // A photo opened from the Sprite editor belongs in the photo editor. (The other way round is EditorShell's.)
+    if (!photo && useEditor.getState().documentKind === "photo") router.push("/editor");
+  };
   useEffect(() => {
     const open = () => setExportOpen(true);
-    const openNew = (e: Event) => {
-      const kind = (e as CustomEvent<"photo" | "sprite">).detail;
-      setNewDocKind(kind === "sprite" ? "sprite" : "photo");
-      setNewDocOpen(true);
-    };
+    const openNew = () => setNewDocOpen(true);
+    const pickImage = () => importRef.current?.click();
+    const pickProject = () => openRef.current?.click();
     window.addEventListener("atelier:open-export", open);
     window.addEventListener("atelier:new-document", openNew);
+    window.addEventListener("atelier:import-image", pickImage);
+    window.addEventListener("atelier:open-project", pickProject);
     return () => {
       window.removeEventListener("atelier:open-export", open);
       window.removeEventListener("atelier:new-document", openNew);
+      window.removeEventListener("atelier:import-image", pickImage);
+      window.removeEventListener("atelier:open-project", pickProject);
     };
   }, []);
 
@@ -100,7 +112,7 @@ export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: 
         accept=".cpe,.atelier,application/zip"
         hidden
         onChange={(e) => {
-          if (e.target.files?.[0]) void openProject(e.target.files[0]);
+          if (e.target.files?.[0]) void openFile(e.target.files[0]);
           e.target.value = "";
         }}
       />
@@ -111,12 +123,9 @@ export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: 
         icon={<FilePlus size={18} />}
         label="New document"
         description="Start a fresh document with a custom size and background."
-        shortcut="Ctrl+N"
+        shortcut={shortcut(desktop() ? "mod+N" : "alt+N")}
         tooltipSide="bottom"
-        onClick={() => {
-          setNewDocKind("photo");
-          setNewDocOpen(true);
-        }}
+        onClick={() => setNewDocOpen(true)}
       />
       <IconButton
         icon={<FileUp size={18} />}
@@ -139,7 +148,7 @@ export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: 
         icon={<Save size={18} />}
         label="Save project"
         description="Save your work as a .atelier file you can reopen later with all layers intact."
-        shortcut="Ctrl+S"
+        shortcut={shortcut("mod+S")}
         tooltipSide="bottom"
         onClick={() => void saveProject()}
       />
@@ -148,7 +157,7 @@ export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: 
         icon={<Download size={18} />}
         label="Export"
         description="Export a flattened image or each layer separately, with background and size options."
-        shortcut="Ctrl+E"
+        shortcut={shortcut("mod+E")}
         tooltipSide="bottom"
         active={exportOpen}
         onClick={() => setExportOpen(true)}
@@ -160,7 +169,7 @@ export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: 
         icon={<Undo2 size={18} />}
         label="Undo"
         description="Step backward through your edit history."
-        shortcut="Ctrl+Z"
+        shortcut={shortcut("mod+Z")}
         tooltipSide="bottom"
         disabled={!canUndo}
         onClick={undo}
@@ -169,7 +178,7 @@ export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: 
         icon={<Redo2 size={18} />}
         label="Redo"
         description="Step forward again after undoing."
-        shortcut="Ctrl+Y"
+        shortcut={shortcut("mod+Y")}
         tooltipSide="bottom"
         disabled={!canRedo}
         onClick={redo}
@@ -192,6 +201,8 @@ export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: 
             {gameMessage}
           </button>
         )}
+        {photo && <UpdateButton />}
+        {notice && !busy && <span role="status" className="animate-fade-in rounded-full border border-amber-500/30 bg-panel-raised px-3 py-1 text-xs text-amber-200">{notice}</span>}
         {photo && <StudioSwitch current="photo" />}
         {busy && (
           <span className="animate-fade-in rounded-full border border-panel-border bg-panel-raised px-3 py-1 text-xs text-ink-dim">
@@ -213,7 +224,7 @@ export function TopBar({ onOpenSettings, variant = "photo" }: { onOpenSettings: 
         />
       </div>
 
-      <NewDocumentDialog open={newDocOpen} initialKind={newDocKind} onClose={() => setNewDocOpen(false)} />
+      <NewDocumentDialog open={newDocOpen} onClose={() => setNewDocOpen(false)} />
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
     </header>
   );

@@ -23,6 +23,8 @@ export interface GameLink {
   exportOnSave: boolean;
   /** True once a handshake has been read for this project. */
   connected: boolean;
+  /** What the game is made with, when it's linked without a sprite list: Atelier knows its folder but can't put art in it. */
+  madeWith?: string;
   /** "owner/name" on GitHub, when the linked folder is a repo. */
   repo?: string;
   /** The user connected this project to GitHub, so Atelier may check it for changes. */

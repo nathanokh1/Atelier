@@ -7,13 +7,13 @@ import { Gamepad2, Image as ImageIcon, LayoutGrid, Sparkles } from "lucide-react
 import { loadSession, SessionRecord } from "@/state/persistence";
 import { setHomeIntent, type HomeIntent } from "@/state/home-intent";
 import { RecentCard } from "@/components/home/RecentCard";
-import { SpriteSetup } from "@/components/home/SpriteSetup";
 import { ConnectionStatus, FolderStatus, ProjectLinkDialog } from "@/components/home/ProjectLink";
 import { AskAtelier } from "@/components/assist/AskAtelier";
+import { UpdateButton } from "@/components/update/UpdateButton";
 import { ProjectMenu } from "@/components/studio/ProjectMenu";
 import { Loading } from "@/components/ui/Loading";
 import { SpriteProject, createGameProject, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange } from "@/state/projects";
-import { createStudioSprite, studioPath } from "@/state/studio";
+import { NEW_SPRITE_PATH, studioPath } from "@/state/studio";
 
 
 export default function StudioHomePage() {
@@ -21,7 +21,6 @@ export default function StudioHomePage() {
   const [recent, setRecent] = useState<SessionRecord | null>(null);
   const [projects, setProjects] = useState<SpriteProject[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [spriteOpen, setSpriteOpen] = useState(false);
   const [gameOpen, setGameOpen] = useState(false);
   const [linkId, setLinkId] = useState<string | null>(null);
   const openRef = useRef<HTMLInputElement>(null);
@@ -46,7 +45,7 @@ export default function StudioHomePage() {
     <div className="min-h-[100dvh] bg-panel-sunken text-ink">
       <header className="flex items-center gap-3 border-b border-panel-border bg-panel px-6 py-3">
         <Link href="/" className="font-semibold">Atelier</Link>
-        <span className="ml-auto"><AskAtelier /></span>
+        <span className="ml-auto flex items-center gap-3"><UpdateButton /><AskAtelier /></span>
         <Link href="/studio" className="text-sm text-ink-dim">Sprite Studio</Link>
         <Link href="/settings" className="text-sm text-ink-dim">Settings</Link>
         <input
@@ -67,9 +66,9 @@ export default function StudioHomePage() {
         <section>
           <h1 className="text-3xl font-bold tracking-tight">What are you making?</h1>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <Choice title="Photo" body="Edit photos with layers, masks, retouch and adjustments." foot="Opens the Photo workspace" onClick={() => open({ kind: "new", mode: "photo" })} icon={<ImageIcon size={22} />} />
-            <Choice title="Design" body="Posters, social posts and graphics from size presets." foot="Opens the Photo workspace" onClick={() => open({ kind: "new", mode: "photo" })} icon={<LayoutGrid size={22} />} />
-            <Choice title="Sprite" body="Pixel art and animation for games, saved to a game Project." foot="Opens Sprite setup, then the Sprite Studio" onClick={() => setSpriteOpen(true)} icon={<Sparkles size={22} />} accent />
+            <Choice title="Photo" body="Edit photos with layers, masks, retouch and adjustments." foot="Opens the Photo workspace" onClick={() => open({ kind: "new" })} icon={<ImageIcon size={22} />} />
+            <Choice title="Design" body="Posters, social posts and graphics from size presets." foot="Opens the Photo workspace" onClick={() => open({ kind: "new" })} icon={<LayoutGrid size={22} />} />
+            <Choice title="Sprite" body="Pixel art and animation for games, saved to a game Project." foot="Opens the Sprite Studio" onClick={() => router.push(NEW_SPRITE_PATH)} icon={<Sparkles size={22} />} accent />
           </div>
         </section>
         <section>
@@ -130,22 +129,6 @@ export default function StudioHomePage() {
           project={projects.find((project) => project.id === linkId)!}
           onClose={() => setLinkId(null)}
           onSaved={() => setProjects(loadProjects())}
-        />
-      )}
-      {spriteOpen && (
-        <SpriteSetup
-          projects={projects}
-          onClose={() => setSpriteOpen(false)}
-          onCreate={(draft) => {
-            // Every sprite lives in a project; no project means Sandbox (NOK-391).
-            const made = createStudioSprite(draft);
-            setSpriteOpen(false);
-            router.push(studioPath(made.projectId, "sprite", made.slot.name));
-          }}
-          onSaved={() => {
-            setProjects(loadProjects());
-            setSpriteOpen(false);
-          }}
         />
       )}
     </div>

@@ -22,6 +22,9 @@ import { gridImage, slotSpec, type HandshakeSprite } from "@/core/game";
 
 export const SANDBOX_ID = "sandbox";
 
+/** Where every "make a sprite" button goes: the Sprite Studio, with New Sprite open. */
+export const NEW_SPRITE_PATH = "/studio?new=sprite";
+
 /** The project for sprites that belong to no game. Created the first time it's needed. */
 export function ensureSandbox(): SpriteProject {
   const existing = getProject(SANDBOX_ID);

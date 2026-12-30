@@ -5,14 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FolderInput, Gamepad2, Plus } from "lucide-react";
 import { createGameProject, ensureProjectsMigrated, formatTarget, loadProjects, onProjectsChange, type SpriteProject } from "@/state/projects";
-import { ensureSandbox, studioPath } from "@/state/studio";
+import { createStudioSprite, ensureSandbox, studioPath } from "@/state/studio";
 import { PROJECT_FILE_EXT, projectFromFile } from "@/state/project-actions";
 import { ProjectMenu } from "@/components/studio/ProjectMenu";
 import { Loading } from "@/components/ui/Loading";
 import { AskAtelier } from "@/components/assist/AskAtelier";
+import { UpdateButton } from "@/components/update/UpdateButton";
+import { SpriteSetup } from "@/components/home/SpriteSetup";
 import { StudioSwitch } from "@/components/studio/StudioSwitch";
 
-/** Sprite Studio front door: pick a project or start one. ?connect=1 starts one to link a game. */
+/** Sprite Studio front door: pick a project or start one. ?connect=1 starts one to link a game, ?new=sprite opens New Sprite. */
 export default function StudioIndexPage() {
   const router = useRouter();
   const [projects, setProjects] = useState<SpriteProject[] | null>(null);
@@ -21,11 +23,15 @@ export default function StudioIndexPage() {
   const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [connect, setConnect] = useState(false);
+  const [newSprite, setNewSprite] = useState(false);
   useEffect(() => {
-    setConnect(new URLSearchParams(window.location.search).get("connect") === "1");
+    const params = new URLSearchParams(window.location.search);
+    setConnect(params.get("connect") === "1");
     void ensureProjectsMigrated().then(() => {
       ensureSandbox();
       setProjects(loadProjects());
+      // Once the projects are in, so the dialog can offer them.
+      if (params.get("new") === "sprite") setNewSprite(true);
     });
     return onProjectsChange(() => setProjects(loadProjects()));
   }, []);
@@ -33,6 +39,11 @@ export default function StudioIndexPage() {
     const project = createGameProject({ name: name.trim() || "New game", palette: [], slots: [], game: null, setup: 0 });
     // A new project lands on its setup steps.
     router.push(studioPath(project.id));
+  };
+  /** Closed: a reload or Back shouldn't open it again. */
+  const closeNewSprite = () => {
+    setNewSprite(false);
+    router.replace("/studio");
   };
   const openFile = async (picked: File) => {
     setOpening(true);
@@ -49,11 +60,14 @@ export default function StudioIndexPage() {
       <header className="flex h-12 items-center gap-3 border-b border-panel-border bg-panel px-4">
         <Link href="/home" className="font-semibold">Atelier</Link>
         <span className="text-sm text-ink-faint">Sprite Studio</span>
-        <div className="ml-auto flex items-center gap-3"><AskAtelier /><StudioSwitch current="studio" /></div>
+        <div className="ml-auto flex items-center gap-3"><UpdateButton /><AskAtelier /><StudioSwitch current="studio" /></div>
         <Link href="/settings" className="text-sm text-ink-dim hover:text-ink">Settings</Link>
       </header>
       <main className="mx-auto max-w-3xl px-6 py-10">
-        <h1 className="text-2xl font-bold">{connect ? "Connect a game" : "Pick a project"}</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold">{connect ? "Connect a game" : "Pick a project"}</h1>
+          {!connect && <button type="button" disabled={!projects} onClick={() => setNewSprite(true)} className="ml-auto flex items-center gap-1 rounded-lg bg-[#ffb38a] px-4 py-2 text-sm font-semibold text-black disabled:opacity-40"><Plus size={14} /> New sprite</button>}
+        </div>
         <p className="mt-1 text-sm text-ink-dim">
           {connect ? "Choose the project the game belongs to, or start a new one. Its Overview page walks you through linking the folder." : "Every sprite lives in a project. Sprites with no game go in Sandbox."}
         </p>
@@ -84,6 +98,18 @@ export default function StudioIndexPage() {
           <input ref={file} type="file" aria-label="Project file" accept={PROJECT_FILE_EXT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void openFile(f); }} />
         </div>
       </main>
+      {newSprite && (
+        <SpriteSetup
+          projects={projects ?? []}
+          onClose={closeNewSprite}
+          onCreate={(draft) => {
+            // Every sprite lives in a project; no project means Sandbox (NOK-391).
+            const made = createStudioSprite(draft);
+            router.push(studioPath(made.projectId, "sprite", made.slot.name));
+          }}
+          onSaved={closeNewSprite}
+        />
+      )}
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   quantize,
   sharedBy,
 } from "@/core/game";
+import { useShortcut } from "@/components/ui/Keys";
 import { PanelSection } from "@/components/studio/PanelSection";
 import { useEditor } from "@/state/editor-store";
 import { useGame } from "@/state/game-store";
@@ -26,6 +27,7 @@ import { Guide, countSprites, moveGuide, showState, sliceOf, useOpenShared } fro
 import { useGraphTick } from "./useGraphTick";
 
 export function GameSpritePanel() {
+  const sendKeys = useShortcut("mod+E");
   const engine = useEditor((s) => s.engine);
   const applied = useEditor((s) => s.historyApplied);
   const tick = useGraphTick(engine);
@@ -88,7 +90,7 @@ export function GameSpritePanel() {
         {spec.type === "frames" && <FramesEditor engine={engine} version={`${tick}:${applied}`} />}
         {spec.type === "fixed" && <FixedPreview engine={engine} />}
       </div>
-      <p className="mt-auto px-4 py-3 text-[11px] text-ink-faint">{SLOT_STATUS_LABEL[slot?.status ?? "in-progress"]} · ⌘E sends Ready sprites to the game.</p>
+      <p className="mt-auto px-4 py-3 text-[11px] text-ink-faint">{SLOT_STATUS_LABEL[slot?.status ?? "in-progress"]} · {sendKeys} sends Ready sprites to the game.</p>
     </div>
     </PanelSection>
   );
@@ -122,10 +124,11 @@ function NineSliceEditor({ engine, spec, onChange }: { engine: EditorEngine; spe
     if (!drag.current || !box.current) return;
     const r = box.current.getBoundingClientRect();
     const vertical = drag.current === "left" || drag.current === "right";
-    setDraft(moveGuide(slice, drag.current, (vertical ? e.clientX - r.left : e.clientY - r.top) / scale, img));
+    setDraft(moveGuide(useSliceDraft.getState().slice ?? sliceOf(spec), drag.current, (vertical ? e.clientX - r.left : e.clientY - r.top) / scale, img));
   };
   const end = () => {
-    if (drag.current && draft) onChange({ ...spec, slice: draft }, "Move slice guide");
+    const last = useSliceDraft.getState().slice; // not `draft`: a quick drag lets go before the last move is drawn
+    if (drag.current && last) onChange({ ...spec, slice: last }, "Move slice guide");
     drag.current = null;
     setDraft(null);
   };

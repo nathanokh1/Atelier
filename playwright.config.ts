@@ -28,6 +28,8 @@ export default defineConfig({
   webServer: {
     command: `npx next dev -p ${port}`,
     url: `http://localhost:${port}/home`,
+    // Its agent server goes on a port no page asks: one that every test shares would mix their projects.
+    env: { ATELIER_UPDATES: "off", ATELIER_AGENT_PORT: "4997" },
     reuseExistingServer: true,
     timeout: 240_000,
   },

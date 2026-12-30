@@ -24,6 +24,7 @@ import {
   writePixels,
   type AgentKeys,
 } from "./store";
+import { answer, mayAsk, stopLocal } from "./local";
 
 const PORT = Number(process.env.ATELIER_AGENT_PORT ?? 4319);
 
@@ -193,6 +194,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const state = readState();
     send(res, 200, {
       ok: true,
+      // GitHub and game folders work through this helper. `pid` lets an update replace it.
+      local: true,
+      pid: process.pid,
       enabled: state.enabled,
       token: readToken(),
       permissions: state.permissions,
@@ -227,6 +231,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     send(res, item ? 200 : 404, { item: item ?? null }, origin);
     return;
   }
+  if (url.pathname.startsWith("/local/") && req.method === "POST") {
+    if (!mayAsk(req, url)) {
+      send(res, 401, { error: "Only Atelier on this computer can do this." }, origin);
+      return;
+    }
+    await answer(url.pathname.slice("/local/".length), JSON.parse(await readBody(req)) as Record<string, unknown>, res, { "access-control-allow-origin": allowOrigin(origin) });
+    return;
+  }
   if (url.pathname === "/mcp") {
     const header = typeof req.headers.authorization === "string" ? req.headers.authorization : undefined;
     if (!bearerOk(header, url)) {
@@ -249,6 +261,8 @@ const server = createServer((req, res) => {
     if (!res.headersSent) send(res, 400, { error: "The request could not be read." }, req.headers.origin);
   });
 });
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { stopLocal(); process.exit(0); });
 
 server.on("error", (error: NodeJS.ErrnoException) => {
   if (error.code === "EADDRINUSE") process.exit(0);

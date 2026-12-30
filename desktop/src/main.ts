@@ -10,11 +10,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import path from "node:path";
 import { app, BrowserWindow, Menu, dialog, ipcMain, safeStorage, screen, session, shell, utilityProcess, type IpcMainEvent, type MenuItemConstructorOptions, type UtilityProcess } from "electron";
+import type { EditCommand, MenuCommand } from "../../core/desktop";
 import { ClaudeSetup, findClaude } from "./claude-setup";
 import { Games, gameFiles, type Game } from "./games";
 import { GitHub, validRepo } from "./github";
 import { KeyStore } from "./keys";
 import { LivePreview } from "./preview";
+import { Updater } from "./update";
 
 const PORT = Number(process.env.ATELIER_PORT ?? 4320);
 /** Not 4319: a browser copy on the same agent server would mix its projects into the app's. */
@@ -142,6 +144,15 @@ function go(to: string): void {
 
 function buildMenu(): void {
   const mac = process.platform === "darwin";
+  // The page does the work, since only it knows whether that's text or art. It also has the keys:
+  // the menu only gets a key the page didn't use, and off a Mac it just shows them.
+  const item = (command: MenuCommand, label: string, accelerator?: string): MenuItemConstructorOptions => ({
+    id: command,
+    label,
+    accelerator,
+    registerAccelerator: mac,
+    click: () => BrowserWindow.getFocusedWindow()?.webContents.send("menu:run", command),
+  });
   const settings: MenuItemConstructorOptions = { label: "Settings…", accelerator: "CmdOrCtrl+,", click: () => go("/settings") };
   const template: MenuItemConstructorOptions[] = [
     ...(mac ? [{ label: "Atelier", submenu: [{ role: "about" }, { type: "separator" }, settings, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit" }] } as MenuItemConstructorOptions] : []),
@@ -149,14 +160,56 @@ function buildMenu(): void {
       { label: "Home", accelerator: "CmdOrCtrl+Shift+H", click: () => go("/home") },
       { label: "Sprite Studio", click: () => go("/studio") },
       { type: "separator" },
+      { ...item("new", "New Photo…", "CmdOrCtrl+N"), registerAccelerator: true },
+      { label: "New Sprite…", accelerator: "CmdOrCtrl+Shift+N", click: () => go("/studio?new=sprite") },
+      { type: "separator" },
+      item("open", "Open Project…"),
+      item("import", "Import Image…"),
+      item("save", "Save Project", "CmdOrCtrl+S"),
+      item("export", "Export…", "CmdOrCtrl+E"),
+      { type: "separator" },
       ...(mac ? [{ role: "close" } as MenuItemConstructorOptions] : [settings, { role: "quit" } as MenuItemConstructorOptions]),
     ] },
-    { role: "editMenu" },
+    { label: "Edit", submenu: [
+      item("undo", "Undo", "CmdOrCtrl+Z"),
+      item("redo", "Redo", mac ? "Cmd+Shift+Z" : "Ctrl+Y"),
+      { type: "separator" },
+      item("cut", "Cut", "CmdOrCtrl+X"),
+      item("copy", "Copy", "CmdOrCtrl+C"),
+      item("paste", "Paste", "CmdOrCtrl+V"),
+      { type: "separator" },
+      item("selectAll", "Select All", "CmdOrCtrl+A"),
+      item("deselect", "Deselect", "CmdOrCtrl+D"),
+    ] },
     { role: "viewMenu" },
     { role: "windowMenu" },
     { role: "help", submenu: [{ label: "Learning Center", click: () => go("/help") }, { label: "Keyboard Shortcuts", click: () => go("/help/shortcuts") }] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  showMenuFor({ editing: false, photo: false });
+}
+
+/** Items that need an editor open are gray everywhere else. */
+function showMenuFor(page: { editing: boolean; photo: boolean }): void {
+  const menu = Menu.getApplicationMenu();
+  for (const id of ["open", "save", "export", "deselect"]) menu!.getMenuItemById(id)!.enabled = page.editing;
+  menu!.getMenuItemById("import")!.enabled = page.photo;
+}
+
+function wireMenu(): void {
+  const pages = new Map<number, { editing: boolean; photo: boolean }>();
+  ipcMain.on("menu:state", (event, page: { editing?: unknown; photo?: unknown }) => {
+    if (!isOurs(event.senderFrame?.url ?? "")) return;
+    const id = event.sender.id;
+    if (!pages.has(id)) event.sender.once("destroyed", () => pages.delete(id));
+    pages.set(id, { editing: page?.editing === true, photo: page?.photo === true });
+    if (event.sender.isFocused() || BrowserWindow.getAllWindows().length === 1) showMenuFor(pages.get(id)!);
+  });
+  app.on("browser-window-focus", (_event, win) => showMenuFor(pages.get(win.webContents.id) ?? { editing: false, photo: false }));
+  const native = new Set<EditCommand>(["undo", "redo", "cut", "copy", "paste", "selectAll"]);
+  ipcMain.on("menu:native", (event, command: EditCommand) => {
+    if (isOurs(event.senderFrame?.url ?? "") && native.has(command)) event.sender[command]();
+  });
 }
 
 function wireKeys(): void {
@@ -293,6 +346,12 @@ function wireSetup(): void {
   ipcMain.on("setup:stop", (event) => { if (trusted(event)) setup.stop(); });
 }
 
+function wireUpdate(): void {
+  const updater = new Updater(data("updates"), app.isPackaged && process.platform === "darwin");
+  ipcMain.handle("update:check", (event) => (trusted(event) ? updater.check() : { available: false }));
+  ipcMain.handle("update:install", (event) => (trusted(event) ? updater.install() : { ok: false, message: "" }));
+}
+
 function wirePermissions(): void {
   const allowed = new Set(["fileSystem", "clipboard-read", "clipboard-sanitized-write", "fullscreen", "persistent-storage"]);
   session.defaultSession.setPermissionRequestHandler((contents, permission, done) => done(allowed.has(permission) && isOurs(contents.getURL())));
@@ -324,6 +383,8 @@ if (!app.requestSingleInstanceLock()) {
     wireKeys();
     wireSetup();
     wireGames();
+    wireUpdate();
+    wireMenu();
     wirePermissions();
     buildMenu();
     try {
