@@ -13,6 +13,7 @@ They're the same Atelier in three places. Each keeps its own keys and projects, 
 | Open it | From Applications | `localhost:3000` | `creativephotoeditor.vercel.app` |
 | Works when | Always | You've started it in a terminal | Always |
 | Version | The one you last installed | The code in your Atelier folder | The latest version merged to `main` |
+| Update it | Press **Update Atelier** at the top | Press **Update Atelier** at the top | Press **Update Atelier** at the top, or reload |
 | Your key | Encrypted, and kept through updates | Kept for that address and browser | Kept for that address and browser |
 | AI drawing with your key | Yes | Yes | Yes |
 | Who pays for it | Your Anthropic or OpenAI account | Your Anthropic or OpenAI account | Your Anthropic or OpenAI account |
@@ -28,6 +29,12 @@ Claude Code talks to a small helper that runs on your computer, and the helper o
 ## Which one am I on?
 
 In a browser, **Settings** says so under **Where your key is kept**. The Mac app has its own window and icon.
+
+## How do I update?
+
+An **Update Atelier** button shows at the top of every page when there's a newer version. If it isn't there, you're up to date.
+
+The local app closes while it updates, for a minute or two, and the page comes back by itself. Files you've changed in your Atelier folder are left alone. If the update needs to change one of them, it stops and tells you which. If anything goes wrong, you stay on the version you had.
 
 ## My key is gone after an update
 

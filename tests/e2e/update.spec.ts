@@ -2,6 +2,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { UpdateStatus } from "../../core/update";
 
+// The offline helper makes its own requests, which page.route can't answer.
+test.use({ serviceWorkers: "block" });
+
 async function server(page: Page, status: () => UpdateStatus | null, post: object = { id: "u1" }) {
   await page.route("**/api/update", (route) => {
     if (route.request().method() === "POST") return route.fulfill({ status: "error" in post ? 409 : 200, json: post });
@@ -65,4 +68,17 @@ test("the Mac app's own updater is used there", async ({ page }) => {
 test("another site can't press the button", async ({ request }) => {
   expect((await request.post("/api/update", { headers: { origin: "https://example.com" } })).status()).toBe(403);
   expect((await request.post("/api/update")).status()).toBe(403);
+});
+
+test.describe("with the offline helper", () => {
+  test.use({ serviceWorkers: "allow" });
+  test("an old answer about updates is never kept", async ({ page }) => {
+    await page.goto("/home");
+await page.evaluate(() => navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then(() => undefined));
+    await page.reload();
+    expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await page.evaluate(() => fetch("/api/update").then((r) => r.text()));
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat().filter((u) => u.includes("/api/")))).toEqual([]);
+  });
 });

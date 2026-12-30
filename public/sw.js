@@ -2,7 +2,7 @@
 // shell keeps working offline after the first visit. No precache manifest; we
 // cache same-origin GETs as they're requested (stale-while-revalidate) and fall
 // back to a cached navigation for offline page loads.
-const CACHE = "atelier-v2";
+const CACHE = "atelier-v3";
 const OFFLINE_URLS = ["/", "/home", "/editor"];
 
 self.addEventListener("install", (event) => {
@@ -26,6 +26,8 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Answers about right now, such as whether an update has finished: an old copy would be wrong.
+  if (url.pathname.startsWith("/api/")) return;
 
   // Navigations: network-first so users get fresh HTML, cache as offline backup.
   if (req.mode === "navigate") {

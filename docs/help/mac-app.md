@@ -8,17 +8,19 @@ tags: mac app, desktop, install, installer, update, applications, dock, dmg
 ---
 The Mac app is Atelier in its own window. It keeps your key through updates and starts the Claude Code helper for you. It can also [connect GitHub](/help/connect-github) and [start live preview](/help/live-preview), which a browser can't.
 
-## Install or update it
+## Install it
 
-In a terminal, run this. It builds the app from the code in your Atelier folder and puts it in Applications, which takes a few minutes.
+In a terminal, run this once. It builds the app from the code in your Atelier folder and puts it in Applications, which takes a few minutes.
 
 ```
 cd ~/Projects/Atelier && npm run desktop:install
 ```
 
-Run the same command again to update. Your key and projects stay.
+## Update it
 
-> The app doesn't update itself yet.
+When there's a newer Atelier, an **Update Atelier** button shows at the top of the window. Press it and keep working: the app gets the new version, which takes a few minutes, then closes and opens again by itself. Your key and projects stay.
+
+> An app installed before this button existed needs the command above one more time.
 
 ## Bring your work across
 
