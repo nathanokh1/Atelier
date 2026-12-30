@@ -38,7 +38,7 @@ const bridge: DesktopBridge = {
     remove: (id, at) => ipcRenderer.invoke("games:remove", id, at),
   },
   update: {
-    check: () => ipcRenderer.invoke("update:check"),
+    check: (now) => ipcRenderer.invoke("update:check", now),
     install: () => ipcRenderer.invoke("update:install"),
   },
   github: {

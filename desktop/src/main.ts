@@ -348,7 +348,7 @@ function wireSetup(): void {
 
 function wireUpdate(): void {
   const updater = new Updater(data("updates"), app.isPackaged && process.platform === "darwin");
-  ipcMain.handle("update:check", (event) => (trusted(event) ? updater.check() : { available: false }));
+  ipcMain.handle("update:check", (event, now: unknown) => (trusted(event) ? updater.check(now === true) : { available: false }));
   ipcMain.handle("update:install", (event) => (trusted(event) ? updater.install() : { ok: false, message: "" }));
 }
 

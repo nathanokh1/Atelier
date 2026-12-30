@@ -33,7 +33,7 @@ In a browser, **Settings** says so under **Where your key is kept**. The Mac app
 
 ## How do I update?
 
-An **Update Atelier** button shows at the top of every page when there's a newer version. If it isn't there, you're up to date.
+An **Update Atelier** button shows at the top of every page when there's a newer version. Otherwise the same spot shows your version, whether you're on the website or your computer, and **Up to date**. Press it to check again.
 
 The local app closes while it updates, for a minute or two, and the page comes back by itself. Files you've changed in your Atelier folder are left alone. If the update needs to change one of them, it stops and tells you which. If anything goes wrong, you stay on the version you had.
 

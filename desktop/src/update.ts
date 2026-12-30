@@ -19,23 +19,24 @@ export const newer = (compared: { status?: string }) => compared.status === "ahe
 
 export class Updater {
   private busy = false;
-  private last: { at: number; available: boolean; version?: string } = { at: 0, available: false };
+  private last: { at: number; available: boolean; checked: boolean; version?: string } = { at: 0, available: false, checked: false };
 
   constructor(private readonly home: string, private readonly enabled: boolean, private readonly commit = __ATELIER_COMMIT__) {}
 
-  async check(): Promise<{ available: boolean; version?: string }> {
+  async check(now = false): Promise<{ available: boolean; checked?: boolean; version?: string }> {
     if (!this.enabled || !this.commit) return { available: false };
-    if (Date.now() - this.last.at < CHECK_MS) return this.last;
+    if (Date.now() - this.last.at < (now ? 5_000 : CHECK_MS)) return this.last;
     try {
       const res = await fetch(`https://api.github.com/repos/${REPO}/compare/${this.commit}...main`, { headers: { accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(20_000) });
-      if (!res.ok) return this.last;
+      if (!res.ok) return { ...this.last, checked: false };
       const available = newer((await res.json()) as { status?: string });
       const version = available ? await fetch(`https://raw.githubusercontent.com/${REPO}/main/package.json`, { signal: AbortSignal.timeout(20_000) }).then(async (r) => ((await r.json()) as { version?: string }).version).catch(() => undefined) : undefined;
-      this.last = { at: Date.now(), available, version };
+      this.last = { at: Date.now(), available, checked: true, version };
+      return this.last;
     } catch {
       /* Offline: ask again next time. */
     }
-    return this.last;
+    return { ...this.last, checked: false };
   }
 
   /** On success the app is closed and opened again, so this only answers when it didn't work. */

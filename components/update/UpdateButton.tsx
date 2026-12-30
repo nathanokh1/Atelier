@@ -1,52 +1,79 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDownToLine, LoaderCircle } from "lucide-react";
+import { ArrowDownToLine, Check, LoaderCircle } from "lucide-react";
 import { desktop } from "@/core/desktop";
+import { placeOf } from "@/core/help/place";
 import type { UpdateStatus } from "@/core/update";
 
 const CHECK_MS = 15 * 60_000;
 const GIVE_UP_MS = 15 * 60_000;
 
-type Found = { how: "app" | "local" | "site"; version?: string };
+type Found = { how: "app" | "local" | "site"; available: boolean; checked: boolean; version?: string };
 
-async function look(): Promise<Found | null> {
+const VERSION = process.env.ATELIER_VERSION;
+const WHERE = {
+  app: ["Mac app", "This is the Atelier app on this computer."],
+  local: ["This computer", "This is the Atelier installed on this computer."],
+  live: ["Website", "This is the Atelier website. The Atelier on your computer is separate, with its own projects and updates."],
+  preview: ["Preview", "This is a preview link of the Atelier website."],
+} as const;
+
+async function look(now: boolean): Promise<Found | null> {
   const app = desktop();
   if (app) {
-    const update = await app.update?.check();
-    return update?.available ? { how: "app", version: update.version } : null;
+    const update = await app.update?.check(now);
+    return update ? { how: "app", available: update.available, checked: Boolean(update.checked), version: update.version } : null;
   }
-  const res = await fetch("/api/update", { cache: "no-store" });
+  const res = await fetch(`/api/update${now ? "?now=1" : ""}`, { cache: "no-store" });
   if (!res.ok) return null;
   const status = (await res.json()) as UpdateStatus;
-  if (status.kind === "site") return status.commit && process.env.ATELIER_COMMIT && status.commit !== process.env.ATELIER_COMMIT ? { how: "site" } : null;
-  return status.available ? { how: "local", version: status.version } : null;
+  if (status.kind === "site") return { how: "site", available: Boolean(status.commit && process.env.ATELIER_COMMIT && status.commit !== process.env.ATELIER_COMMIT), checked: Boolean(status.checked) };
+  return { how: "local", available: status.available, checked: Boolean(status.checked), version: status.version };
 }
 
-/** Shows only when there's a newer Atelier, in the top bar of every page. */
+/** In the top bar of every page: a button when there's a newer Atelier, else the version and which copy this is. */
 export function UpdateButton() {
   const [found, setFound] = useState<Found | null>(null);
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
+  const [place, setPlace] = useState<keyof typeof WHERE | null>(null);
+  const [looking, setLooking] = useState(true);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  const check = useCallback((now = false) => {
+    setLooking(true);
+    return look(now).then(setFound, () => setFound(null)).finally(() => setLooking(false));
+  }, []);
 
   useEffect(() => {
-    let live = true;
+    setPlace(desktop() ? "app" : placeOf(window.location.hostname));
     let last = 0;
-    const check = () => {
+    const again = () => {
       if (Date.now() - last < 60_000) return;
       last = Date.now();
-      void look().then((f) => { if (live) setFound(f); }, () => undefined);
+      void check();
     };
-    check();
-    const timer = window.setInterval(check, CHECK_MS);
-    window.addEventListener("focus", check);
+    again();
+    const timer = window.setInterval(again, CHECK_MS);
+    window.addEventListener("focus", again);
     return () => {
-      live = false;
       window.clearInterval(timer);
-      window.removeEventListener("focus", check);
+      window.removeEventListener("focus", again);
     };
-  }, []);
+  }, [check]);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener("pointerdown", away);
+    window.addEventListener("keydown", away);
+    return () => {
+      window.removeEventListener("pointerdown", away);
+      window.removeEventListener("keydown", away);
+    };
+  }, [open]);
 
   const update = async () => {
     if (!found) return;
@@ -79,7 +106,26 @@ export function UpdateButton() {
     }
   };
 
-  if (!found) return null;
+  if (!found?.available) {
+    if (!place) return null;
+    const [name, what] = WHERE[place];
+    const state = looking && !found ? "" : found?.checked ? "Up to date" : "";
+    return (
+      <span ref={box} className="relative shrink-0">
+        <button type="button" aria-expanded={open} aria-label={`Atelier version ${VERSION}, ${name}${state ? `, ${state}` : ""}`} onClick={() => { setOpen(!open); if (!open) void check(true); }} className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-panel-border px-2.5 py-1 text-xs text-ink-dim hover:text-ink">
+          v{VERSION} · {name}{state && <span className="hidden items-center gap-1 text-[#6fd39a] md:flex"><Check size={12} /> {state}</span>}
+        </button>
+        {open && (
+          <div role="dialog" aria-label="Atelier version" className="absolute right-0 top-full z-50 mt-2 w-72 whitespace-normal rounded-xl border border-panel-border bg-panel p-4 text-left text-xs text-ink-dim shadow-lg">
+            <p className="text-sm font-semibold text-ink">Atelier {VERSION}</p>
+            <p className="mt-1">{what}</p>
+            <p role="status" className="mt-2 text-ink">{looking ? "Looking for a newer version…" : found?.checked ? "You have the latest version." : "Atelier couldn't check for a newer version."}</p>
+            <p className="mt-2">When there&apos;s a newer one, an Update Atelier button shows here.</p>
+          </div>
+        )}
+      </span>
+    );
+  }
   return (
     <>
       <button type="button" onClick={() => void update()} disabled={Boolean(busy)} title={found.version ? `Version ${found.version} is ready` : "A newer Atelier is ready"} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#ffb38a] px-3 py-1 text-xs font-semibold text-black hover:brightness-110">
