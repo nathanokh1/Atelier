@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { useEditor } from "@/state/editor-store";
+import { NEW_SPRITE_PATH } from "@/state/studio";
 import { cn } from "@/components/ui/cn";
 
 const PRESETS: { label: string; width: number; height: number }[] = [
@@ -17,24 +19,15 @@ const PRESETS: { label: string; width: number; height: number }[] = [
 interface NewDocumentDialogProps {
   open: boolean;
   onClose: () => void;
-  /** Kind to start on each time the dialog opens (Home's Photo or Sprite card). */
-  initialKind?: "photo" | "sprite";
 }
 
-export function NewDocumentDialog({ open, onClose, initialKind = "photo" }: NewDocumentDialogProps) {
+export function NewDocumentDialog({ open, onClose }: NewDocumentDialogProps) {
   const newDocument = useEditor((s) => s.newDocument);
   const [name, setName] = useState("Untitled");
   const [width, setWidth] = useState(1280);
   const [height, setHeight] = useState(720);
   const [background, setBackground] = useState<"transparent" | string>("transparent");
-  const [kind, setKind] = useState<"photo" | "sprite">(initialKind);
-
-  useEffect(() => {
-    if (!open) return;
-    setKind(initialKind);
-    setWidth(initialKind === "sprite" ? 16 : 1280);
-    setHeight(initialKind === "sprite" ? 16 : 720);
-  }, [open, initialKind]);
+  const router = useRouter();
 
   if (!open) return null;
 
@@ -55,31 +48,15 @@ export function NewDocumentDialog({ open, onClose, initialKind = "photo" }: NewD
           <div>
             <p className="mb-2 text-xs text-ink-dim">Kind</p>
             <div className="flex gap-2">
+              <span className="rounded-md bg-accent/20 px-2.5 py-1 text-xs text-ink">Photo</span>
               <button
                 onClick={() => {
-                  setKind("photo");
-                  setWidth(1280);
-                  setHeight(720);
+                  onClose();
+                  router.push(NEW_SPRITE_PATH);
                 }}
-                className={cn(
-                  "rounded-md px-2.5 py-1 text-xs",
-                  kind === "photo" ? "bg-accent/20 text-ink" : "bg-panel-sunken text-ink-dim",
-                )}
+                className="rounded-md bg-panel-sunken px-2.5 py-1 text-xs text-ink-dim hover:text-ink"
               >
-                Photo
-              </button>
-              <button
-                onClick={() => {
-                  setKind("sprite");
-                  setWidth(16);
-                  setHeight(16);
-                }}
-                className={cn(
-                  "rounded-md px-2.5 py-1 text-xs",
-                  kind === "sprite" ? "bg-accent/20 text-ink" : "bg-panel-sunken text-ink-dim",
-                )}
-              >
-                Sprite
+                Sprite (opens the Sprite Studio)
               </button>
             </div>
           </div>
@@ -119,14 +96,7 @@ export function NewDocumentDialog({ open, onClose, initialKind = "photo" }: NewD
           <div>
             <p className="mb-2 text-xs text-ink-dim">Presets</p>
             <div className="flex flex-wrap gap-2">
-              {(kind === "sprite"
-                ? [
-                    { label: "16×16", width: 16, height: 16 },
-                    { label: "32×32", width: 32, height: 32 },
-                    { label: "64×64", width: 64, height: 64 },
-                  ]
-                : PRESETS
-              ).map((p) => (
+              {PRESETS.map((p) => (
                 <button
                   key={p.label}
                   onClick={() => {
@@ -174,7 +144,7 @@ export function NewDocumentDialog({ open, onClose, initialKind = "photo" }: NewD
           </button>
           <button
             onClick={() => {
-              void newDocument({ name, width, height, background, kind });
+              void newDocument({ name, width, height, background });
               onClose();
             }}
             className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover"

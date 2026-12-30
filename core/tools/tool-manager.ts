@@ -34,6 +34,7 @@ export class ToolManager {
   private wandStyle: WandStyle = { ...DEFAULT_WAND_STYLE };
   private maskEditLayerId: string | null = null;
   private snapEnabled = true;
+  private pixelSnap = true;
   private penTool: PenTool;
   private pixelTool: PixelDrawTool;
   private pixelStyle: PixelStyle = { ...DEFAULT_PIXEL_STYLE };
@@ -43,7 +44,7 @@ export class ToolManager {
     this.penTool = new PenTool();
     const style = () => this.paintStyle;
     const maskTarget = () => this.maskEditLayerId;
-    this.register(new MoveTool());
+    this.register(new MoveTool(() => this.snapEnabled, () => this.pixelSnap));
     this.register(this.transformTool);
     this.register(new SelectionRectTool());
     this.register(new EllipseMarqueeTool());
@@ -126,6 +127,10 @@ export class ToolManager {
 
   getLockAspect(): boolean {
     return this.transformTool.lockAspect;
+  }
+
+  setPixelSnap(on: boolean): void {
+    this.pixelSnap = on;
   }
 
   setSnapEnabled(on: boolean): void {

@@ -72,8 +72,8 @@ export default function SettingsPage() {
       </header>
       <div className="grid min-h-[calc(100dvh-52px)] md:grid-cols-[200px_1fr]">
         <aside className="border-r border-panel-border p-3 text-sm">
-          <button type="button" className={`block w-full rounded px-2 py-1 text-left ${section === "ai" ? "bg-[#3a2a20]" : ""}`} onClick={() => setSection("ai")}>AI providers</button>
-          <button type="button" className={`mt-1 block w-full rounded px-2 py-1 text-left ${section === "connections" ? "bg-[#3a2a20]" : ""}`} onClick={() => setSection("connections")}>Connections</button>
+          <button type="button" aria-pressed={section === "ai"} className={`block w-full rounded px-2 py-1 text-left ${section === "ai" ? "bg-[#3a2a20]" : ""}`} onClick={() => setSection("ai")}>AI providers</button>
+          <button type="button" aria-pressed={section === "connections"} className={`mt-1 block w-full rounded px-2 py-1 text-left ${section === "connections" ? "bg-[#3a2a20]" : ""}`} onClick={() => setSection("connections")}>Connections</button>
         </aside>
         <main className="p-6">
           {section === "ai" && (

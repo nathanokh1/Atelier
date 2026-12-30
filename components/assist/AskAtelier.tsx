@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowUp, Loader2, Sparkles, X } from "lucide-react";
 import { SetupAi } from "@/components/home/SetupAi";
+import { useShortcut } from "@/components/ui/Keys";
 import { cn } from "@/components/ui/cn";
 import { ideas, setPlace, useAssist } from "@/state/assist";
 
@@ -12,6 +13,7 @@ const CHIP = "rounded-full border border-panel-border px-2.5 py-1 text-xs text-i
 /** The button in the top bar, and the panel it opens. It knows the page, project and sprite on screen. */
 export function AskAtelier() {
   const router = useRouter();
+  const keys = useShortcut("mod+K");
   const pathname = usePathname();
   const open = useAssist((s) => s.open);
   const { setOpen } = useAssist.getState();
@@ -37,7 +39,7 @@ export function AskAtelier() {
   }, [setOpen]);
   return (
     <>
-      <button type="button" aria-expanded={open} title="Ask Atelier (⌘K)" onClick={() => setOpen(!open)} className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold", open ? "border-[#ffb38a] bg-[#3a2a20] text-[#ffb38a]" : "border-panel-border text-ink-dim hover:text-ink")}>
+      <button type="button" aria-expanded={open} title={`Ask Atelier (${keys})`} onClick={() => setOpen(!open)} className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold", open ? "border-[#ffb38a] bg-[#3a2a20] text-[#ffb38a]" : "border-panel-border text-ink-dim hover:text-ink")}>
         <Sparkles size={14} className="text-[#ffb38a]" /> Ask Atelier
       </button>
       {open && <Panel pathname={pathname} />}

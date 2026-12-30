@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+import { DesktopMenu } from "@/components/DesktopMenu";
 import { AgentBridge } from "@/components/home/AgentBridge";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans">
         {children}
         <AgentBridge />
+        <DesktopMenu />
         <ServiceWorkerRegister />
       </body>
     </html>

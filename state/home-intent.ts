@@ -4,7 +4,7 @@
  * sets it, the editor takes it once its session has loaded.
  */
 export type HomeIntent =
-  | { kind: "new"; mode: "photo" | "sprite" }
+  | { kind: "new" }
   | { kind: "open"; file: File }
   | { kind: "tab"; id: string }
   | { kind: "game" };

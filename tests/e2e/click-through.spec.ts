@@ -47,7 +47,11 @@ const editor = (name: string) => (project: string) => `${project}/sprite/${encod
 
 /** `within` limits a page to its type-aware controls (NOK-310): the rest of the editor is covered by sprite-editor. */
 const PAGES: { name: string; path: (project: string) => string; parts?: number; within?: string }[] = [
+  { name: "landing", path: () => "/" },
   { name: "home", path: () => "/home", parts: 2 },
+  { name: "settings", path: () => "/settings" },
+  { name: "help", path: () => "/help" },
+  { name: "photo-editor", path: () => "/editor", parts: 3 },
   { name: "studio", path: () => "/studio" },
   { name: "overview", path: (p) => p, parts: 2 },
   { name: "library", path: (p) => `${p}/library`, parts: 3 },
@@ -64,6 +68,8 @@ const PAGES: { name: string; path: (project: string) => string; parts?: number; 
 
 /** A project with the game linked by its handshake, and one sprite open and Ready. Returns its path. */
 async function seed(page: Page): Promise<string> {
+  // A tooltip that closes on press changes the page, which would hide a button that does nothing.
+  await page.addInitScript(() => localStorage.setItem("cpe-settings", JSON.stringify({ state: { showTooltips: false }, version: 0 })));
   await page.goto("/studio");
   await page.getByLabel("New project name").fill("Clickthrough");
   await page.getByRole("button", { name: "Create" }).click();

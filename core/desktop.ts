@@ -48,8 +48,19 @@ export interface GitHubState {
   message?: string;
 }
 
+export type EditCommand = "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll";
+export type MenuCommand = EditCommand | "deselect" | "new" | "open" | "import" | "save" | "export";
+
 export interface DesktopBridge {
   platform: string;
+  /** The app's menu bar. Missing in apps from before it worked on the art. */
+  menu?: {
+    on(listener: (command: MenuCommand) => void): () => void;
+    /** Do it the ordinary way, to the text on the page. */
+    native(command: EditCommand): void;
+    /** Which items make sense on the page on screen. */
+    state(page: { editing: boolean; photo: boolean }): void;
+  };
   /** The app's own agent server, apart from the one a browser copy uses. */
   agentUrl: string;
   /** Kept encrypted, with the encryption key in the system keychain. */

@@ -95,7 +95,7 @@ export default function Home() {
               Start editing
               <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
             </Link>
-            <Link href="/home" className="rounded-xl border border-panel-border px-6 py-3 text-base font-semibold">
+            <Link href="/studio?new=sprite" className="rounded-xl border border-panel-border px-6 py-3 text-base font-semibold">
               Make a sprite
             </Link>
             <span className="text-sm text-ink-faint">No account. No upload. No watermark.</span>
@@ -121,7 +121,7 @@ export default function Home() {
       <footer className="relative z-10 border-t border-panel-border">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-6 py-6 text-xs text-ink-faint sm:flex-row">
           <span>© {new Date().getFullYear()} Atelier — free & open source.</span>
-          <span>Browser today · Windows, macOS & mobile coming soon.</span>
+          <span>Runs in your browser on Windows and Mac.</span>
         </div>
       </footer>
     </div>

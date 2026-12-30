@@ -20,6 +20,11 @@ export function PixelOptionsBar({ docked = false }: { docked?: boolean } = {}) {
   const style = engine.getPixelStyle();
   if (!style) return null;
   const pixel = engine.graph.getPixelSettings();
+  const patch = (next: Partial<typeof style>) => {
+    engine.setPixelStyle(next);
+    setTick((n) => n + 1);
+  };
+  void tick;
   if (docked) {
     return (
       <div className="flex h-10 shrink-0 items-center gap-3 border-b border-panel-border bg-panel px-3 text-xs">
@@ -57,12 +62,6 @@ export function PixelOptionsBar({ docked = false }: { docked?: boolean } = {}) {
       </div>
     );
   }
-  const patch = (next: Partial<typeof style>) => {
-    engine.setPixelStyle(next);
-    setTick((n) => n + 1);
-  };
-  void tick;
-
   return (
     <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2">
       <div className="pointer-events-auto flex max-w-[min(96vw,880px)] flex-wrap items-center gap-2 rounded-xl border border-panel-border bg-panel/95 px-3 py-2 text-xs shadow-panel">

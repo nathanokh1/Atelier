@@ -29,6 +29,7 @@ import { useEditor } from "@/state/editor-store";
 import { Slider } from "@/components/ui/Slider";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/ContextMenu";
+import { shortcut } from "@/core/shortcut";
 import { cn } from "@/components/ui/cn";
 import { countSprites, useOpenShared, useSharedCount } from "@/components/game/TypeEditors";
 import { AdjustmentsPanel } from "./AdjustmentsPanel";
@@ -120,7 +121,7 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
       { label: "Duplicate", icon: <Copy size={13} />, onClick: () => void duplicateLayer(layer.id) },
       { label: "Copy", icon: <Copy size={13} />, disabled: isGroup, onClick: () => void copy() },
       { label: "Cut", icon: <Scissors size={13} />, disabled: isGroup, onClick: () => void cut() },
-      { label: "Paste", icon: <ClipboardPaste size={13} />, onClick: () => paste() },
+      { label: "Paste", icon: <ClipboardPaste size={13} />, onClick: () => void paste() },
       { label: "Bring to front", icon: <ArrowUpToLine size={13} />, separator: true, disabled: uiIndex <= 0, onClick: () => reorderLayer(layer.id, 0) },
       { label: "Bring forward", icon: <ArrowUp size={13} />, disabled: uiIndex <= 0, onClick: () => reorderLayer(layer.id, uiIndex - 1) },
       { label: "Send backward", icon: <ArrowDown size={13} />, disabled: uiIndex >= layers.length - 1, onClick: () => reorderLayer(layer.id, uiIndex + 1) },
@@ -158,6 +159,7 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
   const [dropIns, setDropIns] = useState<number | null>(null);
 
   const active = layers.find((l) => l.id === activeId);
+  const canGroup = layers.some((l) => l.type !== "group" && (selectedLayerIds.length ? selectedLayerIds.includes(l.id) : l.id === activeId));
 
   const panel = (
     <div className={sprite ? "flex min-h-[12rem] flex-col" : "flex h-full w-72 flex-col border-l border-panel-border bg-panel"}>
@@ -182,12 +184,13 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
         </Tooltip>
         <Tooltip
           label="Group"
-          description="Group selected layers (Ctrl/Cmd+click to multi-select)."
+          description={`Put the selected layers in a folder. ${shortcut("mod+click")} picks more than one.`}
           side="left"
         >
           <button
+            disabled={!canGroup}
             onClick={() => void groupSelectedLayers()}
-            className="rounded p-1.5 text-ink-dim hover:bg-panel-raised hover:text-ink"
+            className="rounded p-1.5 text-ink-dim hover:bg-panel-raised hover:text-ink disabled:opacity-30"
             aria-label="Group layers"
           >
             <FolderPlus size={14} />
@@ -489,7 +492,7 @@ export function LayersPanel({ variant = "photo" }: { variant?: "photo" | "sprite
                       "min-w-0 flex-1 truncate text-xs",
                       layer.visible ? "text-ink" : "text-ink-faint line-through",
                     )}
-                    title="Double-click to rename · drag to reorder · Ctrl+click multi-select"
+                    title={`Double-click to rename · drag to reorder · ${shortcut("mod+click")} multi-select`}
                   >
                     {layer.name}
                   </span>

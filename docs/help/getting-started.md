@@ -10,7 +10,7 @@ You need a browser. Use Chrome or Edge if you plan to send art to a game, becaus
 
 ## 1. Pick Sprite on Home
 
-**Sprite** is for game art. **Photo** and **Design** open the photo editor instead.
+**Sprite** is for game art and opens the Sprite Studio. **Photo** and **Design** open the photo editor instead.
 
 ![Home with the Sprite card circled](/learn/shots/start-home.jpg)
 

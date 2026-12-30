@@ -90,7 +90,7 @@ import { compositeFrame } from "./game/pixels";
 import type { Cel, DocumentMeta, Frame, FrameTag, Layer } from "./layer-graph";
 import { onionNeighbors } from "./file-io/timeline";
 import { buildOnStep, duplicateStep, newSequence as makeSequence } from "./file-io/sequences";
-import { createImage } from "./file-io/pixel-ops";
+import { createImage, rectMask } from "./file-io/pixel-ops";
 import type { Sequence, SequenceKind } from "./layer-graph";
 import type { PixelImage } from "./file-io/pixel-ops";
 import { PointerSample, ToolContext, ToolId, ToolManager, WandStyle } from "./tools";
@@ -168,7 +168,8 @@ export class EditorEngine {
   readonly bus: CommandBus;
   private renderer: Renderer | null = null;
   private tools: ToolManager | null = null;
-  private clipboard: ClipboardPayload | null = null;
+  /** One for every open document, so a layer can be copied from one tab to another. */
+  private static clipboard: ClipboardPayload | null = null;
 
   constructor(canvas: CanvasSize = { width: 1280, height: 720 }, name = "Untitled") {
     this.graph = new LayerGraph(canvas, name);
@@ -212,6 +213,10 @@ export class EditorEngine {
     this.tools?.setLockAspect(lock);
   }
 
+  setPixelSnap(on: boolean): void {
+    this.tools?.setPixelSnap(on);
+  }
+
   setSnapEnabled(on: boolean): void {
     this.tools?.setSnapEnabled(on);
   }
@@ -238,8 +243,25 @@ export class EditorEngine {
     return this.renderer?.hasSelectionMask() ?? false;
   }
 
+  /** Any selection: painted, or a rectangle from the Select tool. */
+  hasSelection(): boolean {
+    return this.selectionMask() !== null;
+  }
+
+  /** The selected pixels. A photo's Select tool keeps a rectangle, which counts too. */
+  private selectionMask(): SelectionMask | null {
+    const mask = this.renderer?.getSelectionMask();
+    if (mask && !maskIsEmpty(mask)) return mask;
+    const rect = this.renderer?.getSelection();
+    if (!rect || rect.width < 2 || rect.height < 2) return null;
+    const { width, height } = this.graph.getCanvasSize();
+    const data = rectMask(width, height, Math.round(rect.x), Math.round(rect.y), Math.round(rect.width) - 1, Math.round(rect.height) - 1);
+    const made = { width, height, data };
+    return maskIsEmpty(made) ? null : made;
+  }
+
   deselect(): void {
-    this.renderer?.setSelectionMask(null);
+    this.clearSelection();
   }
 
   selectAll(): void {
@@ -247,13 +269,14 @@ export class EditorEngine {
     const { width, height } = this.graph.getCanvasSize();
     const mask = createEmptyMask(width, height);
     mask.data.fill(255);
+    this.renderer.setSelection(null);
     this.renderer.setSelectionMask(mask);
   }
 
   invertSelection(): void {
     if (!this.renderer) return;
     const { width, height } = this.graph.getCanvasSize();
-    const existing = this.renderer.getSelectionMask();
+    const existing = this.selectionMask();
     if (!existing) {
       this.selectAll();
       return;
@@ -264,14 +287,15 @@ export class EditorEngine {
         ? { ...existing, data: Uint8Array.from(existing.data) }
         : createEmptyMask(width, height);
     invertMask(mask);
+    this.renderer.setSelection(null);
     this.renderer.setSelectionMask(maskIsEmpty(mask) ? null : mask);
   }
 
   /** Delete the selected pixels from the active layer (respects feather). */
   async deleteSelectionContents(): Promise<boolean> {
     const layer = this.graph.getActiveLayer();
-    const mask = this.renderer?.getSelectionMask();
-    if (!layer || layer.type === "group" || !mask || maskIsEmpty(mask)) return false;
+    const mask = this.selectionMask();
+    if (!layer || layer.type === "group" || !mask) return false;
     const canvas = sourceToCanvas(layer.source);
     this.eraseThroughMask(canvas, layer.transform, mask);
     const source = await canvasToSource(canvas);
@@ -282,8 +306,8 @@ export class EditorEngine {
   /** Fill the selected pixels of the active layer with a solid color. */
   async fillSelection(color: string): Promise<boolean> {
     const layer = this.graph.getActiveLayer();
-    const mask = this.renderer?.getSelectionMask();
-    if (!layer || layer.type === "group" || !mask || maskIsEmpty(mask)) return false;
+    const mask = this.selectionMask();
+    if (!layer || layer.type === "group" || !mask) return false;
     const canvas = sourceToCanvas(layer.source);
     this.fillThroughMask(canvas, layer.transform, mask, color);
     const source = await canvasToSource(canvas);
@@ -354,11 +378,12 @@ export class EditorEngine {
   async addLayerMask(mode: "reveal" | "hide" | "selection" = "reveal"): Promise<boolean> {
     const layer = this.graph.getActiveLayer();
     if (!layer || layer.type === "group") return false;
-    const selection = mode === "selection" ? this.renderer?.getSelectionMask() ?? null : null;
+    const selection = mode === "selection" ? this.selectionMask() : null;
+    if (mode === "selection" && !selection) return false;
     const canvas = this.buildMaskCanvas(layer, mode, selection);
     const source = await canvasToSource(canvas);
     this.bus.dispatch(new SetLayerMaskCommand(layer.id, source, "Add mask"));
-    if (selection) this.renderer?.setSelectionMask(null);
+    if (selection) this.clearSelection();
     return true;
   }
 
@@ -822,7 +847,19 @@ export class EditorEngine {
 
   async duplicateLayer(id: string): Promise<void> {
     const layer = this.graph.getLayer(id);
-    if (!layer || layer.type === "group") return;
+    if (!layer) return;
+    if (layer.type === "group") {
+      const copies: string[] = [];
+      for (const child of this.graph.getLayersBottomUp().filter((l) => l.parentId === id)) {
+        await this.duplicateLayer(child.id);
+        const made = this.graph.getActiveLayerId();
+        if (made) copies.push(made);
+      }
+      if (!copies.length) return;
+      const group = this.graph.createGroupLayer(`${layer.name} copy`, copies, await transparentSource(1, 1));
+      this.bus.dispatch(new GroupLayersCommand(group, copies));
+      return;
+    }
     const payload = await cloneLayerSource(layer);
     const copy = this.graph.createRasterLayer(`${layer.name} copy`, payload.source, {
       ...layer.transform,
@@ -1120,7 +1157,7 @@ export class EditorEngine {
     if (mask && !maskIsEmpty(mask)) {
       const payload = await this.copyThroughMask(layer.id, layer.name, mask);
       if (payload) {
-        this.clipboard = payload;
+        EditorEngine.clipboard = payload;
         return true;
       }
     }
@@ -1128,13 +1165,13 @@ export class EditorEngine {
     if (selection && selection.width > 1 && selection.height > 1) {
       const cropped = await this.copyRectFromDoc(layer.id, layer.name, selection);
       if (!cropped) return false;
-      this.clipboard = cropped;
+      EditorEngine.clipboard = cropped;
       return true;
     }
     // Whole layer: keep the original pixels but remember the current transform,
     // opacity and blend so paste reproduces it exactly as it looks now.
     const clone = await cloneLayerSource(layer);
-    this.clipboard = {
+    EditorEngine.clipboard = {
       ...clone,
       scaleX: layer.transform.scaleX,
       scaleY: layer.transform.scaleY,
@@ -1230,8 +1267,8 @@ export class EditorEngine {
   }
 
   paste(): boolean {
-    if (!this.clipboard) return false;
-    const c = this.clipboard;
+    if (!EditorEngine.clipboard) return false;
+    const c = EditorEngine.clipboard;
     const canvas = this.graph.getCanvasSize();
     const layer = this.graph.createRasterLayer(c.name, c.source, {
       x: Math.round((canvas.width - c.source.width) / 2) + 16,

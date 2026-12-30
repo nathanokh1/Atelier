@@ -137,7 +137,7 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
     const editor = useEditor.getState();
     switch (intent.kind) {
       case "new":
-        window.dispatchEvent(new CustomEvent("atelier:new-document", { detail: intent.mode }));
+        window.dispatchEvent(new Event("atelier:new-document"));
         break;
       case "open":
         if (/\.(atelier|cpe)$/i.test(intent.file.name)) void editor.openProject(intent.file);
@@ -163,7 +163,7 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target.tagName === "INPUT" || target.tagName === "SELECT" || target.isContentEditable) {
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable) {
         return;
       }
       const mod = e.ctrlKey || e.metaKey;
@@ -193,6 +193,12 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
         }
         return;
       }
+      if (e.code === "KeyN" && !sprite && !e.shiftKey && mod !== e.altKey) {
+        // Browsers keep Ctrl+N for themselves, so Alt+N does the same there.
+        e.preventDefault();
+        window.dispatchEvent(new Event("atelier:new-document"));
+        return;
+      }
       if (mod && e.key.toLowerCase() === "s") {
         e.preventDefault();
         void saveProject();
@@ -210,12 +216,7 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
       }
       if (mod && e.key.toLowerCase() === "v") {
         e.preventDefault();
-        void (async () => {
-          const engine = useEditor.getState().engine;
-          if (!engine) return;
-          const fromOs = await engine.pasteFromSystemClipboard();
-          if (!fromOs) paste();
-        })();
+        void paste();
         return;
       }
       if (mod && e.key.toLowerCase() === "d") {
@@ -233,12 +234,12 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
         invertSelection();
         return;
       }
-      if (mod) return;
+      if (mod || e.altKey) return;
 
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         // With an active pixel selection, delete just the selected pixels.
-        if (useEditor.getState().engine?.hasSelectionMask()) {
+        if (useEditor.getState().engine?.hasSelection()) {
           void deleteSelectionContents();
           return;
         }
@@ -265,6 +266,10 @@ export function EditorShell({ variant = "photo", projectId }: { variant?: "photo
       if (sprite && key === "x") {
         // Swap FG and BG, as in Aseprite.
         useSpriteColors.getState().swap(useEditor.getState().engine);
+        return;
+      }
+      if (!sprite && key === "i") {
+        window.dispatchEvent(new Event("atelier:import-image"));
         return;
       }
       const overrides = useSettings.getState().keyOverrides;

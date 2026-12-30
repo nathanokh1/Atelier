@@ -105,6 +105,57 @@ test("the photo editor opens, and pages load their pictures and fonts", async ()
   expect(failed).toEqual([]);
 });
 
+/** Picks a menu bar item, as a click on it does. */
+const menu = (id: string) => app!.evaluate(({ BrowserWindow, Menu }, wanted) => {
+  const item = Menu.getApplicationMenu()!.getMenuItemById(wanted)!;
+  if (!item.enabled) throw new Error(`${wanted} is gray`);
+  BrowserWindow.getAllWindows()[0].focus();
+  item.click(undefined, BrowserWindow.getAllWindows()[0]);
+}, id);
+const enabled = (id: string) => app!.evaluate(({ Menu }, wanted) => Menu.getApplicationMenu()!.getMenuItemById(wanted)!.enabled, id);
+
+test("the menu bar works on the art, and on text in a text box", async () => {
+  const page = await open();
+  for (const id of ["open", "import", "save", "export", "deselect"]) expect(await enabled(id), id).toBe(false);
+  await menu("new");
+  await expect(page.getByRole("heading", { name: "New document" })).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel("Name").fill("Poster");
+  await page.getByLabel("Name").press("End");
+  await menu("selectAll");
+  await expect.poll(() => page.evaluate(() => { const i = document.activeElement as HTMLInputElement; return i.value.slice(i.selectionStart ?? 0, i.selectionEnd ?? 0); })).toBe("Poster");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect.poll(() => enabled("save")).toBe(true);
+  expect(await enabled("import")).toBe(true);
+
+  const layers = page.locator("li[draggable]");
+  await page.getByRole("button", { name: "Rectangle", exact: true }).click();
+  await expect(layers).toHaveCount(1);
+  await menu("undo");
+  await expect(layers).toHaveCount(0);
+  await menu("redo");
+  await expect(layers).toHaveCount(1);
+  await menu("copy");
+  await menu("paste");
+  await expect(layers).toHaveCount(2);
+  await menu("cut");
+  await expect(layers).toHaveCount(1);
+  await menu("export");
+  await expect(page.getByRole("heading", { name: "Export" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.waitForTimeout(300);
+  await menu("import");
+  await chooser;
+
+  // Making a sprite goes to the Sprite Studio from here too.
+  await app!.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.flatMap((i) => i.submenu?.items ?? []).find((i) => i.label === "New Sprite…")!.click());
+  await expect(page.getByRole("dialog", { name: "New Sprite" })).toBeVisible();
+  await page.getByRole("button", { name: "Create sprite" }).click();
+  await expect(page.getByRole("button", { name: "Flip horizontal" })).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => enabled("save")).toBe(true);
+  expect(await enabled("import")).toBe(false);
+});
+
 test("the agent server starts by itself and Settings shows it running", async () => {
   const page = await open();
   await page.goto(`http://127.0.0.1:${PORT}/settings?section=connections`);

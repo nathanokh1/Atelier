@@ -73,6 +73,7 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
   const setShowGuidesEngine = useEditor((s) => s.setShowGuides);
 
   if (!open) return null;
+  const pencilKey = Object.entries(keyOverrides).find(([slot, tool]) => tool === "pencil" && slot.startsWith("pixel:"))?.[0].slice(6) ?? "b";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
@@ -131,15 +132,20 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
             Pixel pencil key
             <input
               aria-label="Pixel pencil key"
-              value={keyOverrides["pixel:b"] ? "" : "b"}
+              value={pencilKey.toUpperCase()}
               onKeyDown={(e) => {
+                const key = e.key.toLowerCase();
+                if (e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/.test(key)) return;
                 e.preventDefault();
-                setKeyOverride(`pixel:${e.key.toLowerCase()}`, "pencil");
+                // X swaps the colors and Z zooms, whatever is picked here.
+                if (key === "x" || key === "z") return;
+                for (const [slot, tool] of Object.entries(keyOverrides)) if (tool === "pencil" && slot.startsWith("pixel:")) setKeyOverride(slot, null);
+                if (key !== "b") setKeyOverride(`pixel:${key}`, "pencil");
               }}
               readOnly
               className="mt-1 w-full rounded border border-panel-border bg-panel-sunken px-2 py-1 text-sm"
             />
-            <span className="text-[10px] text-ink-faint">Focus and press a key to move the pencil shortcut. Default is B.</span>
+            <span className="text-[10px] text-ink-faint">Click here and press a letter. B always works too. X and Z are taken.</span>
           </label>
 
           <Toggle

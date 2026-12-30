@@ -16,7 +16,10 @@ export class MoveTool implements Tool {
   private startDoc = { x: 0, y: 0 };
   private lastDelta = { dx: 0, dy: 0 };
 
-  constructor(private readonly snapEnabled: () => boolean = () => true) {}
+  constructor(
+    private readonly snapEnabled: () => boolean = () => true,
+    private readonly pixelSnap: () => boolean = () => false,
+  ) {}
 
   onPointerDown(pt: PointerSample, ctx: ToolContext): void {
     // Alpha-aware topmost hit, but keep a selected text layer draggable even when a
@@ -89,6 +92,13 @@ export class MoveTool implements Tool {
           lines.push({ axis: "y", pos: snapY.target });
         }
       }
+    }
+
+    if (this.pixelSnap()) {
+      const at = ctx.graph.getLayer(this.layerId)?.transform;
+      // An axis that isn't moving stays where it is.
+      if (at && dx) dx = Math.round(at.x + dx) - at.x;
+      if (at && dy) dy = Math.round(at.y + dy) - at.y;
     }
 
     this.lastDelta = { dx, dy };
