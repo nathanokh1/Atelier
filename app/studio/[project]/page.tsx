@@ -68,7 +68,7 @@ export default function StudioOverviewPage() {
               />
             )}
             <p className="mt-1 px-1 text-sm text-ink-dim">
-              {sandbox ? "Sprites that belong to no game yet." : project.blurb || (project.game?.connected ? "Game art for a connected game." : "A sprite project with no game connected yet.")}
+              {sandbox ? "Sprites that belong to no game yet." : project.blurb || (project.game?.connected ? "Game art for a connected game." : project.game?.madeWith ? "Game art for a game on GitHub." : "A sprite project with no game connected yet.")}
             </p>
             <dl className="mt-3 grid max-w-xl grid-cols-[8rem_1fr] gap-y-1 px-1 text-sm">
               <dt className="text-ink-faint">Base size</dt>

@@ -24,6 +24,8 @@ export interface GitHubStatus {
   installed: boolean;
   signedIn: boolean;
   login?: string;
+  /** Why GitHub can't be asked at all, in words for the user. */
+  problem?: string;
 }
 
 export interface GitHubRepo {
@@ -67,6 +69,8 @@ export interface DesktopBridge {
     known(projectId: string): Promise<string | null>;
     /** The page has just been given this folder: the app notes which project it's for. */
     remember(projectId: string, folderName: string, artFolder: string): Promise<boolean>;
+    /** The project now uses a folder only the browser can open. */
+    forget?(projectId: string): Promise<void>;
     list(projectId: string, at: string): Promise<{ name: string; folder: boolean }[]>;
     kind(projectId: string, at: string): Promise<"folder" | "file" | null>;
     read(projectId: string, at: string): Promise<{ data: Uint8Array; lastModified: number }>;
@@ -87,8 +91,10 @@ export interface DesktopBridge {
     onCode(listener: (code: string) => void): () => void;
     stop(): void;
     repos(): Promise<{ repos: GitHubRepo[]; error?: string }>;
-    /** Asks where to put it, then downloads it. */
-    download(projectId: string, repo: string): Promise<StepResult & { cancelled?: boolean; folder?: string }>;
+    /** Where games usually go. Only where the page has to ask for the place itself. */
+    suggestFolder?(): Promise<string>;
+    /** Downloads it into `parent`, or asks where to put it. */
+    download(projectId: string, repo: string, parent?: string): Promise<StepResult & { cancelled?: boolean; folder?: string }>;
     onProgress(listener: (line: string) => void): () => void;
     check(projectId: string): Promise<GitHubState>;
     getLatest(projectId: string): Promise<StepResult>;
@@ -113,5 +119,5 @@ export function desktop(): DesktopBridge | undefined {
  * project lists, so the desktop app has its own.
  */
 export function agentUrl(): string {
-  return desktop()?.agentUrl ?? "http://127.0.0.1:4319";
+  return desktop()?.agentUrl ?? `http://127.0.0.1:${process.env.NEXT_PUBLIC_ATELIER_AGENT_PORT ?? 4319}`;
 }

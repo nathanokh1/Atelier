@@ -27,6 +27,7 @@ export function ProjectSetup({ project }: { project: SpriteProject }) {
   const router = useRouter();
   const step = project.setup ?? 0;
   const connected = Boolean(project.game?.connected);
+  const linked = connected || Boolean(project.game?.madeWith);
   const busy = useGame((s) => (s.connecting?.projectId === project.id && s.connecting.phase === "running") || Boolean(s.setupRun));
   const [ai, setAi] = useState(false);
   const [keyOpen, setKeyOpen] = useState(false);
@@ -49,7 +50,7 @@ export function ProjectSetup({ project }: { project: SpriteProject }) {
     read();
     return onGuidesChange(read);
   }, [project.id]);
-  const done = [connected, ai, guided, live, project.slots.length > 0];
+  const done = [linked, ai, guided, live, project.slots.length > 0];
   const next = done[step] ? "Next" : "Skip this step";
 
   return (

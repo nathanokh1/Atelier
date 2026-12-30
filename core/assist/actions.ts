@@ -52,8 +52,8 @@ export const ACTIONS = {
   export_on_save: { args: "{on:true|false}", does: "Export by itself on every save while the Simulator is watching" },
   check_game_art: { args: "{}", does: "Read the game's own art again" },
   live_preview: { args: "{}", does: "Build the game and run it in the iPhone Simulator (Mac app)" },
-  get_latest: { args: "{}", does: "Get the newest files from GitHub (Mac app)" },
-  send_to_github: { args: "{}", does: "Send the game's art to its own branch on GitHub (Mac app)" },
+  get_latest: { args: "{}", does: "Get the newest files from GitHub" },
+  send_to_github: { args: "{}", does: "Send the game's art to its own branch on GitHub" },
   disconnect_game: { args: "{}", does: "Unlink the game from this project", asks: "remove" },
   // Settings
   set_ai_model: { args: '{model:"haiku|sonnet"}', does: "Choose the Claude model: haiku is cheaper, sonnet draws better", anywhere: true },

@@ -171,7 +171,7 @@ export const useGame = create<GameState>((set, get) => {
       const id = getActiveProjectId();
       const project = id ? asGameProject(getProject(id)) : null;
       const handshake = project ? await loadHandshake(project.id) : null;
-      const folder = project ? await openFolder(project.id) : null;
+      const folder = project && !project.game.madeWith ? await openFolder(project.id) : null;
       set({ loaded: true, project, handshake, folder, folderWritable: folder ? await hasWritePermission(folder).catch(() => false) : false });
       // Other screens (Library, wizard, agents) write to the same store: keep the panel in step.
       onProjectsChange(() => {
@@ -205,6 +205,9 @@ export const useGame = create<GameState>((set, get) => {
       const scan = await scanGame(root);
       const target = getProject(projectId);
       if (!target) return set({ connecting: null });
+      // Chosen on GitHub, so it's the right game even when Atelier can't put art in it.
+      const chosen = target.game?.github && target.game.repo?.toLowerCase() === scan.repo?.toLowerCase();
+      if (!scan.art.length && scan.kind !== "swift" && chosen) return await linkOnly(projectId, root, scan.kind);
       if (!scan.art.length) return show({ phase: "setup", kind: scan.kind, repo: scan.repo });
       if (scan.art.length > 1) return fail(`"${root.name}" holds more than one game (${scan.art.slice(0, 3).map((a) => a.path || root.name).join(", ")}). Choose one game's own folder.`);
       const [art] = scan.art;
@@ -233,12 +236,23 @@ export const useGame = create<GameState>((set, get) => {
     }
   }
 
+  /** A game that can't have a sprite list yet (Unity, Godot…): keep its folder, its notes and its GitHub. */
+  async function linkOnly(projectId: string, root: FileSystemDirectoryHandle, kind: GameKind): Promise<void> {
+    await saveFolder(projectId, root);
+    await saveGameValue(NOTES_KEY + projectId, await readGameNotes(root).catch(() => null));
+    await saveHandshake(projectId, null);
+    const project = getProject(projectId)!;
+    setActiveProjectId(projectId);
+    set({ handshake: null, folder: null, folderWritable: false, heartbeatAt: null, connectionError: null, connecting: null });
+    await persist({ ...project, game: { ...(project.game ?? newGameLink()), connected: false, madeWith: kind } });
+  }
+
   /** Make this the project the game screens work on, with a game link. */
   async function adopt(projectId: string, link: { folderLabel?: string; repo?: string }, folder: FileSystemDirectoryHandle | null, writable: boolean): Promise<void> {
     const project = getProject(projectId)!;
     // Another folder may not be the repo that was connected.
     const same = project.game?.github && link.repo?.toLowerCase() === project.game.repo?.toLowerCase();
-    const game = { ...(project.game ?? newGameLink()), repo: link.repo, github: same || undefined };
+    const game = { ...(project.game ?? newGameLink()), repo: link.repo, github: same || undefined, madeWith: undefined };
     if (link.folderLabel) game.folderLabel = link.folderLabel;
     setActiveProjectId(projectId);
     set({ handshake: null, folder, folderWritable: writable, heartbeatAt: null, connectionError: null });
@@ -272,7 +286,7 @@ export const useGame = create<GameState>((set, get) => {
       if (!project) return;
       setActiveProjectId(project.id);
       const handshake = await loadHandshake(project.id);
-      const folder = await openFolder(project.id);
+      const folder = project.game.madeWith ? null : await openFolder(project.id);
       set({ project, handshake, folder, folderWritable: folder ? await hasWritePermission(folder).catch(() => false) : false, heartbeatAt: null, connectionError: null });
     },
 
@@ -399,7 +413,7 @@ export const useGame = create<GameState>((set, get) => {
         const palette = handshake.palette.colors.map((c) => (c.startsWith("#") ? c : `#${c}`));
         set({ connectionError: null, handshake });
         await saveHandshake(project.id, handshake);
-        await persist({ ...project, slots, palette, name: project.name || handshake.game.name, game: { ...project.game, connected: true } });
+        await persist({ ...project, slots, palette, name: project.name || handshake.game.name, game: { ...project.game, connected: true, madeWith: undefined } });
       } catch (err) {
         set({ connectionError: err instanceof HandshakeError ? err.message : `Atelier couldn't read the sprite list: ${(err as Error).message}` });
       }

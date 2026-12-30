@@ -84,6 +84,12 @@ function writeState(state: Disk): void {
   writeFileSync(STATE, JSON.stringify(state, null, 2));
 }
 
+/** A file of the helper's own, next to its token. */
+export function dataFile(name: string): string {
+  mkdirSync(ROOT, { recursive: true });
+  return join(ROOT, name);
+}
+
 export function readToken(): string {
   mkdirSync(ROOT, { recursive: true });
   if (!existsSync(TOKEN)) {
