@@ -255,7 +255,9 @@ async function clickAndJudge(page: Page, t: Target, spriteNames: string[]): Prom
     page.removeAllListeners("dialog");
     return "blocked";
   }
+  // Give a slow machine time: without a graphics card, a new layer takes over a second to show.
   await page.waitForTimeout(600);
+  for (let i = 0; i < 12 && !event && page.url() === url && (await snapshot(page).catch(() => "")) === before; i++) await page.waitForTimeout(200);
   page.off("download", onEvent);
   page.off("filechooser", onEvent);
   page.off("popup", onEvent);

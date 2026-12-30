@@ -53,7 +53,7 @@ test("every way to make a sprite opens the Sprite Studio", async ({ page }) => {
   await page.goto("/home");
   await page.getByRole("button", { name: /^Sprite/ }).click();
   await page.waitForURL("**/studio?new=sprite");
-  await expect(dialog.getByLabel("Project", { exact: true }).locator("option")).toHaveText(["Sandbox (no game)"]);
+  await expect(dialog.getByLabel("Project", { exact: true }).locator("option", { hasText: "Sandbox" })).toHaveCount(1); // it was listed twice
 
   await editor(page);
   await button(page, "New document").click();

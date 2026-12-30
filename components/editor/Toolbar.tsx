@@ -33,6 +33,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { ToolId } from "@/core";
+import { SPRITE_ZOOM_MAX, SPRITE_ZOOM_MIN } from "@/core/file-io/pixel-view";
 import { useEditor } from "@/state/editor-store";
 import { IconButton } from "@/components/ui/IconButton";
 import { AutoLayersDialog } from "./AutoLayersDialog";
@@ -225,6 +226,7 @@ export function Toolbar({ columns = 1 }: { columns?: number } = {}) {
   const addTextLayer = useEditor((s) => s.addTextLayer);
   const addShapeLayer = useEditor((s) => s.addShapeLayer);
   const addEmptyLayer = useEditor((s) => s.addEmptyLayer);
+  const zoom = useEditor((s) => s.zoom);
   const ready = useEditor((s) => s.ready); // until the canvas is there, a click would be lost
   const [sliceOpen, setSliceOpen] = useState(false);
 
@@ -295,8 +297,8 @@ export function Toolbar({ columns = 1 }: { columns?: number } = {}) {
 
       <div className="col-span-full mx-1.5 my-1 h-px bg-panel-border" />
 
-      <IconButton icon={<ZoomIn size={18} />} label="Zoom in" description="Magnify the canvas view." shortcut="+" disabled={!ready} onClick={zoomIn} />
-      <IconButton icon={<ZoomOut size={18} />} label="Zoom out" description="Shrink the canvas view." shortcut="-" disabled={!ready} onClick={zoomOut} />
+      <IconButton icon={<ZoomIn size={18} />} label="Zoom in" description="Magnify the canvas view." shortcut="+" disabled={!ready || zoom >= SPRITE_ZOOM_MAX} onClick={zoomIn} />
+      <IconButton icon={<ZoomOut size={18} />} label="Zoom out" description="Shrink the canvas view." shortcut="-" disabled={!ready || (documentKind === "sprite" && zoom <= SPRITE_ZOOM_MIN)} onClick={zoomOut} />
       <IconButton icon={<Maximize size={18} />} label="Fit" description="Fit the whole document within the view." shortcut="0" disabled={!ready} onClick={fitToView} />
     </div>
   );
