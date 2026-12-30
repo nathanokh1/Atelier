@@ -1,6 +1,6 @@
 {
   "name": "atelier",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Atelier — a free, browser-first studio for layered photos and, later, game sprites.",
   "scripts": {
