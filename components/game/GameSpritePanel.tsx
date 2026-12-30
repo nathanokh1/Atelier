@@ -124,10 +124,11 @@ function NineSliceEditor({ engine, spec, onChange }: { engine: EditorEngine; spe
     if (!drag.current || !box.current) return;
     const r = box.current.getBoundingClientRect();
     const vertical = drag.current === "left" || drag.current === "right";
-    setDraft(moveGuide(slice, drag.current, (vertical ? e.clientX - r.left : e.clientY - r.top) / scale, img));
+    setDraft(moveGuide(useSliceDraft.getState().slice ?? sliceOf(spec), drag.current, (vertical ? e.clientX - r.left : e.clientY - r.top) / scale, img));
   };
   const end = () => {
-    if (drag.current && draft) onChange({ ...spec, slice: draft }, "Move slice guide");
+    const last = useSliceDraft.getState().slice; // not `draft`: a quick drag lets go before the last move is drawn
+    if (drag.current && last) onChange({ ...spec, slice: last }, "Move slice guide");
     drag.current = null;
     setDraft(null);
   };
