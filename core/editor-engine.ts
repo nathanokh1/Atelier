@@ -87,6 +87,7 @@ import {
 import { readPixelImage, writePixelSource } from "./tools/pixel-draw-tool";
 import { SetGameMetaCommand } from "./commands";
 import { compositeFrame } from "./game/pixels";
+import type { PendingTag } from "./game/redraw";
 import type { Cel, DocumentMeta, Frame, FrameTag, Layer } from "./layer-graph";
 import { onionNeighbors } from "./file-io/timeline";
 import { buildOnStep, duplicateStep, newSequence as makeSequence } from "./file-io/sequences";
@@ -1562,7 +1563,7 @@ export class EditorEngine {
    * plain layer is drawn on; with more, the drawing gets a layer of its own and
    * a replace hides the rest, so nothing drawn by hand is lost.
    */
-  applyFrames(opts: { mode: "replace" | "append"; images: PixelImage[]; width: number; height: number; animate?: boolean; durations?: number[] }): void {
+  applyFrames(opts: { mode: "replace" | "append"; images: PixelImage[]; width: number; height: number; animate?: boolean; durations?: number[]; tags?: PendingTag[] }): void {
     if (this.graph.getKind() !== "sprite" || !opts.images.length) return;
     const append = opts.mode === "append";
     const label = append ? `Add ${opts.images.length} ${opts.images.length === 1 ? "frame" : "frames"}` : "New version";
@@ -1599,6 +1600,10 @@ export class EditorEngine {
       cmds.push(new InsertFrameCommand({ id: `frame_${stamp}_${i}`, durationMs: opts.durations?.[append ? i : kept + i] ?? lastMs }, kept + i, layerId, source));
     });
     if (!append) for (const frame of frames.slice(kept)) cmds.push(new DeleteFrameCommand(frame.id));
+    if (!append && opts.tags?.length) {
+      const idAt = (n: number) => (n <= kept ? frames[n - 1].id : `frame_${stamp}_${n - 1 - kept}`);
+      cmds.push(new SetTagsCommand(opts.tags.map((t, i) => ({ id: `tag_${stamp}_${i}`, name: t.name, fromFrameId: idAt(t.from), toFrameId: idAt(t.to), direction: "forward" as const })), label));
+    }
     this.bus.dispatch(new CompositeCommand(cmds, label));
     if (resized) this.renderer?.fitToView();
   }

@@ -75,3 +75,25 @@ test("a project removed in Atelier is dropped, even though the server had kept i
   const left = ids(store.syncProjects([make("rm-a")], ["rm-b"]));
   assert.ok(left.includes("rm-a") && !left.includes("rm-b"));
 });
+
+test("an agent can leave an animation with timing and named moves", async () => {
+  const store = await import("../server/agent/store");
+  const { agentFrames } = await import("../state/review-inbox");
+  store.syncProjects([project()]);
+  store.createSlots("Bap", [{ name: "hero", width: 8, height: 8 }], "Agent");
+  const frame = (n: number) => Array.from({ length: 8 }, () => Array<number>(8).fill(n));
+  const send = (extra: object) => store.writePixels({ project: "Bap", name: "hero", source: "Agent", ...extra });
+  const frames = [frame(0), frame(1), frame(-1)];
+  const tags = [{ name: "idle", from: 1, to: 1 }, { name: "walk", from: 2, to: 3 }];
+
+  assert.match(send({}).error ?? "", /Send a grid/);
+  assert.match(send({ frames: [frame(0), frame(7)] }).error ?? "", /Frame 2: .*palette/);
+  assert.match(send({ frames, durations: [100] }).error ?? "", /one duration per frame/);
+  for (const bad of [{ name: "walk", from: 0, to: 2 }, { name: "walk", from: 2, to: 4 }, { name: "walk", from: 3, to: 2 }]) assert.match(send({ frames, tags: [bad] }).error ?? "", /points past/);
+
+  const item = send({ frames, durations: [200, 110, 110], tags }).item!;
+  assert.deepEqual(item.grid, frames[0]);
+  assert.equal(item.sequence, "animation");
+  assert.deepEqual(agentFrames(item), { frames, durations: [200, 110, 110], tags, mode: "replace", animate: true });
+  assert.deepEqual(agentFrames(send({ grid: frame(1) }).item!), {}, "one picture stays one picture");
+});

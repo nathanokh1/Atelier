@@ -28,6 +28,8 @@ Paste the command into a terminal opened in your game's folder. For Bap, `script
 
 In Claude Code, try: "Use Atelier to draw a 16×8 shield power-up for my project."
 
+It can animate too: "Add a four-frame walk to my knight." The whole animation waits on Review as one card, with its moves already named. Keeping it replaces the frames the sprite has.
+
 ## Check it worked
 
 The drawing appears on that project's **Review** page. Nothing reaches the Library until you click **Keep**.

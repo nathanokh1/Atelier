@@ -217,3 +217,15 @@ test("the draft route: several frames, a refusal and a cut-off answer", async ()
   assert.match((await ask({}, "refusal")).data.error, /declined/);
   g.fetch = real;
 });
+
+test("a kept animation brings its move names, and one undo takes them off", () => {
+  const e = sprite();
+  const tags = [{ name: "stand", from: 1, to: 1 }, { name: "walk", from: 2, to: 3 }];
+  e.applyFrames({ mode: "replace", width: 4, height: 4, animate: true, durations: [200, 110, 90], tags, images: [dot("#ff0000"), dot("#0000ff"), dot("#ff0000")] });
+  const ids = e.graph.getFrames().map((f) => f.id);
+  assert.deepEqual(e.graph.getFrames().map((f) => f.durationMs), [200, 110, 90]);
+  assert.deepEqual(e.graph.getTags().map((t) => [t.name, ids.indexOf(t.fromFrameId) + 1, ids.indexOf(t.toFrameId) + 1]), [["stand", 1, 1], ["walk", 2, 3]]);
+  e.undo();
+  assert.equal(e.graph.getTags().length, 0);
+  assert.equal(e.graph.getFrames().length, 1);
+});

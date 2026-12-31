@@ -76,16 +76,19 @@ function buildMcp(): McpServer {
   });
 
   mcp.registerTool("write_pixels", {
-    description: "Leave a pixel grid in the Review inbox. The grid comes from your own model, so Atelier's key is not used. The user keeps or discards it. Cannot change a Ready sprite.",
+    description: "Leave a drawing in the Review inbox. Send grid for one picture, or frames for an animation, which becomes all of the sprite's frames. Name the moves with tags, such as walk from 4 to 9; the first frame is 1. The pixels come from your own model, so Atelier's key is not used. The user keeps or discards it. Cannot change a Ready sprite.",
     inputSchema: {
       project: z.string(),
       name: z.string(),
       source: z.string().optional(),
       note: z.string().optional(),
-      grid: z.array(z.array(z.number())),
+      grid: z.array(z.array(z.number())).optional(),
+      frames: z.array(z.array(z.array(z.number()))).optional(),
+      durations: z.array(z.number()).optional(),
+      tags: z.array(z.object({ name: z.string(), from: z.number(), to: z.number() })).optional(),
     },
-  }, async ({ project, name, source, note, grid }) => {
-    const result = writePixels({ project, name, source: source || "Agent", note, grid });
+  }, async ({ project, name, source, note, grid, frames, durations, tags }) => {
+    const result = writePixels({ project, name, source: source || "Agent", note, grid, frames, durations, tags });
     return text(result, Boolean(result.error));
   });
 

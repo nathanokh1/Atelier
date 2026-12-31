@@ -19,7 +19,7 @@ import { usePanels, DEFAULT_LAYOUT } from "./panel-layout";
 import { deleteProject, downloadProject, duplicateProject, renameProject } from "./project-actions";
 import { addSlot, cleanLabel, createGameProject, getProject, loadProjects, stampPrompt, statusLabel, updateSlotPrompt, updateSlots, type SpriteSlot } from "./projects";
 import { asksFor, guessCents, planFor, redrawAll, type RedrawAsk } from "./redraw";
-import { keepInLibrary, loadInbox, removeFromInbox } from "./review-inbox";
+import { agentFrames, keepInLibrary, loadInbox, removeFromInbox } from "./review-inbox";
 import { SANDBOX_ID, studioPath } from "./studio";
 import { useTimeline } from "./timeline-store";
 
@@ -163,7 +163,7 @@ async function drawing(slots: SpriteSlot[], note: string, frames?: number, appen
   };
 }
 
-type AgentItem = { id: string; projectId: string; name: string; category: string; width: number; height: number; prompt: string; grid?: number[][]; palette?: string[]; createdAt: string };
+type AgentItem = { id: string; projectId: string; name: string; category: string; width: number; height: number; prompt: string; grid?: number[][]; palette?: string[]; createdAt: string } & Parameters<typeof agentFrames>[0];
 
 /** Everything waiting on Review: Atelier's own drawings, and any from agents. */
 async function waitingDrawings(args: Record<string, unknown>) {
@@ -172,7 +172,7 @@ async function waitingDrawings(args: Record<string, unknown>) {
   const take = async (one: string) => { await fetch(`${agentUrl()}/review/take`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: one }) }); };
   const all = [
     ...loadInbox().filter((i) => i.projectId === id).map((item) => ({ item, done: async () => removeFromInbox(item.id) })),
-    ...agents.filter((i) => i.projectId === id && i.grid?.length).map((a) => ({ item: { ...a, sequence: "still" as const, palette: a.palette ?? palette, grid: a.grid! }, done: () => take(a.id) })),
+    ...agents.filter((i) => i.projectId === id && i.grid?.length).map((a) => ({ item: { ...a, sequence: "still" as const, palette: a.palette ?? palette, grid: a.grid!, ...agentFrames(a) }, done: () => take(a.id) })),
   ].sort((a, b) => b.item.createdAt.localeCompare(a.item.createdAt));
   const wanted = (Array.isArray(args.names) ? args.names : [args.names ?? "all"]).map((n) => text(n).toLowerCase());
   const found = wanted.includes("all") ? all : all.filter((w) => wanted.includes(w.item.name.toLowerCase()));
