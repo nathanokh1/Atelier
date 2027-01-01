@@ -202,3 +202,28 @@ test("one prompt updates several sprites; failures can be tried again; Keep all,
   // A solid block packs into very little: the game's round ball doesn't.
   expect(art.sprites.ball.frames[0].pixels.length).toBeLessThanOrEqual(4);
 });
+
+test("a sprite with no pixels yet can change size, and one with art cannot", async ({ page }) => {
+  await demo(page);
+  await page.evaluate(() => {
+    const projects = JSON.parse(localStorage.getItem("atelier-projects-v2")!);
+    projects[0].slots.push({ id: "boss-1", name: "boss", category: "Character", width: 64, height: 64, status: "planned" });
+    localStorage.setItem("atelier-projects-v2", JSON.stringify(projects));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Details for boss" }).click();
+  const panel = details(page, "boss");
+  await panel.getByLabel("Width").fill("96");
+  await panel.getByLabel("Width").blur();
+  await panel.getByLabel("Height").fill("80");
+  await panel.getByLabel("Height").press("Enter");
+  await page.reload();
+  await page.getByRole("button", { name: "Details for boss" }).click();
+  await expect(panel.getByLabel("Width")).toHaveValue("96");
+  await expect(panel.getByLabel("Height")).toHaveValue("80");
+  await panel.screenshot({ path: "TestResults/size.png" });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Details for coin" }).click();
+  await expect(details(page, "coin")).toContainText("×");
+  await expect(details(page, "coin").getByLabel("Width")).toHaveCount(0);
+});

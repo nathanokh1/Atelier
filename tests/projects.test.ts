@@ -219,3 +219,15 @@ test("Bap's real handshake matches the schema and reads cleanly", { skip: !exist
   assert.equal(bap.game.name, "Bap");
   assert.equal(mergeSlots([], bap, ids).length, bap.sprites.length);
 });
+
+test("a planned sprite's size can change until something is drawn or the game sets it", async () => {
+  const store = await import("../state/projects");
+  const made = store.createGameProject({ name: "Sizes", palette: [], slots: [] });
+  const size = (id: string) => { const s = store.getProject(made.id)!.slots.find((x) => x.id === id)!; return [s.width, s.height]; };
+  const add = (name: string, extra = {}) => store.addSlot(made.id, { name, category: "Character", width: 64, height: 64, ...extra }).id;
+  const boss = add("boss"), drawn = add("drawn", { status: "in-progress", grid: [[0]] }), fixed = add("fixed", { spec: { type: "fixed", width: 64, height: 64 } });
+  for (const id of [boss, drawn, fixed]) store.setSlotSize(made.id, id, 96, 80);
+  assert.deepEqual([size(boss), size(drawn), size(fixed)], [[96, 80], [64, 64], [64, 64]]);
+  store.setSlotSize(made.id, boss, 9999, 0);
+  assert.deepEqual(size(boss), [512, 1]);
+});

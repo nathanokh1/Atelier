@@ -57,7 +57,7 @@ function buildMcp(): McpServer {
   }, async ({ description }) => text(planNames(description)));
 
   mcp.registerTool("create_slots", {
-    description: "Add Planned slots to a project. Cannot change a Ready or exported sprite, and cannot export.",
+    description: "Add Planned slots to a project. Width and height go up to 96. Cannot change a sprite that is already there, and cannot export.",
     inputSchema: {
       project: z.string(),
       source: z.string().optional(),

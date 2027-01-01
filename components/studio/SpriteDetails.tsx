@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Loader2, X } from "lucide-react";
 import { StatusChip, TypeBadge } from "@/components/game/badges";
 import { SPRITE_TYPE_HELP, cannotRedraw, slotSpec, tierLabel, type Handshake, type SlotFrames } from "@/core/game";
-import { getProject, updateSlotPrompt, type SpriteSlot } from "@/state/projects";
+import { canResize, getProject, setSlotSize, updateSlotPrompt, type SpriteSlot } from "@/state/projects";
 import { compiledPrompt, startingPrompt } from "@/state/redraw";
 import { studioPath } from "@/state/studio";
 import { FrameStrip, PlayingSprite } from "./Frames";
@@ -50,7 +50,7 @@ export function SpriteDetails({ projectId, slot, art, loading, handshake, canOpe
   const even = art?.durations.every((d) => d === art.durations[0]);
   const facts: [string, React.ReactNode][] = [
     ["Type", <span key="t" className="flex flex-wrap items-center gap-1.5"><TypeBadge type={spec.type} /> <span className="text-ink-dim">{SPRITE_TYPE_HELP[spec.type].game}</span></span>],
-    ["Size", slot.width > 0 && slot.height > 0 ? `${spec.width}×${spec.height}` : "Not set"],
+    ["Size", !art && !loading && canResize(slot) ? <SizeInputs key={`${slot.id} ${slot.width} ${slot.height}`} projectId={projectId} slot={slot} onChange={onChange} /> : slot.width > 0 && slot.height > 0 ? `${spec.width}×${spec.height}` : "Not set"],
     ["Frames", count > 1 ? `${count} · ${even ? `${art!.durations[0]} ms each` : "different speeds"}` : count ? "1" : "None yet"],
     ["Status", <StatusChip key="s" status={slot.status} />],
     ["Category", slot.category],
@@ -97,6 +97,24 @@ export function SpriteDetails({ projectId, slot, art, loading, handshake, canOpe
       )}
     </div>
   );
+}
+
+/** A sprite with no art yet can still change size. */
+function SizeInputs({ projectId, slot, onChange }: { projectId: string; slot: SpriteSlot; onChange: () => void }) {
+  const [width, setWidth] = useState(String(slot.width));
+  const [height, setHeight] = useState(String(slot.height));
+  const save = () => {
+    const w = Number(width) || slot.width, h = Number(height) || slot.height;
+    setWidth(String(w));
+    setHeight(String(h));
+    if (w === slot.width && h === slot.height) return;
+    setSlotSize(projectId, slot.id, w, h);
+    onChange();
+  };
+  const input = (label: string, value: string, set: (v: string) => void) => (
+    <input aria-label={label} type="number" min={1} max={512} value={value} onChange={(e) => set(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} className="w-14 rounded border border-panel-border bg-panel-sunken px-1.5 py-0.5 text-xs text-ink" />
+  );
+  return <span className="flex items-center gap-1">{input("Width", width, setWidth)} × {input("Height", height, setHeight)}</span>;
 }
 
 function UpgradeLink({ projectId, slot }: { projectId: string; slot: SpriteSlot }) {

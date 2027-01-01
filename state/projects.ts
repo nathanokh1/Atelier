@@ -318,6 +318,19 @@ export function updateSlotPrompt(projectId: string, slotId: string, prompt: stri
   });
 }
 
+/** Nothing is drawn or opened yet, so its size is still only a plan. */
+export const canResize = (slot: SpriteSlot): boolean =>
+  slot.status === "planned" && !slot.grid && !slot.docId && !slot.spec;
+
+export function setSlotSize(projectId: string, slotId: string, width: number, height: number): void {
+  const side = (n: number) => Math.min(512, Math.max(1, Math.round(n)));
+  mutateSlot(projectId, slotId, (slot) => {
+    if (!canResize(slot)) return;
+    slot.width = side(width);
+    slot.height = side(height);
+  });
+}
+
 export function saveSlotPixels(projectId: string, match: { id?: string; name: string }, grid: number[][], palette: string[], prompt?: string): boolean {
   let saved = false;
   mutate(projectId, (project) => {
