@@ -56,6 +56,8 @@ test("agent store protects ready sprites and merges new slots", async () => {
 
   const created = store.createSlots("Bap", [{ name: "power_freeze", width: 8, height: 8 }], "Claude Code · Bap");
   assert.equal(created.created[0]?.status, "planned");
+  const boss = store.createSlots("Bap", [{ name: "boss", width: 96, height: 80 }, { name: "giant", width: 300, height: 80 }], "Agent").created;
+  assert.deepEqual(boss.map((s) => [s.width, s.height]), [[96, 80], [96, 80]]);
   const bad = store.writePixels({
     project: "Bap",
     name: "power_freeze",

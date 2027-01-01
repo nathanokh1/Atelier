@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import type { PendingTag } from "../../core/game/redraw";
+import { MAX_DRAW_SIDE, type PendingTag } from "../../core/game/redraw";
 import type { SpriteProject, SpriteSlot } from "../../state/projects";
 
 export interface AgentPermissions {
@@ -382,7 +382,7 @@ export function validateGrid(slot: SpriteSlot, palette: string[], grid: number[]
 
 function clampSize(value: number | undefined): number {
   const n = Number(value) || 16;
-  return Math.max(8, Math.min(64, n));
+  return Math.max(8, Math.min(MAX_DRAW_SIDE, n));
 }
 
 function namesFrom(description: string): string[] {

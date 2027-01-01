@@ -20,7 +20,7 @@ Types say how the game uses the art. [Sprite types](/help/sprite-types) explains
 
 ## 3. Look closely at one
 
-Click a sprite's picture once. It plays, and you see every frame, its size, its type and its prompt. Click a frame to stop on it.
+Click a sprite's picture once. It plays, and you see every frame, its size, its type and its prompt. Click a frame to stop on it. You can change the size of a planned sprite here until it has pixels.
 
 ![A sprite's details](/learn/shots/library-details.jpg)
 
