@@ -47,6 +47,6 @@ On the **Plan** page, click **Describe it** and say what you need. AI makes the 
 ## Tips
 
 - Your [Game Guide](/help/game-guide) goes with every drawing, so you only need to say what's special about this sprite.
-- Small sprites (8 to 32 pixels) come out best. The most AI can draw is 64×64.
+- Small sprites (8 to 32 pixels) come out best. The longest side can be 96, and one draw holds 8,192 pixels: two frames at 64×64, or one at 96×80.
 - To add frames to a sprite, use [Animator](/help/animate).
 - If a draft comes out wrong, change the words rather than drawing the same prompt again.

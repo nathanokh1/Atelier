@@ -7,7 +7,7 @@ import type { PixelImage } from "../file-io/pixel-ops";
 import { slotSpec, type GameSlot, type HandshakeSprite } from "./types";
 
 /** The model draws at most this many pixels a side, and this many in one answer. */
-export const MAX_DRAW_SIDE = 64;
+export const MAX_DRAW_SIDE = 96;
 export const MAX_DRAW_PIXELS = 8192;
 export const MAX_DRAW_FRAMES = 32;
 
@@ -192,7 +192,8 @@ export function planRedraw({ slot, text, frames, now, gameName, append = false }
   if (plan.width > MAX_DRAW_SIDE || plan.height > MAX_DRAW_SIDE) plan.problem = `AI draws up to ${MAX_DRAW_SIDE}×${MAX_DRAW_SIDE}. This is ${plan.width}×${plan.height}.`;
   else {
     const most = Math.min(MAX_DRAW_FRAMES, Math.floor(MAX_DRAW_PIXELS / (plan.width * plan.height)));
-    if (plan.frames > most) plan.problem = `At ${plan.width}×${plan.height}, AI draws up to ${most} ${most === 1 ? "frame" : "frames"} at a time. This is ${plan.frames}.`;
+    if (most < 1) plan.problem = `${plan.width}×${plan.height} is too many pixels for one draw. Try 96×80 or smaller.`;
+    else if (plan.frames > most) plan.problem = `At ${plan.width}×${plan.height}, AI draws up to ${most} ${most === 1 ? "frame" : "frames"} at a time. This is ${plan.frames}.`;
   }
   return plan;
 }

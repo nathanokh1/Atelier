@@ -4,12 +4,11 @@
 // Framework-agnostic: no React, DOM or storage here.
 
 import { readJson } from "./guide";
+import { MAX_DRAW_PIXELS, MAX_DRAW_SIDE } from "./redraw";
 import type { GameSlot, SlotSequence } from "./types";
 
 export const PLAN_CATEGORIES = ["Character", "Tile", "Item", "UI", "Effect"] as const;
 export const MAX_ROWS = 60;
-/** The largest sprite AI draws. */
-const MAX_SIDE = 64;
 
 export interface PlanRow {
   include: boolean;
@@ -94,4 +93,4 @@ export function rowProblem(row: PlanRow, rows: PlanRow[]): string | undefined {
   return undefined;
 }
 
-export const tooBig = (row: PlanRow) => row.width > MAX_SIDE || row.height > MAX_SIDE;
+export const tooBig = (row: PlanRow) => row.width > MAX_DRAW_SIDE || row.height > MAX_DRAW_SIDE || row.width * row.height > MAX_DRAW_PIXELS;

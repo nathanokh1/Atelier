@@ -45,7 +45,10 @@ test("a redraw keeps the size unless told, and a game's size always", () => {
   assert.equal(inGame.width, 16);
   assert.match(inGame.note!, /Bricks expects 16×16/);
   assert.equal(plan({ text: "32x32", append: true }).width, 16, "new frames match the ones it has");
-  assert.match(plan({ text: "a ball 128x128" }).problem!, /up to 64×64/);
+  assert.match(plan({ text: "a ball 128x128" }).problem!, /up to 96×96/);
+  assert.equal(plan({ text: "a boss 96x80" }).problem, undefined, "a big boss fits one frame at a time");
+  assert.match(plan({ text: "96x80", frames: 2 }).problem!, /up to 1 frame at a time/);
+  assert.match(plan({ text: "a boss 96x96" }).problem!, /too many pixels/i);
   assert.match(plan({ text: "64x64", frames: 8 }).problem!, /up to 2 frames/);
   assert.match(plan({ slot: { ...slot, spec: { type: "parts", width: 16, height: 16 } } }).problem!, /parts/);
   assert.match(plan({ slot: { ...slot, spec: { type: "code", width: 16, height: 16 } } }).problem!, /code/);

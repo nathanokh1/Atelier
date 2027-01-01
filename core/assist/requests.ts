@@ -16,7 +16,7 @@ export const ASK_TOKENS: Record<AskKind, number> = { plan: 12_000, guide: 8_000,
 export const PLAN_SHAPE = '{"sprites":[{"name":"player_idle","category":"Character","width":16,"height":16,"frames":4,"prompt":"what it looks like, in one sentence"}]}';
 export const PLAN_RULES = [
   "category is one of Character, Tile, Item, UI, Effect.",
-  "width and height are pixels, at most 64. frames is 1 for a still picture, up to 12 for an animation.",
+  "width and height are pixels, usually 16 to 64. A very large one, such as a boss, can be up to 96 wide and 80 tall. frames is 1 for a still picture, up to 12 for an animation.",
   "Names are short, lower case, with _ between words, and never repeated.",
 ];
 export const GUIDE_SHAPE = `{${GUIDE_SECTIONS.map((s) => `"${s.id}":"..."`).join(",")}}`;

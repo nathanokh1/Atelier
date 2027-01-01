@@ -34,7 +34,7 @@ function readStart(value: unknown): IndexedFrames | undefined {
   const palette = raw.palette.slice(0, 16);
   if (!palette.every((c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c))) return undefined;
   const rows = raw.frames.flat();
-  if (!rows.length || !rows.every((r) => typeof r === "string" && /^[0-9a-f.]{1,64}$/i.test(r))) return undefined;
+  if (!rows.length || !rows.every((r) => typeof r === "string" && r.length <= MAX_DRAW_SIDE && /^[0-9a-f.]+$/i.test(r))) return undefined;
   return rows.reduce((n, r) => n + r.length, 0) <= MAX_DRAW_PIXELS ? { palette, frames: raw.frames } : undefined;
 }
 
